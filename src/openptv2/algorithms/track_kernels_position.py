@@ -375,6 +375,17 @@ def _point_position_out(
     dirs_z: cython.double[:]
     valid: cython.int[:]
     _vi: cython.int
+    a00: cython.double
+    a01: cython.double
+    a02: cython.double
+    a11: cython.double
+    a12: cython.double
+    a22: cython.double
+    b0: cython.double
+    b1: cython.double
+    b2: cython.double
+    det: cython.double
+    vdot: cython.double
     with cython.gil:
         _verts_x_buf = np.zeros(8, dtype=np.float64)
         verts_x = _verts_x_buf
@@ -484,6 +495,60 @@ def _point_position_out(
         out[0] = px * inv
         out[1] = py * inv
         out[2] = pz * inv
+        # Position: the point nearest to all rays (least squares), as in
+        # orientation.point_position_batch(method="lsq"). The pair average above
+        # is poorly determined when cameras face each other. The returned distance
+        # stays the average pairwise miss, so ray-convergence gates keep their meaning.
+        # A = sum_i (I - u_i u_i^T), b = sum_i (v_i - u_i (u_i . v_i)); u_i are unit.
+        if num_used > 1:
+            a00 = 0.0
+            a01 = 0.0
+            a02 = 0.0
+            a11 = 0.0
+            a12 = 0.0
+            a22 = 0.0
+            b0 = 0.0
+            b1 = 0.0
+            b2 = 0.0
+            for cam in range(num_cams):
+                if valid[cam] == 0:
+                    continue
+                d1x = dirs_x[cam]
+                d1y = dirs_y[cam]
+                d1z = dirs_z[cam]
+                vdot = (
+                    d1x * verts_x[cam] + d1y * verts_y[cam] + d1z * verts_z[cam]
+                )
+                a00 += 1.0 - d1x * d1x
+                a01 -= d1x * d1y
+                a02 -= d1x * d1z
+                a11 += 1.0 - d1y * d1y
+                a12 -= d1y * d1z
+                a22 += 1.0 - d1z * d1z
+                b0 += verts_x[cam] - d1x * vdot
+                b1 += verts_y[cam] - d1y * vdot
+                b2 += verts_z[cam] - d1z * vdot
+            det = (
+                a00 * (a11 * a22 - a12 * a12)
+                - a01 * (a01 * a22 - a12 * a02)
+                + a02 * (a01 * a12 - a11 * a02)
+            )
+            if det > 1e-9:
+                out[0] = (
+                    b0 * (a11 * a22 - a12 * a12)
+                    - a01 * (b1 * a22 - a12 * b2)
+                    + a02 * (b1 * a12 - a11 * b2)
+                ) / det
+                out[1] = (
+                    a00 * (b1 * a22 - a12 * b2)
+                    - b0 * (a01 * a22 - a12 * a02)
+                    + a02 * (a01 * b2 - b1 * a02)
+                ) / det
+                out[2] = (
+                    a00 * (a11 * b2 - b1 * a12)
+                    - a01 * (a01 * b2 - b1 * a02)
+                    + b0 * (a01 * a12 - a11 * a02)
+                ) / det
         return dtot * inv
     else:
         out[0] = 0.0

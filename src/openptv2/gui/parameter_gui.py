@@ -86,6 +86,7 @@ class ParamHandler(Handler):
                     "hp_flag": main_params.HighPass,
                     "allcam_flag": main_params.Accept_OnlyAllCameras,
                     "pair_flag": pair_flag,
+                    "triangulation": main_params.Triangulation,
                     "tiff_flag": main_params.tiff_flag,
                     "imx": main_params.imx,
                     "imy": main_params.imy,
@@ -434,6 +435,7 @@ class TrackHandler(Handler):
                     "vfc_post_min_tol": track_params.vfc_post_min_tol,
                     "vfc_bootstrap": bool(track_params.vfc_bootstrap),
                     "vfc_affine": bool(track_params.vfc_affine),
+                    **track_params.corrective_settings_to_write(),
                 },
                 experiment.pm.parameters.get("plugins", {}),
             )
@@ -456,6 +458,13 @@ class TrackHandler(Handler):
 
             experiment.save_active()
             print("Tracking parameters saved successfully!")
+
+
+_CORRECTIVE_KEYS = (
+    "corrective_passes",
+    "corrective_release_ghosts",
+    "corrective_forward",
+)
 
 
 class Tracking_Params(HasTraits):
@@ -483,6 +492,23 @@ class Tracking_Params(HasTraits):
     vfc_post_min_tol = Float(0.5)
     vfc_bootstrap = Bool(False)
     vfc_affine = Bool(False)
+    corrective_passes = Int(2)  # the default 3D tracker runs 2 passes when the key is absent
+    corrective_release_ghosts = Bool(True)
+    corrective_forward = Bool(True)
+
+    def _corrective_values(self) -> dict:
+        return {
+            "corrective_passes": int(self.corrective_passes),
+            "corrective_release_ghosts": bool(self.corrective_release_ghosts),
+            "corrective_forward": bool(self.corrective_forward),
+        }
+
+    def corrective_settings_to_write(self) -> dict:
+        """The corrective-pass keys to save: only if the YAML had them or the user
+        changed them (a YAML without them keeps the tracker's own default)."""
+        in_yaml, loaded = self._corrective_loaded
+        now = self._corrective_values()
+        return now if in_yaml or now != loaded else {}
 
     def __init__(self, experiment: Experiment):
         super(Tracking_Params, self).__init__()
@@ -513,6 +539,16 @@ class Tracking_Params(HasTraits):
         self.vfc_post_min_tol = float(tracking_params.get("vfc_post_min_tol", 0.5))
         self.vfc_bootstrap = bool(tracking_params.get("vfc_bootstrap", False))
         self.vfc_affine = bool(tracking_params.get("vfc_affine", False))
+        self.corrective_passes = int(tracking_params.get("corrective_passes", 2))
+        self.corrective_release_ghosts = bool(
+            tracking_params.get("corrective_release_ghosts", True)
+        )
+        self.corrective_forward = bool(tracking_params.get("corrective_forward", True))
+        # remembered so that saving the dialog does not add keys the YAML never had
+        self._corrective_loaded = (
+            any(k in tracking_params for k in _CORRECTIVE_KEYS),
+            self._corrective_values(),
+        )
 
         # one resolver for new and old YAMLs (docs/trackers.md); a custom plugin shows as the default
         setup = resolve_tracking_setup(tracking_params, plugins_params)
@@ -600,6 +636,16 @@ class Tracking_Params(HasTraits):
             show_border=True,
             label="Spatial Consensus (VFC — Two-Phase Tracker)",
         ),
+        VGroup(
+            HGroup(
+                Item(name="corrective_passes", label="Passes (0=off, 1 is enough):"),
+                Item(name="corrective_release_ghosts", label="Release ghosts:"),
+                Item(name="corrective_forward", label="Extend track ends too:"),
+            ),
+            show_border=True,
+            label="Corrective Pass (extend tracks with free detections; "
+            "default 3D tracker)",
+        ),
         buttons=["Undo", "OK", "Cancel"],
         handler=TrackHandler(),
         title="Tracking Parameters",
@@ -611,6 +657,9 @@ class Main_Params(HasTraits):
     Num_Cam = Int(label="Number of cameras: ")
     Accept_OnlyAllCameras = Bool(label="Accept only points seen from all cameras?")
     pair_Flag = Bool(label="Include pairs")
+    Triangulation = Enum(
+        "lsq", "pairs", "weighted", label="3D from rays (lsq = nearest all rays)"
+    )
     pair_enable_flag = True
     all_enable_flag = False
     # hp_enable_flag = Bool()
@@ -698,6 +747,7 @@ class Main_Params(HasTraits):
             Item(name="Splitter_Order", enabled_when="Splitter"),
             Item(name="Accept_OnlyAllCameras", enabled_when="all_enable_flag"),
             Item(name="pair_Flag", enabled_when="pair_enable_flag"),
+            Item(name="Triangulation"),
             orientation="horizontal",
         ),
         Group(
@@ -883,6 +933,8 @@ class Main_Params(HasTraits):
         self.Refr_Water = ptv_params["mmp_n3"]
         self.Thick_Glass = ptv_params["mmp_d"]
         self.Accept_OnlyAllCameras = bool(ptv_params["allcam_flag"])
+        tri = str(ptv_params.get("triangulation", "lsq"))
+        self.Triangulation = tri if tri in ("lsq", "pairs", "weighted") else "lsq"
         if "pair_flag" in ptv_params:
             self.pair_Flag = bool(ptv_params["pair_flag"])
         elif "use_pairs" in ptv_params:
