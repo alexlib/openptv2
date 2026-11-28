@@ -195,7 +195,7 @@ free-threaded Python you approach linear scaling up to allocator contention
   separately from the standard wheels.
 - In a Dockerfile: `uv python install 3.14t` or pin the base image to a
   free-threaded variant.
-- The openptv2 CI builds `cp313t` and `cp314t` wheels (and the normal `cp314`): the
+- The openptv2 CI builds `cp314t` wheels (and the normal `cp314`); `cp313t` is not built, because cibuildwheel 4.x dropped Python 3.13 free-threading. The
   matrix in `.github/workflows/cibuildwheel.yml` lists them, and cibuildwheel 4.x builds free-threaded wheels without an enable group.
 - OpenMP still works inside compiled kernels — free-threading and OpenMP are
   orthogonal. Use OpenMP for inner loops, Python threads for outer fan-out.
