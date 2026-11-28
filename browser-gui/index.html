@@ -6,13 +6,17 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Unified Particle Tracking Velocimetry with dual-engine support (C/Cython and pure Python/Numba).">
+        <meta name="description" content="Particle Tracking Velocimetry in 3D from several cameras. One pure-Python code base, compiled with Cython.">
       
       
         <meta name="author" content="OpenPTV Community">
       
       
       
+        <link rel="prev" href="../tutorials/tracking_debug_visualization/">
+      
+      
+        <link rel="next" href="../recipes/plate-calibration-two-rigs/">
       
       
         
@@ -23,7 +27,7 @@
     
     
       
-        <title>Browser GUI (Xpra) — the real desktop GUI, no install - OpenPTV2 Documentation</title>
+        <title>Desktop GUI in a Browser (Xpra, Docker) - OpenPTV2 Documentation</title>
       
     
     
@@ -110,7 +114,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Browser GUI (Xpra) — the real desktop GUI, no install
+              Desktop GUI in a Browser (Xpra, Docker)
             
           </span>
         </div>
@@ -338,10 +342,12 @@
   
   
   
+    
+  
   
     
     
-      <li class="md-tabs__item">
+      <li class="md-tabs__item md-tabs__item--active">
         <a href="../zarr-hdf5-storage/" class="md-tabs__link">
           
   
@@ -1508,28 +1514,31 @@
       
   
   
+    
   
   
+  
     
     
     
     
+      
+        
+        
       
       
         
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
         
           
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
             
   
   
@@ -1547,7 +1556,7 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
@@ -1656,7 +1665,7 @@
   <span class="md-ellipsis">
     
   
-    tracking_advice (measure your data, get the values)
+    Tracking Advice (measure your data, get the values)
   
 
     
@@ -2001,6 +2010,175 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop GUI in a Browser (Xpra, Docker)
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop GUI in a Browser (Xpra, Docker)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Files
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#test-it-locally" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test it locally
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cross-platform-local-filesystem-access" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross-platform local filesystem access
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deploying-on-gcp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deploying on GCP
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Deploying on GCP">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#option-1-cloud-run-recommended-to-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option 1: Cloud Run (recommended to start)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#option-2-a-gce-vm-for-long-sessions-or-large-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option 2: a GCE VM (for long sessions or large data)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open items
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
     </li>
   
 
@@ -3384,9 +3562,7 @@ browser via <a href="https://xpra.org">Xpra</a>'s HTML5 client. No new GUI code,
 Qt-to-WebAssembly port — the app runs exactly as it does on the desktop,
 inside a virtual X display (<code>Xvfb</code>), and Xpra forwards its window to
 whatever browser opens the URL.</p>
-<p>Design background, and why this approach was chosen over a from-scratch
-browser-native rewrite, is in the project's <code>design/browser-architecture.md</code>.
-The short version: emscripten-forge's Qt-in-WASM pipeline cross-compiles
+<p>Why this approach was chosen over a from-scratch browser-native rewrite, in short: emscripten-forge's Qt-in-WASM pipeline cross-compiles
 C++/CMake Qt Widgets projects, and openptv2's GUI is Python (no PySide6-for-
 WASM exists anywhere), so recompiling it into the browser directly isn't
 viable. Serving the real, working desktop app remotely sidesteps that
