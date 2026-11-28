@@ -83,3 +83,7 @@ Consistency check on the synthetic cases (worst jump, verdict): ×0 0.01 px cons
 | ×1, density 2 | 1 | trackcorr | 0.5087 → 0.4742 (−6.8 %) |
 | ×1, density 2 | 2 | two_phase | 0.3148 → 0.3092 (−1.8 %) |
 | ×1, density 2 | 2 | trackcorr | 0.4860 → 0.4711 (−3.1 %) |
+
+## Mechanism test: where does the alignment act? (2026-11-28)
+
+Hypothesis: it changes only links where the camera set changes, because a smooth calibration error cancels in a link that keeps its cameras. Test: `scripts/align4cam_link_split.py` on kept stores of `two_phase` runs (off and on), link error of the measured step against the true step, by link type. Results are in `camera-subset-alignment.md` ("Why it helps, and why the gain is small"). The hypothesis held: links with unchanged cameras identical to three decimals in every case; the camera-set-change links carry the whole difference. No calibration error: switching links still worse than the others (0.111 against 0.066 to 0.079 mm), a noise floor alignment cannot remove. Jump above the floor: x1 0.046 → 0.015 mm, x2 0.089 → 0.043 mm. About 10 % of links change their camera set (21 % at a 4-frame step, 12 % at twice the density). Single case per row, one seed: the link-level numbers are based on 5 000 to 10 000 switching links each and are stable, the aggregate velocity gain is not.

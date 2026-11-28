@@ -22,12 +22,33 @@ It changes **consistency**, not absolute position. The 4-camera positions keep w
 
 ## How to use it
 
+**It is off by default, and it helps only in some cases** (see "When to turn it on" below). Turn it on for one run, compare with the run without it, and keep it only if it helps.
+
+**In YAML** (`parameters_Run1.yaml`, any tracker):
+
 ```yaml
 track:
-  align_4cam: true     # any tracker; default false
+  align_4cam: true     # default false
 ```
 
-or `--align-4cam` on `openptv2-batch`, or **Tracking Parameters → Pipeline → Align 4-camera subsets** in the GUI. It runs once before the tracker and needs at least 100 clean 4-camera points (otherwise it does nothing).
+**On the command line:** `openptv2-batch ... --align-4cam` (`--no-align-4cam` forces it off).
+
+**In the GUI:** open **Tracking Parameters**, group **Pipeline**, tick **Align 4-camera subsets (fixes 3-cam calibration jumps for all trackers)**, and save. The box is unticked by default.
+
+It runs once before the tracker and needs at least 100 clean 4-camera points (otherwise it does nothing).
+
+## When to turn it on
+
+Alignment removes one specific defect: a position jump on links where the particle's set of cameras changes. So it matters in proportion to two things, the size of the jump and the share of links that change camera set. It does not make tracks longer by itself and does not improve absolute accuracy.
+
+Turn it on when **both** hold:
+
+1. **The calibration check shows a jump** above about 0.05 px (`python -m openptv2.calibration_consistency check <run>` says `marginal` or `inconsistent`), and the held-out check improves (`scripts/align4cam_loco.py`, see the checklist below).
+2. **A fair share of your links change camera set.** Count them with `python scripts/align4cam_share.py <run>` (no truth needed). On our benchmark about 10 % of links change set, on real wp2 12.8 %, on lv_multi wp5 15.9 %. A share of a few percent leaves little to gain.
+
+A large calibration error with most points seen by all cameras gives little, because few links change set. A perfect calibration gives nothing.
+
+What it did in our tests: link errors change only on the links where the set changes (the others are identical to three decimals); about two thirds of the jump goes at a benchmark-sized calibration error, and the velocity error falls by a few percent (about 10 % at twice that error). On real wp2 the held-out error fell 42 % (0.350 to 0.201 px), so the correction is real; how much it improves wp2 velocities we could not verify, because real data has no truth.
 
 ### Where the result is stored
 
@@ -38,6 +59,32 @@ The measured positions in `correspondences/` are **never overwritten**. The alig
 * A step that rewrites a frame's correspondences (for example a ghost filter that removes rows) drops that frame's aligned copy.
 * The explicit repair `python -m openptv2.calibration_consistency align` ([recipe](recipes/camera-set-changes.md)) is a different thing: it rewrites the stored positions in place and records that in the store. It is unchanged. A run with `align_4cam: false` does not undo it.
 * `trackcorr` and `fast_3d` write each frame back as they always did, with or without this option. With the option on, they write the aligned values for the frames they change.
+
+## Why it helps, and why the gain is small
+
+A velocity is a difference of two positions, so only an error that is **different** at the two ends of a link survives. We split every link of a truth benchmark run by what happens to the camera set along it (`scripts/align4cam_link_split.py`; error of the measured step against the true step, rms in mm, benchmark-size calibration error, `two_phase`):
+
+| Link type | Share of links | Without | With alignment |
+|---|---|---|---|
+| all 4 cameras at both ends | 67 % | 0.067 | 0.067 |
+| the same 3 cameras at both ends | 23 % | 0.079 | 0.079 |
+| the camera set changes | 10 % | 0.120 | 0.112 |
+
+* **Links that keep their cameras are untouched.** The calibration error is smooth in space, so it is nearly the same at both ends of the link and cancels. There is nothing to remove, and alignment changes these numbers by less than the third decimal.
+* **Links where the set changes carry the calibration error as a jump.** With no calibration error at all, these links are still worse (0.111): fewer cameras means a noisier position, and alignment cannot help that. The *extra* error above that floor is the jump: 0.046 mm without alignment, 0.015 mm with it, so about two thirds of the jump goes. At twice the calibration error the jump doubles (0.089) and alignment removes about half (0.043 left).
+* **Why the total gain is small.** Only about 10 % of links change their camera set, so removing two thirds of their extra error lowers the whole-run link error by about 1.5 %. After smoothing, the velocity error falls by a few percent. It is a fix for a specific, rare defect, not a general improvement.
+
+What this predicts, and what we saw:
+
+| Situation | Prediction | Result |
+|---|---|---|
+| perfect calibration | no jump, no gain | link errors identical to three decimals |
+| larger calibration error | jump grows, gain grows | jump 0.046 → 0.089 mm; velocity gain 5 % → 11 % |
+| larger frame step | the jump stays the same size in mm, but the true step is 4 times longer, so it matters less; no loss | jump 0.116 → 0.108 mm against a 0.4 mm step, no loss |
+| twice the particles | the same defect, only more of it; more merged blobs, so the shared floor (noise) is higher | jump removal unchanged (0.131 → 0.122 mm); gain within noise |
+| it closes gaps? | a few more links, because the tracker sees a smoother track | +1.7 % links among those that change camera set, +0.1 % overall |
+
+So alignment does close some gaps, but few: its job is to take the step out of the track, not to make long tracks. Where a trajectory crosses the edge of the domain and loses a camera, the jump is real and removed. It does not matter often enough, per link, to change the track statistics much.
 
 ## Should you try it? A checklist
 
