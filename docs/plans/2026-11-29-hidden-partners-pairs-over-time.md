@@ -1,6 +1,6 @@
 # Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29)
 
-**Result in one paragraph.** The idea "find hidden partners among the leftover blobs, from two camera views confirmed over
+**Result in one paragraph (idea 2, the neighbour flow prior, is in section 7).** The idea "find hidden partners among the leftover blobs, from two camera views confirmed over
 three frames" (a *residual pool*, from the retired branches `feat/merged-blob-split` and `feat/unified+merged-blob`) does
 **not** pay off: even in a favourable oracle setting it adds only 1 to 4 points of the missed particles (0.5 to 3.5 points
 of total yield) on top of today's births. It stays a negative result and is not built. Two things came out of it that are
@@ -183,14 +183,49 @@ births are most of the births); at 0.6 the yield falls by 1 to 2 points.
   question is what limits them.
 * A better hypothesis-level multiplicity likelihood (brightness agreement across views, shape against mass, local
   density as a prior) is the lever; the same brightness agreement could weight the observations of shared blobs.
-* The neighbour flow prior (idea 2 of the branch brainstorm, N2 in `2026-11-21-holistic-next-phase.md`) was the strongest
-  cheap filter here and is the next thing to test, for **track starts** in dense data, where tracks do not start because
-  the points are missing.
+* The neighbour flow prior (idea 2, N2 in `2026-11-21-holistic-next-phase.md`) was the strongest cheap filter here and is
+  already in the tracker as the spatial consensus (`vfc_*`); section 7 measures it. It cannot start tracks that never
+  started, because it only removes candidates.
 * Pixel-level residuals (the image, not the blob table) remain the high-effort option for dense data.
 
 **Caveats.** Everything is synthetic except wp2 and still partly ideal (exact known neighbours except where noise is
 added; the velocity prior is the true displacement of the found neighbours); 6 to 12 scored frames per case; settings
 untuned (velocity gate 0.5 mm, at most 150 neighbours per query); real-data gains are measured only by track statistics.
+
+## 7. Idea 2: the neighbour flow prior in the tracker (`vfc_*`, the spatial consensus of `two_phase`)
+
+N2 (`2026-11-21-holistic-next-phase.md`) tested the prior as a stage next to the births: the prior itself is accurate
+(median error 0.026 mm against a 0.093 mm step) but does not separate true candidates from ghosts (72.5 % real at best),
+and it was concluded that it belongs inside an acceptance rule. Inside the tracker it is `track.vfc_mode` (a gate before
+the assignment, `pre`, and a filter after it, `post`), `vfc_gate` (mm per frame), `vfc_bootstrap` and `vfc_affine`
+(docs/two-phase-spatial-consensus.md), all off by default. Its documentation measures shear flows; here it is on the truth
+benchmark (`synth_bench.py track --tracker "two_phase+vfc_mode=pre+vfc_gate=0.3"`; velocity error, link recall, yield, time):
+
+| | 1x (200 fr.) | 2x (150 fr.) | 4x (60 fr.) |
+|---|---|---|---|
+| `two_phase` | 0.1825, 0.957, 0.680, 3.8 s | 0.3111, 0.907, 0.504, 4.1 s | 0.4326, 0.834, 0.227, 1.9 s |
+| `vfc_mode=post` | 0.1798, 0.956, 0.680, 8.3 s | 0.3052, 0.905, 0.503, 10.5 s | 0.4231, 0.830, 0.227, 4.3 s |
+| `vfc_mode=pre`, gate 0.3 | 0.1758, 0.947, 0.679, 8.9 s | 0.2957, 0.893, 0.499, 12.0 s | 0.3981, 0.818, 0.223, 5.5 s |
+| `both` + bootstrap | 0.1753, 0.947, 0.679, 26.1 s | 0.2948, 0.893, 0.499, 37.8 s | 0.3921, 0.815, 0.223, 15.8 s |
+
+* **A trade, not a gain in yield.** Velocity error falls 4 % at 1x, 5 % at 2x and 8 to 9 % at 4x; link precision and the
+  ghost share improve (4x ghost share 6.8 to 6.1 %). Link recall falls 1 to 2 points and yield up to 0.5 points, and
+  the tracker is 3 to 8 times slower (the bootstrap and `affine` cost the most, for 1 % more).
+* **It does not start tracks.** It removes candidates, so the track-start problem of dense data (points that were never
+  built) is untouched: the yield does not rise.
+* **It stacks with the holistic loop** (`holistic_rounds: 2`, `pre`, gate 0.3; velocity error, yield, time per run):
+
+| | 2x | 4x |
+|---|---|---|
+| holistic | 0.2343, 0.571, 69 s | 0.3821, 0.252, 41 s |
+| + spatial consensus | 0.2075 (-11.4 %), 0.562, 111 s | 0.3376 (-11.6 %), 0.246, 57 s |
+| + brightness check 0.9 only | 0.2248 (-4.1 %), 0.560 | 0.3743 (-2.0 %), 0.248 |
+| + both | 0.2043 (-12.8 %), - | 0.3376 (-11.6 %), - |
+
+**Conclusion.** Nothing new to build for idea 2: the prior is already in the tracker, and the combination
+holistic + spatial consensus (+ the brightness check for births at 2x) is the best accuracy setting measured on dense
+benchmark data. It buys accuracy with yield and speed. Not tested here: real data with the combination, and the
+gate width (0.3 mm per frame is three times the typical step; a tighter gate removes more).
 
 ## Reproduce
 
