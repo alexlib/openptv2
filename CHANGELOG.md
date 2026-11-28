@@ -6,9 +6,10 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ### Spatial consensus: faster
 
-* The neighbourhood step of the spatial consensus (`vfc_mode`) now works on flat arrays with partial sorts instead of padded
-  blocks. The results are the same; the tracker with `vfc_mode: pre` runs about 1.5 times faster (2x density benchmark:
-  12.0 s to 8.1 s; plain `two_phase` 4.4 s).
+* The neighbourhood step of the spatial consensus (`vfc_mode`) is now a compiled kernel (`algorithms/consensus_kernels.py`, grid
+  search and quickselect) with a vectorised numpy fallback when the build is interpreted. The results are the same; with
+  `vfc_mode: pre` the tracker takes 1.2 to 1.5 times the plain tracker's time (it was 2.3 to 3 times). Benchmark, 2x density:
+  plain 4.0 s, with the consensus 5.8 s (before: 12.0 s).
 
 ### Holistic loop: brightness check for births (opt-in)
 

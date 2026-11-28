@@ -23,6 +23,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+from openptv2.algorithms import consensus_kernels as _consensus_kernels
 from openptv2.tracking_postprocess import confirm_link_tuples as _confirm_links
 from openptv2.tracking_postprocess import kink_statistics as _kink_statistics
 
@@ -751,15 +752,28 @@ def compute_local_consensus_field(
     consensus_disp = np.zeros(m, dtype=np.float64)
     consensus_valid = np.zeros(m, dtype=bool)
 
-    if len(positions) < min_neighbors or m == 0:
+    if len(positions) == 0 or len(positions) < min_neighbors or m == 0:
         return consensus_v, consensus_disp, consensus_valid
-
-    tree = cKDTree(positions)
 
     if not use_affine:
         # The common case never builds Python lists: the neighbours come as
         # flat index arrays (CSR) straight from the tree and the medians are
         # taken from sorted blocks (see _csr_median_and_mad).
+        if _consensus_kernels.COMPILED:
+            _consensus_kernels.local_median_mad(
+                np.ascontiguousarray(positions, dtype=np.float64),
+                np.ascontiguousarray(velocities, dtype=np.float64),
+                np.ascontiguousarray(query_positions, dtype=np.float64),
+                float(radius),
+                int(min_neighbors),
+                consensus_v,
+                consensus_disp,
+                valid_u8 := np.zeros(m, dtype=np.uint8),
+            )
+            consensus_valid[:] = valid_u8.astype(bool)
+            consensus_v[~consensus_valid] = np.nan
+            return consensus_v, consensus_disp, consensus_valid
+        tree = cKDTree(positions)
         offsets, cols = _csr_neighbours(tree, query_positions, radius)
         counts = np.diff(offsets)
         ok = counts >= min_neighbors
@@ -770,6 +784,7 @@ def compute_local_consensus_field(
             consensus_valid[ok] = True
         return consensus_v, consensus_disp, consensus_valid
 
+    tree = cKDTree(positions)
     nbrs_list = tree.query_ball_point(query_positions, r=radius)
 
     if use_affine:

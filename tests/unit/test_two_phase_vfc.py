@@ -467,3 +467,28 @@ def test_flat_neighbour_arrays_give_the_same_consensus_as_the_lists():
     med_ref, mad_ref = _neighbourhood_median_and_mad([lists[i] for i in which], vel)
     np.testing.assert_allclose(med, med_ref, atol=1e-12)
     np.testing.assert_allclose(mad, mad_ref, atol=1e-12)
+
+
+@pytest.mark.parametrize("n_ref", [5, 60, 700])
+def test_compiled_kernel_matches_the_neighbour_lists(n_ref):
+    """The grid kernel gives the median and MAD of the cKDTree neighbours (any count, odd and even), also for isolated
+    queries, queries outside the box and a pile-up of points."""
+    from scipy.spatial import cKDTree
+
+    from openptv2.algorithms import consensus_kernels as ck
+    from openptv2.plugins.two_phase_tracking import _neighbourhood_median_and_mad
+
+    rng = np.random.default_rng(n_ref)
+    pos = rng.uniform(0, 40, (n_ref, 3))
+    pos[: n_ref // 5] = rng.normal(20, 0.4, (n_ref // 5, 3))  # pile-up
+    vel = rng.normal(0, 1, (n_ref, 3))
+    query = np.vstack([pos[:20], rng.uniform(-5, 45, (60, 3)), [[900.0, 0.0, -900.0], [-3.0, -3.0, -3.0]]])
+    m = len(query)
+    out_v, out_d, ok = np.full((m, 3), np.nan), np.zeros(m), np.zeros(m, np.uint8)
+    ck.local_median_mad(pos, vel, np.ascontiguousarray(query), 8.0, 3, out_v, out_d, ok)
+    lists = cKDTree(pos).query_ball_point(query, r=8.0)
+    want = np.array([len(x) >= 3 for x in lists])
+    np.testing.assert_array_equal(ok.astype(bool), want)
+    med, mad = _neighbourhood_median_and_mad([lists[i] for i in np.flatnonzero(want)], vel)
+    np.testing.assert_allclose(out_v[want], med, atol=1e-12)
+    np.testing.assert_allclose(out_d[want], mad, atol=1e-12)
