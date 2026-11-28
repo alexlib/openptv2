@@ -149,3 +149,12 @@ uv pip install cibuildwheel build
 uv run python -m build
 ```
 This produces source distributions and binary wheel `.whl` files inside the `dist/` folder.
+
+## See also
+
+* [Cython & Pure Python Modes](cython_and_pure_python.md): the interpreted fallback and how to test it
+* [Custom Tracking Plugins](custom_tracking_plugins.md)
+* [Documentation Workflow](documentation_workflow.md) and [Writing Course Pages and Recipes](writing_course_pages.md)
+* [Packaging & Releases](packaging_and_releases.md)
+* [Running Tests](../tests.md) and the [GUI Testing Guide](../HOW_TO_TEST_GUI.md)
+* [Software Map](../software_map.md), [Correspondence eps0 Semantics](../algorithms/correspondence-eps0-semantics.md), [ADR-001: Cython optimization plan](../decisions/ADR-001-cython-optimization-plan.md)

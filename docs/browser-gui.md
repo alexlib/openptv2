@@ -6,9 +6,7 @@ Qt-to-WebAssembly port — the app runs exactly as it does on the desktop,
 inside a virtual X display (`Xvfb`), and Xpra forwards its window to
 whatever browser opens the URL.
 
-Design background, and why this approach was chosen over a from-scratch
-browser-native rewrite, is in the project's `design/browser-architecture.md`.
-The short version: emscripten-forge's Qt-in-WASM pipeline cross-compiles
+Why this approach was chosen over a from-scratch browser-native rewrite, in short: emscripten-forge's Qt-in-WASM pipeline cross-compiles
 C++/CMake Qt Widgets projects, and openptv2's GUI is Python (no PySide6-for-
 WASM exists anywhere), so recompiling it into the browser directly isn't
 viable. Serving the real, working desktop app remotely sidesteps that

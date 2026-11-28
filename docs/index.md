@@ -37,6 +37,15 @@ pyptv_batch --workdir=test_data/test_cavity --first=10000 --last=10001
 | Pick a tracker              | [Tracker Engines & Parameters](tracker-tutorials.md)         |
 | Remove the jump when a track changes camera set | [Camera-subset alignment](camera-subset-alignment.md) |
 | Store large runs efficiently| [Zarr & HDF5 Storage](zarr-hdf5-storage.md)                  |
+| Learn the basics step by step | [Course: the basics](course/index.md) |
+| Fix a specific problem | [Recipes: what to do in your situation](recipes/index.md) |
+| See what to do right after installing | [First Steps](first_steps.md) |
+| Set the tracking parameters | [Parameter Management](tutorials/parameters.md), [Tracking Parameters](tracking_parameters_guide.md) |
+| Try the spatial consensus filter | [Getting Started with the Spatial Consensus (VFC)](tutorials/vfc_getting_started.md) |
+| Look at the tracks and links | [Tracking Visualization](tutorials/tracking_visualization.md) |
+| Refine the calibration with particles | [Particle-Based Refinement](tutorials/particle_calibration.md), [Tracer Self-Calibration](tracer-self-calibration.md) |
+| Test a tracker against a known truth | [Benchmarking & Tracker Selection](benchmarking_guide.md), [Benchmark Results](tracking-benchmark-results.md), [Synthetic Truth Rig](synthetic-rig.md) |
+| Run the GUI in a web browser | [Desktop GUI in a Browser](browser-gui.md) |
 | Contribute code             | [Building from Source](developer_guide/building.md)          |
 
 Advanced case studies ([cavity flow](tutorials/cavity_flow_tutorial.md),
