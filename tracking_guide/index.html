@@ -1945,6 +1945,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#6c-how-the-3d-position-is-computed-ptvtriangulation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6c. How the 3D position is computed (ptv.triangulation)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#7-interpreting-statistics" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4214,6 +4225,40 @@ In stereoscopic and tomographic multi-camera setups, camera optical axes typical
 </ol>
 <p>Without the <code>dynamic_tracking</code> key nothing changes.</p>
 <hr />
+<h2 id="6c-how-the-3d-position-is-computed-ptvtriangulation">6c. How the 3D position is computed (<code>ptv.triangulation</code>)<a class="headerlink" href="#6c-how-the-3d-position-is-computed-ptvtriangulation" title="Permanent link">&para;</a></h2>
+<p>Each matched particle is triangulated from the lines of sight of the cameras that saw it. Three methods exist:</p>
+<table>
+<thead>
+<tr>
+<th><code>ptv.triangulation</code></th>
+<th>What it does</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lsq</code> (default)</td>
+<td>the point nearest to all lines of sight (least squares)</td>
+<td>always a good choice; much better when cameras face each other</td>
+</tr>
+<tr>
+<td><code>pairs</code></td>
+<td>the mean of the points where each pair of lines nearly meets</td>
+<td>the old method; poorly determined for pairs of near-parallel or opposite lines</td>
+</tr>
+<tr>
+<td><code>weighted</code></td>
+<td>the same pair points, weighted by the sine squared of the pair angle</td>
+<td>in between</td>
+</tr>
+</tbody>
+</table>
+<p>In <strong>GUI → Main Parameters → "3D from rays"</strong>, or in YAML:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">ptv</span><span class="p">:</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">triangulation</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lsq</span><span class="w">     </span><span class="c1"># default</span>
+</span></code></pre></div>
+<p>On <code>test_cavity</code> (cameras on opposite sides) <code>pairs</code> puts 15 % of the particles more than 1 mm from the best position, <code>lsq</code> at most 0.3 mm. On the Ilmenau rigs the difference is a few percent. In our tests <code>lsq</code> was never worse, and it costs the same time.</p>
+<p>The setting is used by the matching step. The classic trackers <code>trackcorr</code> and <code>fast_3d</code> triangulate once more when they add a particle to a track, and that step always uses <code>lsq</code> (it ignores <code>ptv.triangulation</code>), so the matched and the added particles agree. The ray-miss distance used by the tolerance gates is the average over the pairs for every method, so no threshold changes meaning.</p>
 <h2 id="7-interpreting-statistics">7. Interpreting Statistics<a class="headerlink" href="#7-interpreting-statistics" title="Permanent link">&para;</a></h2>
 <p><code>seal</code> reports <code>n_trajectories</code>, <code>n_rows</code>, <code>n_dropped</code>. With <code>z-noise/motion≈19</code> (aorta phantom) expect short fragments (median ~10 with <code>min_length=5</code>, median 1 without filter). For Eulerian <code>velocity</code> fields use <code>flowtracks</code>/<code>postptv</code>, not long Lagrangian <code>trajid</code>.</p>
 <hr />
