@@ -143,6 +143,7 @@ nav:
   - Developer Guide:
     - Building from Source: developer_guide/building.md
     - Cython & Pure Python Modes: developer_guide/cython_and_pure_python.md
+    - Free-Threaded Python (no-GIL): developer_guide/free_threading.md
     - Custom Tracking Plugins: developer_guide/custom_tracking_plugins.md
     - Documentation Workflow: developer_guide/documentation_workflow.md
     - Writing Course Pages and Recipes: developer_guide/writing_course_pages.md
