@@ -16,7 +16,7 @@
         <link rel="prev" href="../holistic-tracking/">
       
       
-        <link rel="next" href="../benchmarking_guide/">
+        <link rel="next" href="../camera-subset-alignment/">
       
       
         
@@ -2738,6 +2738,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../camera-subset-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera-Subset Alignment (opt-in)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3433,6 +3461,7 @@
 <p class="admonition-title">In short</p>
 <p>The API and scripts for the joint fit of cameras and particles, with the settings that matter and how to run it on a finished run.</p>
 <p><strong>Basics:</strong> <a href="../course/08-calibration/">Course page 8</a>. <strong>Do it:</strong> <a href="../recipes/camera-set-changes/">Tracks break when the set of cameras changes</a>.</p>
+<p><strong>Lighter alternative:</strong> if the only problem is the jump when a particle changes between 3 and 4 cameras, the opt-in <a href="../camera-subset-alignment/">camera-subset alignment</a> fixes that without changing the camera files.</p>
 </div>
 <p><code>openptv2.selfcal.joint_self_calibrate</code> refines the camera parameters (exterior orientation, principal point, radial and
 decentering distortion) and the 3D positions of many tracer particles together, by bundle adjustment on their blob
