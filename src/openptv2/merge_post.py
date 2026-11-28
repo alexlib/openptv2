@@ -353,15 +353,21 @@ def birth_targets(
 
 
 def birth_points(targets: dict, frames, cpar: Any, cals: list, vpar: Any, need_residual: bool = True,
-                 min_cams: int = 3) -> dict:
+                 min_cams: int = 3, brightness_width: float | None = None) -> dict:
     """Match the virtual targets of every frame with the standard matcher; keep points with >= ``min_cams``
     cameras (and at least one residual target if ``need_residual``). Returns rows (``frame``, ``pos``, ``blob``
-    = source blob index per camera, -1 none, ``n_resid``)."""
+    = source blob index per camera, -1 none, ``n_resid``).
+
+    ``brightness_width`` (ln units, default None = off): a real particle has the same brightness in every camera
+    once each camera's typical brightness is divided out, so a birth whose views differ by more than this width
+    (largest minus smallest ``ln(grey sum / camera median)``) combines targets of different particles and is
+    dropped. On the truth benchmark 1.2 halves the wrong births (and loses 3 to 18 % of the right ones, more at
+    high density); 0.9 and 0.6 cut harder (docs/plans/2026-11-29-hidden-partners-pairs-over-time.md)."""
     from openptv2.correspondences import match_frame_correspondences
     from openptv2.tracking_framebuf import TargetArray
 
     n_cams = len(cals)
-    fr_l, pos_l, blob_l, nres_l = [], [], [], []
+    fr_l, pos_l, blob_l, nres_l, mass_l = [], [], [], [], []
     for f in frames:
         dets, keys = [], []
         for c in range(n_cams):
@@ -388,6 +394,7 @@ def birth_points(targets: dict, frames, cpar: Any, cals: list, vpar: Any, need_r
             continue
         src = np.full(ids.shape, -1, int)
         nres = np.zeros(len(ids), int)
+        mass = np.full(ids.shape, np.nan)
         for c in range(n_cams):
             u = ids[:, c] >= 0
             if not u.any():
@@ -396,17 +403,30 @@ def birth_points(targets: dict, frames, cpar: Any, cals: list, vpar: Any, need_r
             k = keys[c][ids[u, c]]
             src[u, c] = t["src"][k]
             nres[u] += t["kind"][k]
+            mass[u, c] = t["sumg"][k]
         keep = ((src >= 0).sum(1) >= min_cams) & ((nres >= 1) if need_residual else True)
         if keep.any():
             fr_l.append(np.full(int(keep.sum()), f))
             pos_l.append(np.asarray(pos, float)[keep])
             blob_l.append(src[keep])
             nres_l.append(nres[keep])
+            mass_l.append(mass[keep])
     if not fr_l:
         return {"frame": np.zeros(0, int), "pos": np.zeros((0, 3)), "blob": np.zeros((0, n_cams), int),
                 "n_resid": np.zeros(0, int)}
-    return {"frame": np.concatenate(fr_l), "pos": np.vstack(pos_l), "blob": np.vstack(blob_l),
-            "n_resid": np.concatenate(nres_l)}
+    out = {"frame": np.concatenate(fr_l), "pos": np.vstack(pos_l), "blob": np.vstack(blob_l),
+           "n_resid": np.concatenate(nres_l)}
+    if brightness_width is not None:
+        mass = np.vstack(mass_l)
+        typical = np.array([np.median(np.concatenate([targets[(int(f), c)]["sumg"] for f in frames
+                                                      if (int(f), c) in targets and len(targets[(int(f), c)]["sumg"])]))
+                            for c in range(n_cams)])
+        lm = np.log(np.maximum(mass, 1.0) / typical[None, :])
+        used = np.isfinite(lm)
+        spread = np.where(used, lm, -np.inf).max(1) - np.where(used, lm, np.inf).min(1)
+        ok = spread <= brightness_width
+        out = {k: v[ok] for k, v in out.items()}
+    return out
 
 
 def paired_births(

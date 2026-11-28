@@ -245,3 +245,17 @@ def test_shared_only_round_is_skipped_when_no_blob_is_shared(monkeypatch):
                      use_births=False, log=logs.append)
     assert links == [1]                         # only the first link, none after a round that did not happen
     assert any("nothing to correct" in m for m in logs)
+
+
+def test_birth_brightness_option_reaches_the_loop(monkeypatch):
+    """track.holistic_birth_bright is passed to run_holistic as birth_bright; absent or 0 means off."""
+    import types
+
+    from openptv2 import holistic as hol
+
+    seen = []
+    monkeypatch.setattr(hol, "run_holistic", lambda *a, **kw: seen.append(kw.get("birth_bright")))
+    exp = types.SimpleNamespace(cals=[], cpar=None, vpar=None)
+    for cfg in ({}, {"holistic_birth_bright": 0}, {"holistic_birth_bright": None}, {"holistic_birth_bright": 0.9}):
+        hol.run_holistic_experiment(exp, None, [1], cfg, rounds=2)
+    assert seen == [None, None, None, 0.9]

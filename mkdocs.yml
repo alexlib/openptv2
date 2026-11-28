@@ -83,6 +83,7 @@ nav:
     - Tracks break when the set of cameras changes: recipes/camera-set-changes.md
     - Cameras on both sides of a water cell: recipes/water-cell-two-sides.md
     - Dense seeding, merged blobs: recipes/dense-seeding.md
+    - Noisy velocities, jumps in the tracks (costs time): recipes/accuracy-spatial-consensus.md
     - Many runs with one calibration, and servers: recipes/many-runs-and-servers.md
     - One rig, a target with known 3D points: recipes/calibration-known-target.md
     - Dumbbell, fix or check the scale: recipes/dumbbell.md
