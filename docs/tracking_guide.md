@@ -315,6 +315,27 @@ Without the `dynamic_tracking` key nothing changes.
 
 ---
 
+## 6c. How the 3D position is computed (`ptv.triangulation`)
+
+Each matched particle is triangulated from the lines of sight of the cameras that saw it. Three methods exist:
+
+| `ptv.triangulation` | What it does | When |
+|---|---|---|
+| `lsq` (default) | the point nearest to all lines of sight (least squares) | always a good choice; much better when cameras face each other |
+| `pairs` | the mean of the points where each pair of lines nearly meets | the old method; poorly determined for pairs of near-parallel or opposite lines |
+| `weighted` | the same pair points, weighted by the sine squared of the pair angle | in between |
+
+In **GUI → Main Parameters → "3D from rays"**, or in YAML:
+
+```yaml
+ptv:
+  triangulation: lsq     # default
+```
+
+On `test_cavity` (cameras on opposite sides) `pairs` puts 15 % of the particles more than 1 mm from the best position, `lsq` at most 0.3 mm. On the Ilmenau rigs the difference is a few percent. In our tests `lsq` was never worse, and it costs the same time.
+
+The setting is used by the matching step. The classic trackers `trackcorr` and `fast_3d` triangulate once more when they add a particle to a track, and that step always uses `lsq` (it ignores `ptv.triangulation`), so the matched and the added particles agree. The ray-miss distance used by the tolerance gates is the average over the pairs for every method, so no threshold changes meaning.
+
 ## 7. Interpreting Statistics
 
 `seal` reports `n_trajectories`, `n_rows`, `n_dropped`. With `z-noise/motion≈19` (aorta phantom) expect short fragments (median ~10 with `min_length=5`, median 1 without filter). For Eulerian `velocity` fields use `flowtracks`/`postptv`, not long Lagrangian `trajid`.
