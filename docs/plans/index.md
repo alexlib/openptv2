@@ -4,6 +4,7 @@ These pages are kept out of the navigation on purpose: they are dated, often sup
 
 ## Plans (dated ones newest first, then undated)
 
+* [Study of the differentiable-PTV branch: kurtosis target, soft centroids, Sobol on the real tracker](2026-11-29-differentiable-ptv-study.md) — `plans/2026-11-29-differentiable-ptv-study.md`
 * [Study: when does `track.align_4cam` help?](2026-11-28-align4cam-study.md) — `plans/2026-11-28-align4cam-study.md`
 * [Documentation rewrite: a slow course for beginners, and recipes by situation](2026-11-27-documentation-rewrite.md) — `plans/2026-11-27-documentation-rewrite.md`
 * [Branch audit, 2026-11-27](2026-11-27-branch-audit.md) — `plans/2026-11-27-branch-audit.md`
