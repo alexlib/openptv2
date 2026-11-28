@@ -428,3 +428,32 @@ def test_birth_targets_equal_the_reference_loop():
     for k in ref:
         for name in ("xy", "sumg", "npx", "src", "kind"):
             np.testing.assert_allclose(got[k][name], ref[k][name], rtol=1e-12, err_msg=f"{k} {name}")
+
+
+def _birth_scene(rig, sumg):
+    """One hidden particle seen as a residual target in every camera, with the given grey sums."""
+    cpar, cals, pts, px = rig
+    vpar = load_parameters(YAML)[1]
+    # a few unrelated free blobs of grey sum 100 give every camera its "typical brightness"
+    background = np.array([[3.0, 3.0], [200.0, 40.0], [400.0, 300.0], [30.0, 500.0], [610.0, 90.0]])
+    targets = {}
+    for c in range(4):
+        xy = np.vstack([px[0:1, c, :], background + 7.0 * c])
+        targets[(1, c)] = {"xy": xy, "sumg": np.array([float(sumg[c])] + [100.0] * len(background)),
+                           "npx": np.tile([[9, 3, 3]], (len(xy), 1)), "src": np.arange(len(xy)),
+                           "kind": np.array([1] + [0] * len(background))}
+    return cpar, cals, vpar, targets, pts[0]
+
+
+def test_births_whose_views_differ_in_brightness_are_dropped_on_request(rig):
+    from openptv2.merge_post import birth_points
+
+    cpar, cals, vpar, targets, truth = _birth_scene(rig, [100, 100, 100, 100])
+    b = birth_points(targets, [1], cpar, cals, vpar, brightness_width=0.3)
+    assert len(b["frame"]) == 1 and np.linalg.norm(b["pos"][0] - truth) < 0.05       # equal brightness: kept
+
+    # camera 4 sees four times the light (ln 4 = 1.39): not one particle
+    cpar, cals, vpar, targets, _ = _birth_scene(rig, [100, 100, 100, 400])
+    assert len(birth_points(targets, [1], cpar, cals, vpar)["frame"]) == 1            # off by default: kept
+    assert len(birth_points(targets, [1], cpar, cals, vpar, brightness_width=0.5)["frame"]) == 0
+    assert len(birth_points(targets, [1], cpar, cals, vpar, brightness_width=2.0)["frame"]) == 1

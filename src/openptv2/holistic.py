@@ -38,6 +38,7 @@ def run_holistic(
     linkage_name: str = "ptv_is",
     min_resid: float = 0.25,
     partner_min_len: int = 10,
+    birth_bright: float | None = None,
     radius: float = 2.0,
     initial_link: bool = True,
     birth_sigma_factor: float = 3.0,
@@ -113,7 +114,7 @@ def run_holistic(
                     fallback[m, c] = project_pixels(res.x[m], cals[c], cpar)
             targets = birth_targets(arr["frame"], blob, res.pred_px, sig, arr["blobs"], counts, min_resid=min_resid,
                                     fallback_px=fallback)
-            births = birth_points(targets, frames, cpar, cals, vpar)
+            births = birth_points(targets, frames, cpar, cals, vpar, brightness_width=birth_bright)
         else:
             births = {"frame": np.zeros(0, int), "pos": np.zeros((0, 3)), "blob": np.zeros((0, n_cams), int),
                       "n_hidden": np.zeros(0, int)}
@@ -266,7 +267,7 @@ def run_holistic_experiment(
     a shared blob are re-estimated from their tracks, then everything is linked again (docs/trackers.md).
 
     Called by the ``two_phase`` plugin when ``track.holistic_rounds`` > 0 (YAML keys: ``holistic_rounds``,
-    ``holistic_min_resid``, ``holistic_partner_min_len``, ``holistic_extend``; experiment switches ``holistic_positions``,
+    ``holistic_min_resid``, ``holistic_partner_min_len``, ``holistic_birth_bright``, ``holistic_extend``; experiment switches ``holistic_positions``,
     ``holistic_births``, ``holistic_refine_rounds``, ``holistic_relink``, ``holistic_shared_only``: see the plan, section 13).
     """
     from openptv2.plugins.two_phase_tracking import track_store
@@ -293,6 +294,7 @@ def run_holistic_experiment(
     run_holistic(store, frames, cpar, list(cals), vpar, relink, rounds=rounds,
                  min_resid=float(track_cfg.get("holistic_min_resid", 0.25)),
                  partner_min_len=int(track_cfg.get("holistic_partner_min_len", 10)),
+                 birth_bright=float(track_cfg["holistic_birth_bright"]) if track_cfg.get("holistic_birth_bright") else None,
                  use_positions=bool(track_cfg.get("holistic_positions", True)),
                  use_births=bool(track_cfg.get("holistic_births", True)),
                  refine_rounds=int(track_cfg.get("holistic_refine_rounds", 3)),
