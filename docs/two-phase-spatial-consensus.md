@@ -375,5 +375,6 @@ On the synthetic L1 benchmark (no shear, 1, 2 and 4 times the native density) th
 link recall falls by 1 to 2 points, the yield by up to 0.5 points, and the tracker is 3 to 8 times slower. It does
 not create tracks, because it only removes candidates. Together with the holistic loop it lowers the velocity error by
 a further 11 to 12 % on dense data. Table and details:
-[plan 2026-11-29](plans/2026-11-29-hidden-partners-pairs-over-time.md), section 7.
+[plan 2026-11-29](plans/2026-11-29-hidden-partners-pairs-over-time.md), section 7. How to set it up, when to use
+it and how to measure the gain: [recipe](recipes/accuracy-spatial-consensus.md).
 

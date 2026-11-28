@@ -46,6 +46,7 @@ def main() -> None:
     ap.add_argument("--rounds", type=int, default=2)
     ap.add_argument("--src", default=str(DEFAULT_SRC))
     ap.add_argument("--min-resid", type=float, default=0.25)
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a track: option of the copy (YAML value), e.g. --set vfc_mode=pre")
     ap.add_argument("--birth-bright", type=float, default=None, help="drop births whose views differ in ln-brightness by more")
     ap.add_argument("--extend", type=int, default=0, help="passes of strict track-assisted extension after the loop")
     ap.add_argument("--score-only", action="store_true", help="score an existing run folder, do not rerun")
@@ -76,6 +77,9 @@ def main() -> None:
         (out / "img").mkdir()
     raw = yaml.safe_load(next(src.glob("parameters_*.yaml")).read_text())
     raw["sequence"]["last"] = a.last
+    for item in a.set:
+        key, _, val = item.partition("=")
+        raw.setdefault("track", {})[key] = yaml.safe_load(val)
     first = int(raw["sequence"].get("first", 1))
     (out / "parameters_Run1.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
     exp = _experiment(out, out / "parameters_Run1.yaml", first, a.last)

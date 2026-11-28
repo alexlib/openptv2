@@ -222,10 +222,49 @@ benchmark (`synth_bench.py track --tracker "two_phase+vfc_mode=pre+vfc_gate=0.3"
 | + brightness check 0.9 only | 0.2248 (-4.1 %), 0.560 | 0.3743 (-2.0 %), 0.248 |
 | + both | 0.2043 (-12.8 %), - | 0.3376 (-11.6 %), - |
 
+**Real data** (`holistic_real.py --set vfc_mode=pre --set vfc_gate=G`, truth-free scores; wp2 and wp1 first 120 frames, gate 0.3;
+lv_multi wp5 20 frames, gate 0.2). Plain tracker, then holistic:
+
+| | jump share | depth jitter p90 (mm) | tracks of 50+ frames | mean length | time |
+|---|---|---|---|---|---|
+| wp2 `two_phase` | 1.44 % | 0.0788 | 607 | 18.2 | 3 s |
+| wp2 + consensus | 1.06 % | 0.0734 | 557 | 17.3 | 6 s |
+| wp2 holistic | 0.47 % | 0.0572 | 874 | 25.5 | 38 s |
+| wp2 holistic + consensus | 0.32 % | 0.0537 | 840 | 25.1 | 50 s |
+| wp1 `two_phase` / + consensus | 1.41 / 1.03 % | 0.0774 / 0.0715 | 624 / 590 | 18.2 / 17.5 | 3 / 6 s |
+| wp1 holistic / + consensus | 0.45 / 0.30 % | 0.0579 / 0.0546 | 904 / 864 | 25.8 / 25.2 | 40 / 53 s |
+| lv5 `two_phase` / + consensus | 2.61 / 0.26 % | 0.0845 / 0.0611 | - | 9.27 / 8.26 | 0.4 / 0.6 s |
+| lv5 holistic / + consensus | 1.25 / 0.11 % | 0.0701 / 0.0503 | - | 10.3 / 9.4 | 7.8 / 8.7 s |
+
+The brightness check for births on top changes nothing measurable here. The effect is much larger on the noisier recording,
+whose link deviations have a heavy tail (99th percentile 0.37 mm per frame against 0.29 on wp2).
+
+**Where is the headroom?** Repairing `two_phase`'s own tracks with truth (`scripts/study_hidden_partners/headroom_repair.py`, benchmark common-set velocity error, 1x / 2x / 4x):
+
+| repair | 1x | 2x | 4x |
+|---|---|---|---|
+| cut every wrong link | -3.5 % | -3.9 % | -6.9 % |
+| + remove the ghost points | -12.5 % | -10.1 % | -10.1 % |
+| + join the pieces of every particle (perfect recall of the kept points) | **-33.4 %** | **-24.8 %** | **-14.3 %** |
+| perfect linker on the input points | -32 % | -24 % | -16 % |
+| spatial consensus, gate 0.3 | -2.3 % | -3.0 % | -6.5 % |
+
+So the consensus attacks the smallest piece. At 1x and 2x most of the room is in **broken tracks** (about 20 points of 33): the
+particle is there in the point cloud but its track is in pieces, so every piece is smoothed with a short window.
+
+**Gate.** Tighter is stronger and costs recall (2x, velocity error / yield): gate 0.2: -7.6 % / -1.7 points; 0.3: -5.0 % /
+-0.5; 0.5: -1.6 % / -0.1; 0.75: 0 (the 6 to 8 times the noise of the older advice does nothing on this benchmark, noise
+0.094 mm). `scripts/vfc_gate_advice.py` reads the deviations of the links from their neighbours: the 98th percentile (0.22
+to 0.25 on the benchmark, 0.26 on wp2, 0.28 on lv5) lies in the useful range.
+
+**Cost.** Profile at 2x: the extra 8 s of 17 s are in `compute_local_consensus_field` (per-frame `argsort`, masked-array
+indexing, padded neighbour lists), i.e. Python and NumPy overhead, not the idea; a vectorised neighbour search should cut it
+several times. `vfc_bootstrap` and `vfc_affine` double the time for about 1 % more error reduction.
+
 **Conclusion.** Nothing new to build for idea 2: the prior is already in the tracker, and the combination
 holistic + spatial consensus (+ the brightness check for births at 2x) is the best accuracy setting measured on dense
-benchmark data. It buys accuracy with yield and speed. Not tested here: real data with the combination, and the
-gate width (0.3 mm per frame is three times the typical step; a tighter gate removes more).
+benchmark data. It buys accuracy with yield and speed. The next hypothesis is **bridging gaps with the neighbour prior**: across a gap the own velocity
+extrapolates badly, the neighbours' flow does not, so the prior may join pieces that the tracker leaves apart. How to use it: [recipe](../recipes/accuracy-spatial-consensus.md).
 
 ## Reproduce
 

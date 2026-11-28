@@ -11,5 +11,6 @@ steps instead of repeating them. Recipes are named for the situation, not for th
 | a calibration you are not sure about | to know whether it is good enough | [Course page 8: is the calibration good?](../course/08-calibration.md) |
 | tracks that break when the camera set changes | to find out if the cameras are the cause, and repair it | [Tracks break when the set of cameras changes](camera-set-changes.md) |
 | dense seeding, merged blobs | more tracks | [Dense seeding](dense-seeding.md) |
+| noisy velocities or jumps in the tracks | fewer wrong links, at 2 to 3 times the tracking time | [Spatial consensus](accuracy-spatial-consensus.md) |
 | many runs sharing one calibration, or a server | to process in batch | [Many runs and servers](many-runs-and-servers.md) |
 | a dumbbell | to calibrate or check scale | [Dumbbell](dumbbell.md) |
