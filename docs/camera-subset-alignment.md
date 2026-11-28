@@ -39,21 +39,61 @@ The measured positions in `correspondences/` are **never overwritten**. The alig
 * The explicit repair `python -m openptv2.calibration_consistency align` ([recipe](recipes/camera-set-changes.md)) is a different thing: it rewrites the stored positions in place and records that in the store. It is unchanged. A run with `align_4cam: false` does not undo it.
 * `trackcorr` and `fast_3d` write each frame back as they always did, with or without this option. With the option on, they write the aligned values for the frames they change.
 
-## When it helps, and when not
+## Should you try it? A checklist
 
-The gain depends on how smooth and how large the calibration error is. We measured it as the leave-one-camera-out error on frames the fit did not see (fit on every other frame):
+Run these two checks on your finished sequence step (they read the run and write nothing):
 
-| Data | Median error before → after |
+```bash
+python -m openptv2.calibration_consistency check <run>      # verdict, worst jump, "field reproducible"
+python scripts/align4cam_loco.py <run> --frames 100         # held-out error before and after the alignment
+```
+
+| You see | Recommendation |
 |---|---|
-| `CompleteTest` wp2, real, 100 frames | 0.350 px → 0.201 px (−42.5 %) |
-| `lv_multi` wp5, real, 20 frames | 0.400 px → 0.262 px (−34.5 %); the worst 10 % improve by only about 10 % |
-| `test_cavity`, real, 5 frames | 1.307 px → 1.213 px (−7 %); the worst 10 % get slightly worse |
+| fewer than 4 cameras | not applicable |
+| verdict `consistent` (jump below 0.05 px), or the held-out error does not change | **leave it off**: there is nothing systematic to remove. On a perfect calibration it changes nothing |
+| `marginal` or `inconsistent`, "field reproducible" 20 % or more in at least two cameras, held-out error down by 20 % or more | **try it**: run the tracking with and without, and compare the number of long tracks and links |
+| "field reproducible" near 0 % (`test_cavity`: 0 to 3 %) | leave it off: the error is not a smooth field, so a smooth correction cannot remove it (held-out gain only 7 %) |
+| worst jump above about 1 px, or the matching keeps few 4-camera points | **re-calibrate first** ([self-calibration](self-calibration.md)): at four times the benchmark's error, tracking itself failed (yield 0.37 against 0.68) and alignment did not help |
+| most tracks are short because of the time step (large displacement per frame) | small gain; it can even cost a little velocity accuracy |
 
-On `test_cavity` the default run gives 152 trajectories with the option, 153 without. Try it on your data and compare the two.
+The thresholds are rules of thumb from three real datasets and one synthetic benchmark, not tuned limits. What to expect when it does apply, from our truth benchmark (below): **a few percent lower velocity error at a benchmark-sized calibration error, about 10 % at twice that, one to two points more of the true long tracks, and about half a point more correct links.** The leave-one-camera-out number overstates this: it fell 28 to 76 % in the same cases.
 
-### Truth test
+### Real data
 
-`scripts/synthetic_align4cam.py` (run by `tests/unit/test_align4cam_truth.py`) projects points with known positions through the true cameras, then processes them with spoiled cameras. Example result (RMS in mm; `jump` is the difference between the 3-camera and 4-camera position of the same particle):
+Held-out leave-one-camera-out median error (fit on every other frame), the consistency check, and what alignment did to the tracks:
+
+| Data | Check verdict, worst jump | Field reproducible | Held-out error | Tracks |
+|---|---|---|---|---|
+| `CompleteTest` wp2, 100 / 200 frames | marginal, 0.13 px | 43 to 51 % | 0.350 → 0.201 px (−42.5 %) | `two_phase`, 200 frames: mean length 6.15 → 6.41, tracks of 50+ frames 1037 → 1082 (+4 %), links +0.8 % |
+| `lv_multi` wp5, 20 frames | marginal, 0.14 px | 25 to 43 % | 0.400 → 0.262 px (−34.5 %) | not run |
+| `test_cavity`, 5 frames | marginal, 0.25 px | 0 to 3 % | 1.307 → 1.213 px (−7 %) | 152 against 153 trajectories |
+
+On real data there is no truth, so these show consistency and track length, not that every added link is right.
+
+### Benchmark with truth (L1: rendered blobs with merges, false targets, dropouts)
+
+`scripts/synth_bench.py` with `SYNTH_BENCH_CAL_SCALE` multiplying the calibration error of the Synthetic-CompleteTest images (1 = that error), 60 frames, about 1500 particles per frame, 16 % of blobs missing. Change of the velocity error with `align_4cam` on (negative is better; one seed, the other seeds are in the [study record](plans/2026-11-28-align4cam-study.md)):
+
+| Calibration error | consistency check | `two_phase` | `fast_3d` | `trackcorr` |
+|---|---|---|---|---|
+| none (×0) | consistent, 0.01 px | 0 % | 0 % | −1 % |
+| ×0.5 | marginal, 0.23 px | −5 % | 0 % | −4 % |
+| ×1 (the images' own) | inconsistent, 0.46 px | −5 % (−1 to −2 % on two more seeds) | −9 % | −2 % |
+| ×2 | inconsistent, 0.92 px | −11 % (−8 and −12 %) | −10 % | −8 % |
+| ×4 | few matches survive | +3 % (worse) | −5 % | −7 % |
+| ×1, twice the density | | −3 % | −2 % | +9 % (worse; yield +0.7 pt) |
+| ×2, twice the density | | −9 % | −11 % | −8 % |
+| ×1, step of 4 frames | | +4 % (worse) | −3 % | −9 % |
+| ×2, step of 4 frames | | −8 % | −5 % | 0 % |
+
+At ×2 with `two_phase`: share of correct links 0.936 → 0.941, long tracks kept whole 0.565 → 0.580, pieces per long track 1.31 → 1.26. The velocity error is on all points each run found, so a few cases mix a small yield change into it.
+
+Reading it: the gain follows the size of the calibration error, is similar for all three trackers, is halved at twice the density, and disappears when the error is so large that matching itself breaks down.
+
+### Truth test of the geometry
+
+`scripts/synthetic_align4cam.py` (run by `tests/unit/test_align4cam_truth.py`) projects points with known positions through the true cameras, then processes them with spoiled cameras. RMS in mm; `jump` is the difference between the 3-camera and 4-camera position of the same particle:
 
 | Case | jump before → after |
 |---|---|

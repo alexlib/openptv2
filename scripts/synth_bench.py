@@ -56,7 +56,9 @@ if POSTPTV.exists():
 
 SRC = Path("/Users/alex/Downloads/HiDImaging/Synthetic-CompleteTest")
 SRC_RUN = SRC / "syn1" / "test"
-WORK = Path("/Users/alex/Downloads/HiDImaging/tracker-bench-2026-09-29")
+WORK = Path(os.environ.get("SYNTH_BENCH_WORK", "/Users/alex/Downloads/HiDImaging/tracker-bench-2026-09-29"))
+# multiplies the render-calibration error of L1 cases (1 = the error of the Synthetic-CompleteTest images)
+CAL_ERR_SCALE = float(os.environ.get("SYNTH_BENCH_CAL_SCALE", "1"))
 FPS = 5000.0
 NUM_CAMS = 4
 #: scale of the blob-merge radius (1.0 = the calibration against the rendered synthetic run). Real wp2
@@ -259,8 +261,8 @@ def _render_cals(cals, cpar):
             cal.set_angles(a0)
         np.save(cache, offs)
     for cal, x in zip(cals, offs):
-        cal.set_pos(np.asarray(cal.get_pos(), float) + x[:3])
-        cal.set_angles(np.asarray(cal.get_angles(), float) + x[3:] * 1e-3)
+        cal.set_pos(np.asarray(cal.get_pos(), float) + CAL_ERR_SCALE * x[:3])
+        cal.set_angles(np.asarray(cal.get_angles(), float) + CAL_ERR_SCALE * x[3:] * 1e-3)
     return cals
 
 
