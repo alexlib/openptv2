@@ -1,5 +1,5 @@
 site_name: OpenPTV2 Documentation
-site_description: Unified Particle Tracking Velocimetry with dual-engine support (C/Cython and pure Python/Numba).
+site_description: "Particle Tracking Velocimetry in 3D from several cameras. One pure-Python code base, compiled with Cython."
 site_author: OpenPTV Community
 repo_name: alexlib/openptv2
 repo_url: https://github.com/alexlib/openptv2
@@ -100,7 +100,7 @@ nav:
     - Zarr & HDF5 Storage: zarr-hdf5-storage.md
     - Tracking Pipeline & Results: tracking_guide.md
     - Tracking Parameters (what to measure, how to set): tracking_parameters_guide.md
-    - tracking_advice (measure your data, get the values): tracking_advice.md
+    - Tracking Advice (measure your data, get the values): tracking_advice.md
     - Point Quality and Ghost Marks: tracking_quality.md
     - Tracker Engines & Parameters: tracker-tutorials.md
     - Which Tracker to Use: trackers.md
@@ -113,6 +113,7 @@ nav:
     - Tracking Visualization: tutorials/tracking_visualization.md
     - trackcorr Candidate Viewer: tutorials/trackcorr_candidate_viewer.md
     - Debug Visualization (broken, GUI panel): tutorials/tracking_debug_visualization.md
+    - Desktop GUI in a Browser (Xpra, Docker): browser-gui.md
   - Calibration:
     - Two Rigs with a Hand-Held Plate (recipe): recipes/plate-calibration-two-rigs.md
     - Plate Calibration How-To (reference): plate-calibration-howto.md
@@ -165,3 +166,6 @@ not_in_nav: |
   coverage-to-100-plan.md
   differentiable_ptv_autoresearch_architecture.md
   holistic-3d-ptv-systems-research-program.md
+  agent_memory_ilp_tracker.md
+  merged_blob_brainstorm.md
+  tracking.md
