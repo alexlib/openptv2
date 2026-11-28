@@ -135,9 +135,16 @@ def _(img_dir, np, zarr_path):
             _p = _imgdir / _name
             if _p.exists():
                 try:
-                    return np.asarray(iio.imread(str(_p)))
+                    _a = np.asarray(iio.imread(str(_p)))
                 except Exception:
                     return None
+                # plotly's image trace draws colour arrays only: a grey image (2D, 8 or 16
+                # bit, as the cameras write them) would show as an empty panel
+                if _a.dtype != np.uint8:
+                    _a = (_a.astype(float) * (255.0 / max(float(_a.max()), 1.0))).astype(np.uint8)
+                if _a.ndim == 2:
+                    _a = np.repeat(_a[:, :, None], 3, axis=2)
+                return _a[:, :, :3]
         return None
 
     def load_targets(_cam0, _f):
@@ -271,7 +278,6 @@ def _(
         "center": center, "nbr_rows": nbr_rows,
         "pos": pos, "cids": cids, "pick_note": pick_note,
     }
-    (state, xycur)
     return state, xycur
 
 
@@ -495,21 +501,31 @@ def _(
 
 
 @app.cell
-def _(mo, n_frames, start_frame):
-    # timeline directly under the figure: eyes stay on the cameras while
-    # stepping. Single source of truth for the frame index (slider, which
-    # also answers to arrow keys when focused, and ◀ ▶ step buttons).
+def _(mo):
+    # Single source of truth for the frame index: the slider (it answers to arrow keys when
+    # focused) and the step buttons below set it. In its own cell so that the timeline cell
+    # re-runs, and the slider follows the buttons, whenever it changes.
     get_k, set_k = mo.state(0)
+    return get_k, set_k
+
+
+@app.cell
+def _(get_k, mo, n_frames, set_k, start_frame):
+    # timeline directly under the figure: eyes stay on the cameras while stepping.
+    # The three inputs are bound to GLOBAL names on purpose: marimo keeps a UI element alive
+    # (and its callback working) only while a global variable refers to it. As underscore
+    # locals they were rendered once, collected, and every click did nothing.
     _n = int(n_frames.value)
     _k = max(0, min(int(get_k()), _n - 1))
-    _prev = mo.ui.button(label="◀ prev",
-                         on_click=lambda _: set_k(max(0, get_k() - 1)))
-    _next = mo.ui.button(label="next ▶",
-                         on_click=lambda _: set_k(min(_n - 1, get_k() + 1)))
-    _slider = mo.ui.slider(0, _n - 1, value=_k, on_change=set_k,
-                           label=f"time: frame {int(start_frame.value)} + k")
-    mo.hstack([_prev, _slider, _next], justify="center", gap=1)
-    return (get_k,)
+    timeline_prev = mo.ui.button(
+        label="◀ prev", on_click=lambda _: set_k(lambda _v: max(0, _v - 1)))
+    timeline_next = mo.ui.button(
+        label="next ▶", on_click=lambda _: set_k(lambda _v: min(_n - 1, _v + 1)))
+    timeline_slider = mo.ui.slider(
+        0, _n - 1, value=_k, on_change=set_k,
+        label=f"time: frame {int(start_frame.value)} + k")
+    mo.hstack([timeline_prev, timeline_slider, timeline_next], justify="center", gap=1)
+    return timeline_next, timeline_prev, timeline_slider
 
 
 @app.cell
@@ -650,7 +666,9 @@ def _(
                 (_f0, _self_xy, [("sel", _self_xy, "lime", 13)] if _self_xy else []),
                 (_f1, None, [])]):
             _img = load_image(_dc + 1, _ff)
-            _ax = _tpos if _tpos else (640, 512)
+            # the after-panel is centred on our particle too (it was the middle of a 1280x1024
+            # image, so the candidates only showed if the particle happened to be there)
+            _ax = _tpos or _self_xy or (640, 512)
             _zf = int(zoomf.value)
             if _img is not None and _zf > 1:
                 _half = int(512 / _zf)
