@@ -158,3 +158,4 @@ This produces source distributions and binary wheel `.whl` files inside the `dis
 * [Packaging & Releases](packaging_and_releases.md)
 * [Running Tests](../tests.md) and the [GUI Testing Guide](../HOW_TO_TEST_GUI.md)
 * [Software Map](../software_map.md), [Correspondence eps0 Semantics](../algorithms/correspondence-eps0-semantics.md), [ADR-001: Cython optimization plan](../decisions/ADR-001-cython-optimization-plan.md)
+* [Plans, working notes and reports](../plans/index.md): dated plans, the archive, research proposals
