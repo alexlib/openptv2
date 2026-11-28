@@ -4,6 +4,12 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+### Spatial consensus: faster
+
+* The neighbourhood step of the spatial consensus (`vfc_mode`) now works on flat arrays with partial sorts instead of padded
+  blocks. The results are the same; the tracker with `vfc_mode: pre` runs about 1.5 times faster (2x density benchmark:
+  12.0 s to 8.1 s; plain `two_phase` 4.4 s).
+
 ### Holistic loop: brightness check for births (opt-in)
 
 * New option `track.holistic_birth_bright` (YAML only, default off): a birth whose camera views differ in brightness by

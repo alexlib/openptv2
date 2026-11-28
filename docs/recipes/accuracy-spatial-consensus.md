@@ -2,7 +2,7 @@
 
 **You have:** a run that tracks well, but the velocities or accelerations are noisy, or the tracks contain jumps (wrong links).
 **You want:** fewer wrong links and smoother tracks, and you accept a slower tracking step.
-**Time:** 30 minutes to set up and compare. The tracking step then takes **2 to 3 times as long**.
+**Time:** 30 minutes to set up and compare. The tracking step then takes **about twice as long**.
 
 Read [course page 6](../course/06-track.md) (tracking) and [page 7](../course/07-check.md) (is the result good?) first.
 
@@ -22,7 +22,7 @@ point, or a swap between two particles), and the tracker does not use it. This i
 | Velocity error against the truth | | down **2 to 3 %** (1 and 2 times), **6 to 7 %** (4 times); 4 to 8 % if all points count |
 | Tracks of 50 frames or more | **fewer by 4 to 8 %** | yield down by about half a point |
 | Mean track length | shorter by 3 to 5 % (11 % on the noisier one) | |
-| Tracking time | **twice as long** | **2.3 to 3 times as long** |
+| Tracking time | **up to twice as long** (measured before the speed-up of 2026-11-29; not re-measured) | **1.8 to 2 times as long** (it was 2.3 to 3 times before the speed-up) |
 
 With the [merged-blob loop](../holistic-tracking.md) (`holistic_rounds: 2`) switched on as well, the loop itself is slow
 (10 to 20 times the plain tracker), so the consensus adds only 10 to 60 % on top, and on dense benchmark data the two
@@ -34,8 +34,9 @@ this with the known truth) the velocity error would fall by only 3.5 to 7 %. The
 that break into pieces, and from ghost points, which the consensus touches only a little. So it is a fix for one specific
 defect, not a general accuracy switch. It helps most where that defect is large: dense seeding and noisy recordings.
 
-**Why slower?** Mostly because the neighbourhood of every point is computed in Python for every frame. Most of the extra time
-is in that step (we profiled it). It is an implementation cost, not a limit of the idea, and it can be reduced. Two further options,
+**Why slower?** Mostly because the neighbourhood of every point is computed for every frame, and the median of its neighbours is taken.
+We profiled it and rewrote that step with flat arrays and partial sorts (same results, about 1.5 times faster
+overall); the rest of the extra time is the sorting and the neighbour search itself. It is an implementation cost, not a limit of the idea. Two further options,
 `vfc_bootstrap` and `vfc_affine`, double the time again for about 1 % more. Leave them off.
 
 ## 2. Is it for you?
@@ -139,7 +140,7 @@ settings, not to read an absolute error.)
 | nothing changes | `vfc_mode: pre` without `vfc_gate`; or the gate is far above the 99th percentile | set a gate (step 2); `post` uses `vfc_post_min_tol` (default 0.5) |
 | 10 % fewer long tracks or more | the gate is too tight | use the 99th percentile instead of the 98th |
 | tracks missing at a jet edge or a shear layer | the real flow differs from the neighbours there | a smaller `vfc_radius`, a wider gate, or `post` |
-| the run takes more than 3 times as long | `vfc_bootstrap` or `vfc_affine` is on | switch both off |
+| the run takes more than 2.5 times as long | `vfc_bootstrap` or `vfc_affine` is on | switch both off |
 | the statistics you care about got worse | the consensus removed real links | go back to the baseline; report the case |
 
 ## What we have not tested

@@ -439,3 +439,31 @@ def test_tracker_vfc_affine_in_shear_flow():
     )
     links_affine = TwoPhaseTracker(cfg_affine).track_frames(frames)
     assert len(links_affine) == 16
+
+
+def test_flat_neighbour_arrays_give_the_same_consensus_as_the_lists():
+    """The fast path (flat index arrays, sorted blocks) equals the median/MAD of the neighbour lists.
+
+    Includes a zero distance (a query exactly on a reference point), a pile-up of many points, and sparse points.
+    """
+    from scipy.spatial import cKDTree
+
+    from openptv2.plugins.two_phase_tracking import (
+        _csr_median_and_mad,
+        _csr_neighbours,
+        _neighbourhood_median_and_mad,
+    )
+
+    rng = np.random.default_rng(7)
+    pos = np.vstack([rng.uniform(0, 60, (400, 3)), rng.normal(30, 0.5, (150, 3))])  # background + pile-up
+    vel = rng.normal(0, 1, (len(pos), 3))
+    query = np.vstack([pos[:50], rng.uniform(0, 60, (200, 3)), [[500.0, 500.0, 500.0]]])  # on points, off points, isolated
+    tree = cKDTree(pos)
+    lists = tree.query_ball_point(query, r=8.0)
+    offsets, cols = _csr_neighbours(tree, query, 8.0)
+    assert np.array_equal(np.diff(offsets), [len(x) for x in lists])
+    which = np.flatnonzero(np.diff(offsets) >= 3)
+    med, mad = _csr_median_and_mad(offsets, cols, vel, which)
+    med_ref, mad_ref = _neighbourhood_median_and_mad([lists[i] for i in which], vel)
+    np.testing.assert_allclose(med, med_ref, atol=1e-12)
+    np.testing.assert_allclose(mad, mad_ref, atol=1e-12)

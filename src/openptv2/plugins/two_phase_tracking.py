@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 from typing import Any, cast
 
@@ -754,6 +755,21 @@ def compute_local_consensus_field(
         return consensus_v, consensus_disp, consensus_valid
 
     tree = cKDTree(positions)
+
+    if not use_affine:
+        # The common case never builds Python lists: the neighbours come as
+        # flat index arrays (CSR) straight from the tree and the medians are
+        # taken from sorted blocks (see _csr_median_and_mad).
+        offsets, cols = _csr_neighbours(tree, query_positions, radius)
+        counts = np.diff(offsets)
+        ok = counts >= min_neighbors
+        if ok.any():
+            med_v, mad = _csr_median_and_mad(offsets, cols, velocities, np.flatnonzero(ok))
+            consensus_v[ok] = med_v
+            consensus_disp[ok] = mad
+            consensus_valid[ok] = True
+        return consensus_v, consensus_disp, consensus_valid
+
     nbrs_list = tree.query_ball_point(query_positions, r=radius)
 
     if use_affine:
@@ -796,6 +812,63 @@ def compute_local_consensus_field(
             consensus_valid[ki] = True
 
     return consensus_v, consensus_disp, consensus_valid
+
+
+def _csr_neighbours(
+    tree: cKDTree, query_positions: np.ndarray, radius: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Neighbours within ``radius`` of every query point as flat arrays.
+
+    Returns ``offsets`` (M + 1) and ``cols`` so that the neighbours of query
+    ``i`` are ``cols[offsets[i]:offsets[i + 1]]`` (the same set as
+    ``tree.query_ball_point``, zero distances included).
+    """
+    lists = tree.query_ball_point(query_positions, r=radius, return_sorted=False)
+    counts = np.fromiter(map(len, lists), dtype=np.int64, count=len(lists))
+    cols = np.fromiter(
+        chain.from_iterable(lists), dtype=np.int64, count=int(counts.sum())
+    )
+    offsets = np.zeros(len(lists) + 1, dtype=np.int64)
+    np.cumsum(counts, out=offsets[1:])
+    return offsets, cols
+
+
+def _middle_mean(block: np.ndarray) -> np.ndarray:
+    """Median along axis 1 of a block whose rows all have the same length (partial sort)."""
+    c = block.shape[1]
+    lo, hi = (c - 1) // 2, c // 2
+    part = np.partition(block, (lo, hi), axis=1)
+    return 0.5 * (np.take(part, lo, axis=1) + np.take(part, hi, axis=1))
+
+
+def _csr_median_and_mad(
+    offsets: np.ndarray,
+    cols: np.ndarray,
+    values: np.ndarray,
+    which: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Per-component median and MAD of the neighbourhoods ``which`` (CSR input).
+
+    Same result as ``_neighbourhood_median_and_mad``.  The neighbourhoods are
+    grouped by their exact size, so no padding is needed and a partial sort
+    finds the middle values.
+    """
+    counts_all = (offsets[1:] - offsets[:-1])[which]
+    med = np.zeros((len(which), values.shape[1]), dtype=np.float64)
+    mad = np.zeros(len(which), dtype=np.float64)
+    order = np.argsort(counts_all, kind="stable")
+    sizes, first = np.unique(counts_all[order], return_index=True)
+    bounds = np.r_[first, len(order)]
+    for g, c in enumerate(sizes):
+        rows = order[bounds[g] : bounds[g + 1]]
+        idx = offsets[which[rows]][:, None] + np.arange(c)[None, :]
+        vals = values[cols[idx]]  # (rows, c, d)
+        med_g = np.stack(
+            [_middle_mean(vals[:, :, d]) for d in range(values.shape[1])], axis=1
+        )
+        med[rows] = med_g
+        mad[rows] = _middle_mean(np.linalg.norm(vals - med_g[:, None, :], axis=2))
+    return med, mad
 
 
 def _groups_by_count(counts: np.ndarray) -> list[np.ndarray]:
