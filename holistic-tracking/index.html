@@ -1115,6 +1115,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../recipes/accuracy-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Noisy velocities, jumps in the tracks (costs time)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../recipes/many-runs-and-servers/" class="md-nav__link">
         
   
@@ -2730,6 +2758,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#brightness-check-for-births-opt-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Brightness check for births (opt-in)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#limits" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3537,8 +3576,9 @@ real on the benchmark) and the points are linked once more.</p>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">holistic_rounds</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span><span class="w">          </span><span class="c1"># 0 (default) = plain two_phase; GUI: "Merged-blob loop rounds"</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">holistic_min_resid</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.25</span><span class="w">    </span><span class="c1"># smallest unexplained brightness that makes a birth</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">  </span><span class="nt">holistic_partner_min_len</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">holistic_extend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">          </span><span class="c1"># passes of strict track-assisted extension after the loop</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="nt">noise_aware_confirm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">   </span><span class="c1"># two_phase link confirmation widens for noisy points (sparse data only)</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">holistic_birth_bright</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span><span class="w">  </span><span class="c1"># opt-in, e.g. 0.9: drop births whose views disagree in brightness (see below)</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="nt">holistic_extend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span><span class="w">          </span><span class="c1"># passes of strict track-assisted extension after the loop</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">noise_aware_confirm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">   </span><span class="c1"># two_phase link confirmation widens for noisy points (sparse data only)</span>
 </span></code></pre></div>
 <p>The old name <code>selected_tracking: holistic</code> still works: it is <code>two_phase</code> with <code>holistic_rounds</code> defaulting to 2.</p>
 <p>Needs a zarr run store with correspondences. Output is the usual <code>ptv_is</code> linkage; the store also gets an
@@ -3580,6 +3620,13 @@ observation table (<code>obs/</code>) and per-point sigma (<code>psigma/</code>)
 </tr>
 </tbody>
 </table>
+<h2 id="brightness-check-for-births-opt-in">Brightness check for births (opt-in)<a class="headerlink" href="#brightness-check-for-births-opt-in" title="Permanent link">&para;</a></h2>
+<p><code>track.holistic_birth_bright: 0.9</code> drops a birth whose views differ in brightness by more than that (in natural log, each
+camera divided by its own typical brightness): a real particle is equally bright in all cameras, a false birth combines
+the leftovers of different particles. On the truth benchmarks it halves the wrong births and lowers the velocity error by
+4 to 11 % at the price of 0.3 to 2 points of yield (more effect at higher density); on real wp2 at native density the
+effect is marginal. Off by default; 0.9 is the width to try, 0.6 cuts harder. Measurements and the whole study:
+<a href="../plans/2026-11-29-hidden-partners-pairs-over-time/">plan 2026-11-29</a>.</p>
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Dense data gains little: at x4 the yield is 0.25 against a ceiling of 0.85.</li>

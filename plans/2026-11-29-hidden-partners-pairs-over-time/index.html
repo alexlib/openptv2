@@ -1,0 +1,4174 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Particle Tracking Velocimetry in 3D from several cameras. One pure-Python code base, compiled with Cython.">
+      
+      
+        <meta name="author" content="OpenPTV Community">
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29) - OpenPTV2 Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#hidden-partners-pairs-over-time-the-singlemerged-decision-brightness-agreement-2026-11-29" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="OpenPTV2 Documentation" class="md-header__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenPTV2 Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../course/" class="md-tabs__link">
+          
+  
+  
+  Course (the basics)
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../recipes/" class="md-tabs__link">
+          
+  
+  
+  Recipes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation & Setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../first_steps/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  First Steps
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../tutorials/getting_started_tutorial/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../zarr-hdf5-storage/" class="md-tabs__link">
+          
+  
+  
+  User Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../recipes/plate-calibration-two-rigs/" class="md-tabs__link">
+          
+  
+  
+  Calibration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../calibration-rms-vs-rcm/" class="md-tabs__link">
+          
+  
+  
+  Reference and research
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../benchmarking_guide/" class="md-tabs__link">
+          
+  
+  
+  Benchmarks
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Running Tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../developer_guide/building/" class="md-tabs__link">
+          
+  
+  
+  Developer Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../algorithms/tracking/" class="md-tabs__link">
+          
+  
+  
+  Algorithms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../decisions/ADR-001-cython-optimization-plan/" class="md-tabs__link">
+          
+  
+  
+  Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="OpenPTV2 Documentation" class="md-nav__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OpenPTV2 Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Course (the basics)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Course (the basics)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/01-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/02-your-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Your data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/03-cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Cameras and calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/04-detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Find the particles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/05-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Match across cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/06-track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Track in time
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/07-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Is the result good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/08-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Is the calibration good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/09-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Use the results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Recipes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What to do in your situation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/camera-set-changes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracks break when the set of cameras changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/water-cell-two-sides/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras on both sides of a water cell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/dense-seeding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dense seeding, merged blobs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/accuracy-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Noisy velocities, jumps in the tracks (costs time)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/many-runs-and-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Many runs with one calibration, and servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/calibration-known-target/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One rig, a target with known 3D points
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/dumbbell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell, fix or check the scale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation & Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first_steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First Steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/getting_started_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your First Tracking (GUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/cavity_flow_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lid-Driven Cavity Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aorta_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aorta Flow (cloud-native)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/four_view_splitter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4-View Image Splitter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sequence & Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/parameters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/vfc_getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started with the Spatial Consensus (VFC)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../zarr-hdf5-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zarr & HDF5 Storage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Pipeline & Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_parameters_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Parameters (what to measure, how to set)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_advice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Advice (measure your data, get the values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Point Quality and Ghost Marks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracker-tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracker Engines & Parameters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which Tracker to Use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../two-phase-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The two_phase Tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../two-phase-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial Consensus & Cold-Start Bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../lagrangian_turbulence_quality_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lagrangian Turbulence Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/batch_processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command-Line Batch Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cloud-batch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cloud-like Batch Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../multi-folder-runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Folder Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tracking_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Visualization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/trackcorr_candidate_viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    trackcorr Candidate Viewer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tracking_debug_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug Visualization (broken, GUI panel)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../browser-gui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop GUI in a Browser (Xpra, Docker)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Calibration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/plate-calibration-two-rigs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two Rigs with a Hand-Held Plate (recipe)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plate-calibration-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration How-To (reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plate-calibration-worked-example/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration, Worked Example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../dual-rig-processing-chain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two-Rig Processing Chain (worked example)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration_best_practices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Best Practices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/particle_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Particle-Based Refinement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/dumbbell_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/warmup_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-Calibration (warmup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference and research
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference and research
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-rms-vs-rcm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reprojection RMS vs Ray Convergence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-bundle-adjustment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bundle Adjustment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracer-self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-consistency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Consistency Check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration-scale-bias/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration Scale Bias
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration-cavity-synthetic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration on a Synthetic Cavity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../synthetic-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Synthetic Truth Rig
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ray-tracing-vs-radial-shift/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray Tracing vs Radial Shift
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../holistic-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Holistic Tracking (merged blobs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration (API and scripts)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../camera-subset-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera-Subset Alignment (opt-in)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Benchmarks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking & Tracker Selection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking-benchmark-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Engine Benchmark Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developer Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/cython_and_pure_python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cython & Pure Python Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/custom_tracking_plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/documentation_workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation Workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/writing_course_pages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing Course Pages and Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/packaging_and_releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging & Releases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../HOW_TO_TEST_GUI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Testing Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software_map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software Map (Trackers & Strategy)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/correspondence-eps0-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correspondence eps0 Semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/burgers_gap_relinking_case_study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Burgers Gap Relinking Case Study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/ADR-001-cython-optimization-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 Cython Optimization Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="hidden-partners-pairs-over-time-the-singlemerged-decision-brightness-agreement-2026-11-29">Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29)<a class="headerlink" href="#hidden-partners-pairs-over-time-the-singlemerged-decision-brightness-agreement-2026-11-29" title="Permanent link">&para;</a></h1>
+<p><strong>Result in one paragraph (idea 2, the neighbour flow prior, is in section 7).</strong> The idea "find hidden partners among the leftover blobs, from two camera views confirmed over
+three frames" (a <em>residual pool</em>, from the retired branches <code>feat/merged-blob-split</code> and <code>feat/unified+merged-blob</code>) does
+<strong>not</strong> pay off: even in a favourable oracle setting it adds only 1 to 4 points of the missed particles (0.5 to 3.5 points
+of total yield) on top of today's births. It stays a negative result and is not built. Two things came out of it that are
+kept: (1) the <strong>single-or-merged decision belongs to the hypothesis, not to the blob</strong>, and its strongest cue is that a
+particle has the same brightness in all its views; (2) an opt-in option, <code>track.holistic_birth_bright</code>, that drops births
+whose views disagree in brightness: on the truth benchmarks it cuts velocity error by 4 to 11 % (2 to 4 points of yield
+less), on real wp2 the effect is marginal.</p>
+<p>Older material: <code>2026-11-20-holistic-ptv.md</code> (births, signatures), <code>2026-11-21-holistic-next-phase.md</code> (next steps N1 to
+N6), <code>docs/merged_blob_brainstorm.md</code>. Scripts: <code>scripts/study_hidden_partners/</code> (commands at the end).</p>
+<h2 id="1-the-idea-and-what-was-already-in-main">1. The idea and what was already in main<a class="headerlink" href="#1-the-idea-and-what-was-already-in-main" title="Permanent link">&para;</a></h2>
+<p>The branches built a "blob ownership" loop: link with <code>two_phase</code>, estimate each track's brightness, subtract the known
+particles' light from every shared blob, and match the leftover (virtual de-blended targets plus free blobs) to find the
+partners nobody has found. Main already does exactly this as <strong>births</strong> (<code>merge_post.birth_targets</code>, <code>birth_points</code>, in
+the <code>holistic</code> loop), measured in <code>2026-11-20-holistic-ptv.md</code>. The branches never produced numbers (their own plan lists
+"unit tests, benchmarks" as not done), so they were dropped; the tips are the tags <code>archive/merged-blob-split</code> and
+<code>archive/unified-merged-blob</code>.</p>
+<p>What remains open is <strong>dense data</strong>: at 4 times the benchmark density <code>two_phase</code> finds 22.5 % of the particles
+(ceiling about 85 %). The question tested here: can <em>two</em> views, confirmed over <em>three</em> frames, replace the three views in
+one frame that births need, and so reach the particles that have few clean views?</p>
+<h2 id="2-method-and-three-pitfalls">2. Method and three pitfalls<a class="headerlink" href="#2-method-and-three-pitfalls" title="Permanent link">&para;</a></h2>
+<p>Truth benchmark L1 (<code>scripts/synth_bench.py</code>), real blob centres and noise, <code>two_phase</code> as the baseline (which particles
+are "missed"). <strong>Oracle leftover targets</strong>: for every blob that holds at least one missed particle, the known (found)
+occupants are subtracted with their true positions and brightness, the rest is a leftover target at
+<code>(sum(amp) c - sum_known amp_q p_q) / amp_unknown</code>. Every epipolar-consistent combination is a hypothesis, labelled true
+if all its views come from one particle. A <em>pure ghost</em> is a false hypothesis more than 0.5 mm from any missed particle.</p>
+<p>Pitfalls found on the way (worth knowing for any later work):</p>
+<ol>
+<li><strong>L1 leaks the multiplicity.</strong> In <code>synth_bench._target_rows</code> the blob size is built from the true count:
+   <code>n = 9 * count</code>, <code>nx = ny = 2 + count</code>. Shape cues cannot be tested on L1 (they would look perfect). Use the rendered
+   case L2 for shape.</li>
+<li><strong>The matcher's pair mode returns only unambiguous pairs.</strong> <code>consistent_pair_matching</code> keeps a target only if it has
+   exactly one candidate in the other camera. At 4 times density that is about 740 pairs per frame, against about 55,000
+   consistent pairs. <code>paired_births</code> (pair mode) therefore adds little in dense data, by construction. All results below
+   use the full pair list (<code>edges.py</code>, every edge of the candidate table).</li>
+<li><strong>Oracle knowledge of "single occupant" is optimistic.</strong> See section 4.</li>
+</ol>
+<h2 id="3-results-pairs-over-time">3. Results: pairs over time<a class="headerlink" href="#3-results-pairs-over-time" title="Permanent link">&para;</a></h2>
+<p><strong>Stage A, ceiling</strong> (truth only; share of the missed particles that have the views, a view counting if the particle is
+at least a third of its blob's brightness):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>1x</th>
+<th>4x</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>found by <code>two_phase</code></td>
+<td>68.1 %</td>
+<td>22.5 %</td>
+</tr>
+<tr>
+<td>usable in 3 or more views, one frame (today's births)</td>
+<td>24.9 %</td>
+<td>25.5 %</td>
+</tr>
+<tr>
+<td>usable in 2 or more views, one frame</td>
+<td>44.7 %</td>
+<td>54.3 %</td>
+</tr>
+<tr>
+<td>2 views confirmed over 3 frames in a row</td>
+<td>40.8 %</td>
+<td>46.8 %</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Stage B and C, can the three-frame check tell true pairs from false ones?</strong> (full pair list; pure ghosts per frame)</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>1x found / ghosts</th>
+<th>2x</th>
+<th>4x</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>today's births (3+ views, one frame)</td>
+<td>29.9 % / 27</td>
+<td>25.7 % / 512</td>
+<td>8.5 % / 4,054</td>
+</tr>
+<tr>
+<td>all pairs, one frame</td>
+<td>47.1 % / 716</td>
+<td>52.3 % / 8,762</td>
+<td>30.3 % / 48,686</td>
+</tr>
+<tr>
+<td>pairs, constant velocity over 3 frames (0.2 mm)</td>
+<td>27.9 % / 106</td>
+<td>32.0 % / 1,506</td>
+<td>18.7 % / 12,770</td>
+</tr>
+<tr>
+<td>pairs, neighbour-flow prediction (0.1 mm)</td>
+<td>21.1 % / 32</td>
+<td>22.5 % / 328</td>
+<td>11.1 % / 3,086</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The surviving ghosts are <strong>not</strong> families of neighbouring particles moving together: the two parents are a median 9 to
+  10 mm apart, against a nearest-neighbour spacing of 1.3 to 3 mm. They are crossings of distant particles that happen
+  to move smoothly. At 4x, 68 % of them involve a <strong>merged leftover</strong> (a blob with two or more unknown particles, whose
+  centre is no particle's position).</li>
+<li>Predicting the next position from the tracked neighbours (their true displacement here) is the strongest cheap filter
+  (the intersection of two lines of sight moves differently from the flow), but it is not enough at 4x.</li>
+</ul>
+<p><strong>With the oracle "exactly one unknown particle in the blob"</strong> (resolvable leftovers only) the picture changes: at 1x the
+births are 98.8 % true (4 ghosts per frame), flow-confirmed pairs 95 % true, and adding <strong>exclusivity</strong> (a target belongs
+to at most one particle) and <strong>brightness agreement</strong> between the two views brings the ghosts to about 1 per frame at
+33 % found. At 4x the same pool still gives 25 % ghosts at 10 % found.</p>
+<p><strong>Without any oracle</strong> (the bottom line; today's births alone against births plus the new filtered pairs):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>missed found: births</th>
+<th>+ new pairs</th>
+<th>gain</th>
+<th>gain in total yield</th>
+<th>ghosts per frame: births</th>
+<th>+ pairs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1x</td>
+<td>29.9 %</td>
+<td>32.6 %</td>
+<td>+2.7</td>
+<td>+0.9 pts</td>
+<td>27</td>
+<td>31</td>
+</tr>
+<tr>
+<td>2x</td>
+<td>25.7 %</td>
+<td>31.6 %</td>
+<td>+5.9</td>
+<td>+2.9 pts</td>
+<td>512</td>
+<td>562</td>
+</tr>
+<tr>
+<td>4x</td>
+<td>8.5 %</td>
+<td>13.0 %</td>
+<td>+4.5</td>
+<td>+3.5 pts</td>
+<td>4,054</td>
+<td>4,475</td>
+</tr>
+</tbody>
+</table>
+<p>(pairs: neighbour-flow prediction 0.1 mm, exclusivity, brightness agreement within 0.6 ln; the multiplicity is decided per
+hypothesis, not per blob.) With a blob-level guess of "single" from the leftover's brightness the gain is smaller
+(+1.7, +3.5, +2.9), because it rejects true single particles that are simply bright. With noise of 0.2 px on the known
+neighbours' positions the gains are +2.1, +3.4, +2.9. <strong>Conclusion: not built.</strong> The gain is at most a few points of
+yield, in the setting most favourable to it, and the cost is a new loop.</p>
+<p>Not tested: mass consistency over time, chains longer than 3 frames, and per-camera 2D identity of the targets over
+time. The arithmetic of the ceilings says they cannot change the verdict at 1x and 2x; at 4x they might raise precision,
+with 10 to 13 % of the missed as the most they could reach.</p>
+<h2 id="4-the-single-or-merged-decision">4. The single-or-merged decision<a class="headerlink" href="#4-the-single-or-merged-decision" title="Permanent link">&para;</a></h2>
+<p><em>What does a blob-level classifier get?</em> Rendered case L2 (native density, blobs from the real image pipeline), 12
+frames, 63,697 targets, labels from projecting the true particles onto the targets: 14.5 % false targets, 71.6 % single,
+11.7 % two, 2.2 % three or more (merged share among real targets 16.3 %). AUC of merged against single:</p>
+<table>
+<thead>
+<tr>
+<th>cue</th>
+<th>AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ln grey sum (mass)</td>
+<td>0.751</td>
+</tr>
+<tr>
+<td>pixel count n (also nx, ny)</td>
+<td>0.793 (0.775, 0.773)</td>
+</tr>
+<tr>
+<td>shape against mass (n relative to a single of the same mass)</td>
+<td>0.674</td>
+</tr>
+<tr>
+<td>local blob density (r = 20 px, 40 px)</td>
+<td>0.601, 0.615</td>
+</tr>
+<tr>
+<td>logistic regression: mass / + shape / + density / all</td>
+<td>0.752 / 0.815 / 0.780 / 0.842</td>
+</tr>
+<tr>
+<td><strong>cross-camera brightness excess</strong> (truth links)</td>
+<td><strong>0.845</strong>, with the static cues <strong>0.913</strong></td>
+</tr>
+<tr>
+<td>temporal mass jump (truth links)</td>
+<td>0.573, with the static cues 0.915</td>
+</tr>
+</tbody>
+</table>
+<p>Reading: from the blob table alone about 0.84 is the limit. The cue that matters is the <strong>brightness of the same particle
+in its other cameras</strong>, which needs the association first. Time adds almost nothing. Pixel-level cues (two maxima, second
+moments) were not measured and are the obvious next step if a blob-level decision is needed.</p>
+<p><em>What is the decision worth?</em> Today's births (3+ views, one frame), ghosts per frame (found barely changes, 29.9 / 25.7 /
+8.5 %):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>1x</th>
+<th>2x</th>
+<th>4x</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>unfiltered</td>
+<td>27</td>
+<td>512</td>
+<td>4,054</td>
+</tr>
+<tr>
+<td>oracle: every view a single occupant</td>
+<td>4</td>
+<td>136</td>
+<td>712</td>
+</tr>
+<tr>
+<td>learned single/merged model (mass, density; P &gt; 0.5)</td>
+<td>12</td>
+<td>131</td>
+<td>512</td>
+</tr>
+<tr>
+<td><strong>views agree in brightness (within 0.6 ln), no model</strong></td>
+<td><strong>6</strong></td>
+<td><strong>65</strong></td>
+<td><strong>323</strong></td>
+</tr>
+</tbody>
+</table>
+<p>So the decision is worth a factor of 5 in ghosts, and the <strong>hypothesis-level brightness agreement beats a blob
+classifier, even the oracle one</strong>: it removes ghosts built from different single particles too.</p>
+<h2 id="5-brightness-agreement-for-births-trackholistic_birth_bright-opt-in">5. Brightness agreement for births (<code>track.holistic_birth_bright</code>, opt-in)<a class="headerlink" href="#5-brightness-agreement-for-births-trackholistic_birth_bright-opt-in" title="Permanent link">&para;</a></h2>
+<p><code>merge_post.birth_points(..., brightness_width=w)</code> drops a birth whose views differ in <code>ln(grey sum / camera median)</code> by
+more than <code>w</code> (largest minus smallest). A particle has one brightness in all cameras once each camera's typical brightness
+is divided out. The spread of real 4-camera points is close to the benchmark's, so the width is not tuned to it:</p>
+<table>
+<thead>
+<tr>
+<th>4-camera points</th>
+<th>median spread</th>
+<th>within 0.6</th>
+<th>within 0.9</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>synthetic L1</td>
+<td>0.43</td>
+<td>74.1 %</td>
+<td>89.1 %</td>
+</tr>
+<tr>
+<td>rendered L2</td>
+<td>0.20</td>
+<td>84.7 %</td>
+<td>93.3 %</td>
+</tr>
+<tr>
+<td>real wp2 (linked points)</td>
+<td>0.36</td>
+<td>76.1 %</td>
+<td>91.0 %</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The real births step</strong> (<code>birth_targets</code> + <code>birth_points</code>, 60 or 40 frames), wrong births per frame and the share of the
+particles missing from the old cloud that the births recover:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>as is</th>
+<th>within 1.2</th>
+<th>within 0.9</th>
+<th>within 0.6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1x wrong / recovered</td>
+<td>21 / 18.0 %</td>
+<td>11 / 17.4 %</td>
+<td>9 / 16.5 %</td>
+<td>6 / 13.5 %</td>
+</tr>
+<tr>
+<td>2x</td>
+<td>84 / 16.7 %</td>
+<td>46 / 15.2 %</td>
+<td>34 / 13.8 %</td>
+<td>20 / 10.6 %</td>
+</tr>
+<tr>
+<td>4x</td>
+<td>324 / 5.6 %</td>
+<td>116 / 4.5 %</td>
+<td>75 / 3.9 %</td>
+<td>38 / 2.7 %</td>
+</tr>
+</tbody>
+</table>
+<p><strong>End to end</strong> (<code>joint_bounds.py h3 --joint-sig --partner-min-len 10 --fallback --min-resid 0.25 [--birth-bright w]</code>,
+scored by <code>synth_bench.py eval</code>, <code>two_phase</code> on the augmented points; velocity error, yield, ghost share):</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>as is</th>
+<th>within 1.2</th>
+<th>within 0.9</th>
+<th>within 0.6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1 1x (200 frames)</td>
+<td>0.1581, 0.738, 3.55 %</td>
+<td>0.1546, 0.736, 3.44 %</td>
+<td>0.1521, 0.733, 3.38 %</td>
+<td>not run</td>
+</tr>
+<tr>
+<td>L1 2x (150 frames)</td>
+<td>0.2637, 0.576, 3.62 %</td>
+<td>0.2547, 0.572, 3.50 %</td>
+<td>0.2471, 0.568, 3.41 %</td>
+<td>0.2399, 0.555, 3.31 %</td>
+</tr>
+<tr>
+<td>L1 4x (60 frames)</td>
+<td>0.4142, 0.257, 5.69 %</td>
+<td>0.4043, 0.254, 5.46 %</td>
+<td>0.3930, 0.252, 5.32 %</td>
+<td>0.3790, 0.245, 5.11 %</td>
+</tr>
+<tr>
+<td>L2 rendered 1x</td>
+<td>0.1413, 0.737, 3.65 %</td>
+<td>0.1405, 0.736, 3.56 %</td>
+<td>0.1349, 0.734, 3.51 %</td>
+<td>0.1258, 0.727, 3.48 %</td>
+</tr>
+</tbody>
+</table>
+<p>On L2 the acceleration error falls from 8.97 to 7.87 at 0.6. Each cell is one run, but the trend is monotone in the width
+and in the density, and the ghost share and the acceleration error move the same way.</p>
+<p><strong>Real wp2</strong> (<code>scripts/holistic_real.py</code>, first 120 frames, two rounds, no truth):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>mean track length</th>
+<th>tracks of 50+ frames</th>
+<th>jump share</th>
+<th>depth jitter</th>
+<th>jitter z p90 (mm)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>two_phase</code></td>
+<td>18.2</td>
+<td>607</td>
+<td>1.44 %</td>
+<td>0.039</td>
+<td>0.0788</td>
+</tr>
+<tr>
+<td>holistic, as is</td>
+<td>25.5</td>
+<td>874</td>
+<td>0.47 %</td>
+<td>0.029</td>
+<td>0.0572</td>
+</tr>
+<tr>
+<td>+ within 1.2</td>
+<td>25.5</td>
+<td>856</td>
+<td>0.44 %</td>
+<td>0.029</td>
+<td>0.0571</td>
+</tr>
+<tr>
+<td>+ within 0.9</td>
+<td>25.3</td>
+<td>853</td>
+<td>0.42 %</td>
+<td>0.029</td>
+<td>0.0563</td>
+</tr>
+<tr>
+<td>+ within 0.6</td>
+<td>24.5</td>
+<td>826</td>
+<td>0.39 %</td>
+<td>0.029</td>
+<td>0.0551</td>
+</tr>
+</tbody>
+</table>
+<p>At native real density the effect is marginal (jump share -6 to -17 %, depth jitter about 1 %, 2 to 5 % fewer long
+tracks). <strong>Recommendation:</strong> leave it off by default. Try <code>holistic_birth_bright: 0.9</code> for dense seeding (where wrong
+births are most of the births); at 0.6 the yield falls by 1 to 2 points.</p>
+<h2 id="6-what-this-changes-and-what-is-next">6. What this changes, and what is next<a class="headerlink" href="#6-what-this-changes-and-what-is-next" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Do not build the pairs-over-time births. The ceiling is real information (47 % of the missed at 4x have two usable
+  views in three frames) but the combinatorics at that density make the pairs ambiguous, and the single-or-merged
+  question is what limits them.</li>
+<li>A better hypothesis-level multiplicity likelihood (brightness agreement across views, shape against mass, local
+  density as a prior) is the lever; the same brightness agreement could weight the observations of shared blobs.</li>
+<li>The neighbour flow prior (idea 2, N2 in <code>2026-11-21-holistic-next-phase.md</code>) was the strongest cheap filter here and is
+  already in the tracker as the spatial consensus (<code>vfc_*</code>); section 7 measures it. It cannot start tracks that never
+  started, because it only removes candidates.</li>
+<li>Pixel-level residuals (the image, not the blob table) remain the high-effort option for dense data.</li>
+</ul>
+<p><strong>Caveats.</strong> Everything is synthetic except wp2 and still partly ideal (exact known neighbours except where noise is
+added; the velocity prior is the true displacement of the found neighbours); 6 to 12 scored frames per case; settings
+untuned (velocity gate 0.5 mm, at most 150 neighbours per query); real-data gains are measured only by track statistics.</p>
+<h2 id="7-idea-2-the-neighbour-flow-prior-in-the-tracker-vfc_-the-spatial-consensus-of-two_phase">7. Idea 2: the neighbour flow prior in the tracker (<code>vfc_*</code>, the spatial consensus of <code>two_phase</code>)<a class="headerlink" href="#7-idea-2-the-neighbour-flow-prior-in-the-tracker-vfc_-the-spatial-consensus-of-two_phase" title="Permanent link">&para;</a></h2>
+<p>N2 (<code>2026-11-21-holistic-next-phase.md</code>) tested the prior as a stage next to the births: the prior itself is accurate
+(median error 0.026 mm against a 0.093 mm step) but does not separate true candidates from ghosts (72.5 % real at best),
+and it was concluded that it belongs inside an acceptance rule. Inside the tracker it is <code>track.vfc_mode</code> (a gate before
+the assignment, <code>pre</code>, and a filter after it, <code>post</code>), <code>vfc_gate</code> (mm per frame), <code>vfc_bootstrap</code> and <code>vfc_affine</code>
+(docs/two-phase-spatial-consensus.md), all off by default. Its documentation measures shear flows; here it is on the truth
+benchmark (<code>synth_bench.py track --tracker "two_phase+vfc_mode=pre+vfc_gate=0.3"</code>; velocity error, link recall, yield, time):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>1x (200 fr.)</th>
+<th>2x (150 fr.)</th>
+<th>4x (60 fr.)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>two_phase</code></td>
+<td>0.1825, 0.957, 0.680, 3.8 s</td>
+<td>0.3111, 0.907, 0.504, 4.1 s</td>
+<td>0.4326, 0.834, 0.227, 1.9 s</td>
+</tr>
+<tr>
+<td><code>vfc_mode=post</code></td>
+<td>0.1798, 0.956, 0.680, 8.3 s</td>
+<td>0.3052, 0.905, 0.503, 10.5 s</td>
+<td>0.4231, 0.830, 0.227, 4.3 s</td>
+</tr>
+<tr>
+<td><code>vfc_mode=pre</code>, gate 0.3</td>
+<td>0.1758, 0.947, 0.679, 8.9 s</td>
+<td>0.2957, 0.893, 0.499, 12.0 s</td>
+<td>0.3981, 0.818, 0.223, 5.5 s</td>
+</tr>
+<tr>
+<td><code>both</code> + bootstrap</td>
+<td>0.1753, 0.947, 0.679, 26.1 s</td>
+<td>0.2948, 0.893, 0.499, 37.8 s</td>
+<td>0.3921, 0.815, 0.223, 15.8 s</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>A trade, not a gain in yield.</strong> Velocity error falls 4 % at 1x, 5 % at 2x and 8 to 9 % at 4x; link precision and the
+  ghost share improve (4x ghost share 6.8 to 6.1 %). Link recall falls 1 to 2 points and yield up to 0.5 points, and
+  the tracker is 3 to 8 times slower (the bootstrap and <code>affine</code> cost the most, for 1 % more).</li>
+<li><strong>It does not start tracks.</strong> It removes candidates, so the track-start problem of dense data (points that were never
+  built) is untouched: the yield does not rise.</li>
+<li><strong>It stacks with the holistic loop</strong> (<code>holistic_rounds: 2</code>, <code>pre</code>, gate 0.3; velocity error, yield, time per run):</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>2x</th>
+<th>4x</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>holistic</td>
+<td>0.2343, 0.571, 69 s</td>
+<td>0.3821, 0.252, 41 s</td>
+</tr>
+<tr>
+<td>+ spatial consensus</td>
+<td>0.2075 (-11.4 %), 0.562, 111 s</td>
+<td>0.3376 (-11.6 %), 0.246, 57 s</td>
+</tr>
+<tr>
+<td>+ brightness check 0.9 only</td>
+<td>0.2248 (-4.1 %), 0.560</td>
+<td>0.3743 (-2.0 %), 0.248</td>
+</tr>
+<tr>
+<td>+ both</td>
+<td>0.2043 (-12.8 %), -</td>
+<td>0.3376 (-11.6 %), -</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Real data</strong> (<code>holistic_real.py --set vfc_mode=pre --set vfc_gate=G</code>, truth-free scores; wp2 and wp1 first 120 frames, gate 0.3;
+lv_multi wp5 20 frames, gate 0.2). Plain tracker, then holistic:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>jump share</th>
+<th>depth jitter p90 (mm)</th>
+<th>tracks of 50+ frames</th>
+<th>mean length</th>
+<th>time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wp2 <code>two_phase</code></td>
+<td>1.44 %</td>
+<td>0.0788</td>
+<td>607</td>
+<td>18.2</td>
+<td>3 s</td>
+</tr>
+<tr>
+<td>wp2 + consensus</td>
+<td>1.06 %</td>
+<td>0.0734</td>
+<td>557</td>
+<td>17.3</td>
+<td>6 s</td>
+</tr>
+<tr>
+<td>wp2 holistic</td>
+<td>0.47 %</td>
+<td>0.0572</td>
+<td>874</td>
+<td>25.5</td>
+<td>38 s</td>
+</tr>
+<tr>
+<td>wp2 holistic + consensus</td>
+<td>0.32 %</td>
+<td>0.0537</td>
+<td>840</td>
+<td>25.1</td>
+<td>50 s</td>
+</tr>
+<tr>
+<td>wp1 <code>two_phase</code> / + consensus</td>
+<td>1.41 / 1.03 %</td>
+<td>0.0774 / 0.0715</td>
+<td>624 / 590</td>
+<td>18.2 / 17.5</td>
+<td>3 / 6 s</td>
+</tr>
+<tr>
+<td>wp1 holistic / + consensus</td>
+<td>0.45 / 0.30 %</td>
+<td>0.0579 / 0.0546</td>
+<td>904 / 864</td>
+<td>25.8 / 25.2</td>
+<td>40 / 53 s</td>
+</tr>
+<tr>
+<td>lv5 <code>two_phase</code> / + consensus</td>
+<td>2.61 / 0.26 %</td>
+<td>0.0845 / 0.0611</td>
+<td>-</td>
+<td>9.27 / 8.26</td>
+<td>0.4 / 0.6 s</td>
+</tr>
+<tr>
+<td>lv5 holistic / + consensus</td>
+<td>1.25 / 0.11 %</td>
+<td>0.0701 / 0.0503</td>
+<td>-</td>
+<td>10.3 / 9.4</td>
+<td>7.8 / 8.7 s</td>
+</tr>
+</tbody>
+</table>
+<p>The brightness check for births on top changes nothing measurable here. The effect is much larger on the noisier recording,
+whose link deviations have a heavy tail (99th percentile 0.37 mm per frame against 0.29 on wp2).</p>
+<p><strong>Where is the headroom?</strong> Repairing <code>two_phase</code>'s own tracks with truth (<code>scripts/study_hidden_partners/headroom_repair.py</code>, benchmark common-set velocity error, 1x / 2x / 4x):</p>
+<table>
+<thead>
+<tr>
+<th>repair</th>
+<th>1x</th>
+<th>2x</th>
+<th>4x</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cut every wrong link</td>
+<td>-3.5 %</td>
+<td>-3.9 %</td>
+<td>-6.9 %</td>
+</tr>
+<tr>
+<td>+ remove the ghost points</td>
+<td>-12.5 %</td>
+<td>-10.1 %</td>
+<td>-10.1 %</td>
+</tr>
+<tr>
+<td>+ join the pieces of every particle (perfect recall of the kept points)</td>
+<td><strong>-33.4 %</strong></td>
+<td><strong>-24.8 %</strong></td>
+<td><strong>-14.3 %</strong></td>
+</tr>
+<tr>
+<td>perfect linker on the input points</td>
+<td>-32 %</td>
+<td>-24 %</td>
+<td>-16 %</td>
+</tr>
+<tr>
+<td>spatial consensus, gate 0.3</td>
+<td>-2.3 %</td>
+<td>-3.0 %</td>
+<td>-6.5 %</td>
+</tr>
+</tbody>
+</table>
+<p>So the consensus attacks the smallest piece. At 1x and 2x most of the room is in <strong>broken tracks</strong> (about 20 points of 33): the
+particle is there in the point cloud but its track is in pieces, so every piece is smoothed with a short window.</p>
+<p><strong>Gate.</strong> Tighter is stronger and costs recall (2x, velocity error / yield): gate 0.2: -7.6 % / -1.7 points; 0.3: -5.0 % /
+-0.5; 0.5: -1.6 % / -0.1; 0.75: 0 (the 6 to 8 times the noise of the older advice does nothing on this benchmark, noise
+0.094 mm). <code>scripts/vfc_gate_advice.py</code> reads the deviations of the links from their neighbours: the 98th percentile (0.22
+to 0.25 on the benchmark, 0.26 on wp2, 0.28 on lv5) lies in the useful range.</p>
+<p><strong>Cost.</strong> Profile at 2x: the extra 8 s of 17 s are in <code>compute_local_consensus_field</code> (per-frame <code>argsort</code>, masked-array
+indexing, padded neighbour lists), i.e. Python and NumPy overhead, not the idea; a vectorised neighbour search should cut it
+several times. <code>vfc_bootstrap</code> and <code>vfc_affine</code> double the time for about 1 % more error reduction.</p>
+<p><strong>Conclusion.</strong> Nothing new to build for idea 2: the prior is already in the tracker, and the combination
+holistic + spatial consensus (+ the brightness check for births at 2x) is the best accuracy setting measured on dense
+benchmark data. It buys accuracy with yield and speed. The next hypothesis is <strong>bridging gaps with the neighbour prior</strong>: across a gap the own velocity
+extrapolates badly, the neighbours' flow does not, so the prior may join pieces that the tracker leaves apart. How to use it: <a href="../../recipes/accuracy-spatial-consensus/">recipe</a>.</p>
+<h2 id="reproduce">Reproduce<a class="headerlink" href="#reproduce" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">SYNTH_BENCH_WORK</span><span class="o">=</span>&lt;benchmark<span class="w"> </span>folder&gt;<span class="w">        </span><span class="c1"># cases/, runs/ (see scripts/synth_bench.py)</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nv">S</span><span class="o">=</span>scripts/study_hidden_partners
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span><span class="nv">$S</span>/pairs_over_time.py<span class="w"> </span>L1_d4_c0_k1_n150_s0.08_a0.18_f0.05<span class="w"> </span><span class="m">70</span><span class="w"> </span><span class="m">8</span><span class="w">      </span><span class="c1"># sections 3 and 4 (births table)</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span><span class="nv">$S</span>/blob_multiplicity.py<span class="w"> </span>L2_d1_c0_k1_n200<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="m">12</span><span class="w">                     </span><span class="c1"># section 4, AUC table</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span><span class="nv">$S</span>/view_brightness_spread.py<span class="w"> </span><span class="nv">$SYNTH_BENCH_WORK</span>/cases/&lt;<span class="k">case</span>&gt;/res/run.zarr<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="m">10</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span><span class="nv">$S</span>/births_brightness.py<span class="w"> </span>L1_d2_c0_k1_n150_s0.08_a0.18_f0.05<span class="w"> </span><span class="m">40</span><span class="w">      </span><span class="c1"># section 5, real births step</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/joint_bounds.py<span class="w"> </span>h3<span class="w"> </span>--case<span class="w"> </span>&lt;<span class="k">case</span>&gt;<span class="w"> </span>--joint-sig<span class="w"> </span>--partner-min-len<span class="w"> </span><span class="m">10</span><span class="w"> </span>--fallback<span class="w"> </span>--min-resid<span class="w"> </span><span class="m">0</span>.25<span class="w"> </span>--birth-bright<span class="w"> </span><span class="m">0</span>.9<span class="w"> </span>--suffix<span class="w"> </span>w0.9
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="nv">HOLISTIC_REAL_RUNS</span><span class="o">=</span>&lt;folder&gt;<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/holistic_real.py<span class="w"> </span>LABEL<span class="w"> </span><span class="m">120</span><span class="w"> </span>--rounds<span class="w"> </span><span class="m">2</span><span class="w"> </span>--birth-bright<span class="w"> </span><span class="m">0</span>.9
+</span></code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

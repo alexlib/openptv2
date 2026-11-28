@@ -1115,6 +1115,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../recipes/accuracy-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Noisy velocities, jumps in the tracks (costs time)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../recipes/many-runs-and-servers/" class="md-nav__link">
         
   
@@ -2089,6 +2117,17 @@
     <span class="md-ellipsis">
       
         11. Tests and measurements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#12-measured-on-the-truth-benchmark-2026-11-29" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        12. Measured on the truth benchmark (2026-11-29)
       
     </span>
   </a>
@@ -4143,6 +4182,14 @@ consensus.</p>
 <p>The measurements of this page come from the plan documents
 <code>docs/plans/2026-10-12-spatial-neighborhood-consensus-vfc.md</code> and
 <code>docs/plans/2026-10-12-ideal-tracker-bootstrap-and-affine-consensus.md</code>.</p>
+<h2 id="12-measured-on-the-truth-benchmark-2026-11-29">12. Measured on the truth benchmark (2026-11-29)<a class="headerlink" href="#12-measured-on-the-truth-benchmark-2026-11-29" title="Permanent link">&para;</a></h2>
+<p>On the synthetic L1 benchmark (no shear, 1, 2 and 4 times the native density) the consensus is a trade. With
+<code>vfc_mode: pre</code> and <code>vfc_gate: 0.3</code> the velocity error falls by 4 % (1 times), 5 % (2 times) and 8 % (4 times); the
+link recall falls by 1 to 2 points, the yield by up to 0.5 points, and the tracker is 3 to 8 times slower. It does
+not create tracks, because it only removes candidates. Together with the holistic loop it lowers the velocity error by
+a further 11 to 12 % on dense data. Table and details:
+<a href="../plans/2026-11-29-hidden-partners-pairs-over-time/">plan 2026-11-29</a>, section 7. How to set it up, when to use
+it and how to measure the gain: <a href="../recipes/accuracy-spatial-consensus/">recipe</a>.</p>
 
 
 
