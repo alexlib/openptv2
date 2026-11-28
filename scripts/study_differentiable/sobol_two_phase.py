@@ -3,7 +3,7 @@
     uv run python scripts/study_differentiable/sobol_two_phase.py CASE [--n-base 32] [--workers 6]   (runs in SYNTH_BENCH_WORK)
 
 Parameters: leaf_weight, max_gap, vfc_gate (vfc_mode=pre), vfc_radius, confirm_auto. Outputs per sample: vErrC (velocity error on the common
-set) and yield. Saltelli sampling and the Saltelli-2010 estimator as in the branch's autoresearch/sensitivity.py (copied here, no torch)."""
+set) and yield. Saltelli sampling and the Saltelli-2010 estimator from openptv2.benchmarking.sensitivity (needs no torch)."""
 import argparse
 import json
 import shutil
@@ -15,19 +15,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import synth_bench as sb  # noqa: E402
-from scipy.stats import qmc  # noqa: E402
 
-
-def saltelli_sample(bounds, n_base, seed=0):
-    """Saltelli scheme: A, B and the k matrices AB_i (A with column i from B); as in the branch's autoresearch/sensitivity.py."""
-    k = len(bounds)
-    unit = qmc.Sobol(d=2 * k, scramble=True, seed=seed).random(n_base)
-    lo = np.array([b[0] for b in bounds]); hi = np.array([b[1] for b in bounds])
-    A = lo + unit[:, :k] * (hi - lo); B = lo + unit[:, k:] * (hi - lo)
-    AB = []
-    for i in range(k):
-        M = A.copy(); M[:, i] = B[:, i]; AB.append(M)
-    return A, B, AB
+from openptv2.benchmarking.sensitivity import saltelli_sample  # noqa: E402
 
 NAMES = ["leaf_weight", "max_gap", "vfc_gate", "vfc_radius", "confirm_auto"]
 BOUNDS = [(0.0, 3.0), (1.0, 3.0), (0.1, 1.0), (5.0, 15.0), (2.0, 8.0)]

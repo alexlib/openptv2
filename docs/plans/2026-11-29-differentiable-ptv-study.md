@@ -99,8 +99,8 @@ whole is anchored on a kurtosis that is uncorrelated with the error (section 2).
 
 ## 6. Recommendation
 
-1. **Drop** the torch pipeline, the dashboard and the `differentiable` extra (the remote branch can then be archived: its tip is in the backup bundle).
-2. **Keep, as a small PR**: `sensitivity.py` (Saltelli/Sobol, scipy only, with the analytic test) under `benchmarking/`, and the two study scripts
+1. **Drop** the torch pipeline (done: the branch's remote was deleted on request, tip `68a93bd9` is in the backup bundle), the dashboard and the `differentiable` extra (the remote branch can then be archived: its tip is in the backup bundle).
+2. **Keep, as a small PR** (done: this PR): `benchmarking/sensitivity.py` (Saltelli/Sobol, scipy only, with the analytic test), and the two study scripts
    (`sobol_two_phase.py`, `kurtosis_vs_truth_error.py`) as the record. Add the yield to every tuning objective.
 3. **Do not** use |dKa| as a target. If `param_search.py`'s `fluidity_score` is used, its kurtosis term has the same problem (it rewards less noise
    and fewer particles); consider replacing it with the benchmark's common-set error plus yield.
