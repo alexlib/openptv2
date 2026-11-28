@@ -187,10 +187,12 @@ def test_tracking_params_gui_corrective_pass_roundtrip(tmp_path):
     exp = Experiment(pm=pm)
     exp.save_active = lambda: None
     tp = Tracking_Params(experiment=exp)
-    # off unless asked for; both options on by default once it runs
-    assert tp.corrective_passes == 0
+    # a YAML without the keys shows the default 3D tracker's own default (2 passes)
+    assert tp.corrective_passes == 2
     assert tp.corrective_release_ghosts is True
     assert tp.corrective_forward is True
+    # and saving without touching them does not add the keys (keeps that default)
+    assert tp.corrective_settings_to_write() == {}
 
     tp.corrective_passes = 1
     tp.corrective_forward = False

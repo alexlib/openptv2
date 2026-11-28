@@ -418,11 +418,7 @@ class TrackHandler(Handler):
                     "vfc_post_min_tol": track_params.vfc_post_min_tol,
                     "vfc_bootstrap": bool(track_params.vfc_bootstrap),
                     "vfc_affine": bool(track_params.vfc_affine),
-                    "corrective_passes": int(track_params.corrective_passes),
-                    "corrective_release_ghosts": bool(
-                        track_params.corrective_release_ghosts
-                    ),
-                    "corrective_forward": bool(track_params.corrective_forward),
+                    **track_params.corrective_settings_to_write(),
                 },
                 experiment.pm.parameters.get("plugins", {}),
             )
@@ -445,6 +441,13 @@ class TrackHandler(Handler):
 
             experiment.save_active()
             print("Tracking parameters saved successfully!")
+
+
+_CORRECTIVE_KEYS = (
+    "corrective_passes",
+    "corrective_release_ghosts",
+    "corrective_forward",
+)
 
 
 class Tracking_Params(HasTraits):
@@ -471,9 +474,23 @@ class Tracking_Params(HasTraits):
     vfc_post_min_tol = Float(0.5)
     vfc_bootstrap = Bool(False)
     vfc_affine = Bool(False)
-    corrective_passes = Int(0)
+    corrective_passes = Int(2)  # the default 3D tracker runs 2 passes when the key is absent
     corrective_release_ghosts = Bool(True)
     corrective_forward = Bool(True)
+
+    def _corrective_values(self) -> dict:
+        return {
+            "corrective_passes": int(self.corrective_passes),
+            "corrective_release_ghosts": bool(self.corrective_release_ghosts),
+            "corrective_forward": bool(self.corrective_forward),
+        }
+
+    def corrective_settings_to_write(self) -> dict:
+        """The corrective-pass keys to save: only if the YAML had them or the user
+        changed them (a YAML without them keeps the tracker's own default)."""
+        in_yaml, loaded = self._corrective_loaded
+        now = self._corrective_values()
+        return now if in_yaml or now != loaded else {}
 
     def __init__(self, experiment: Experiment):
         super(Tracking_Params, self).__init__()
@@ -504,11 +521,16 @@ class Tracking_Params(HasTraits):
         self.vfc_post_min_tol = float(tracking_params.get("vfc_post_min_tol", 0.5))
         self.vfc_bootstrap = bool(tracking_params.get("vfc_bootstrap", False))
         self.vfc_affine = bool(tracking_params.get("vfc_affine", False))
-        self.corrective_passes = int(tracking_params.get("corrective_passes", 0))
+        self.corrective_passes = int(tracking_params.get("corrective_passes", 2))
         self.corrective_release_ghosts = bool(
             tracking_params.get("corrective_release_ghosts", True)
         )
         self.corrective_forward = bool(tracking_params.get("corrective_forward", True))
+        # remembered so that saving the dialog does not add keys the YAML never had
+        self._corrective_loaded = (
+            any(k in tracking_params for k in _CORRECTIVE_KEYS),
+            self._corrective_values(),
+        )
 
         # one resolver for new and old YAMLs (docs/trackers.md); a custom plugin shows as the default
         setup = resolve_tracking_setup(tracking_params, plugins_params)
