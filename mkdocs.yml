@@ -1,5 +1,5 @@
 site_name: OpenPTV2 Documentation
-site_description: Particle Tracking Velocimetry in 3D from several cameras: one pure-Python code base, compiled with Cython.
+site_description: "Particle Tracking Velocimetry in 3D from several cameras. One pure-Python code base, compiled with Cython."
 site_author: OpenPTV Community
 repo_name: alexlib/openptv2
 repo_url: https://github.com/alexlib/openptv2
