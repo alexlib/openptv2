@@ -58,9 +58,9 @@ Consistency check on the synthetic cases (worst jump, verdict): ×0 0.01 px cons
 ## Findings
 
 1. No harm without error: with a good calibration the option changes nothing (all trackers, vErr within 1 %).
-2. The gain grows with the calibration error up to a point: about −5 % at ×0.5 to ×1, about −10 % at ×2 (consistent over three seeds for `two_phase`; at ×1 the seeds give −1.4 to −5.5 %).
+2. The gain grows with the calibration error up to a point: about −5 % at ×0.5 to ×1, about −10 % at ×2 (consistent over three seeds for `two_phase`; at ×1 the seeds give −1.4 to −5.5 %). Differences below about 5 % are not resolved by one seed.
 3. Long-track completeness +0.006 to +0.019, fragmentation −0.02 to −0.06, correct links +0.05 to +0.9 points. The effect on tracks is small because the linkers' gates already absorb part of the jump.
-4. Density halves the gain; a large frame step can turn it into a small loss at the default error (`two_phase` ×1 step 4: +4 %).
+4. Density and frame step: no reliable effect. The two cases that looked like losses on seed 0 (`two_phase` ×1 step 4: +4 %; `trackcorr` ×1 density 2: +8.5 %) were noise: on more seeds `two_phase` step 4 gives −5.8, −4.4, −11.9 % (mean of four seeds −4.5 %) and `trackcorr` density 2 gives −6.8, −3.1 % (mean of three −0.5 %); `two_phase` density 2 gives −2.8, −2.4, −1.8 %. The seed-to-seed spread of vErr is several percent.
 5. At four times the error, matching and tracking break down; the option cannot rescue that. Re-calibrate.
 6. The held-out LOCO change and the consistency check are good detectors (0 when there is nothing to fix), but the tracking gain is a fraction of the LOCO change.
 7. Real data agree in size: wp2 held-out −42 %, tracks of 50+ frames +4 %.
@@ -71,3 +71,15 @@ Consistency check on the synthetic cases (worst jump, verdict): ×0 0.01 px cons
 * Real data with a truth (none available); correctness of the extra links on wp2.
 * More than 200 frames of wp2, `lv_multi` tracks, a second long real dataset.
 * Common-set velocity error (the benchmark's own option `--ref` could be used).
+
+## Extra seeds (vErr off → on)
+
+| Case | seed | tracker | off → on |
+|---|---|---|---|
+| ×1, step 4 | 1 | two_phase | 0.1008 → 0.0950 (−5.8 %) |
+| ×1, step 4 | 2 | two_phase | 0.1020 → 0.0975 (−4.4 %) |
+| ×1, step 4 | 3 | two_phase | 0.1333 → 0.1175 (−11.9 %) |
+| ×1, density 2 | 1 | two_phase | 0.3162 → 0.3085 (−2.4 %) |
+| ×1, density 2 | 1 | trackcorr | 0.5087 → 0.4742 (−6.8 %) |
+| ×1, density 2 | 2 | two_phase | 0.3148 → 0.3092 (−1.8 %) |
+| ×1, density 2 | 2 | trackcorr | 0.4860 → 0.4711 (−3.1 %) |

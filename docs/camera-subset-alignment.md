@@ -55,7 +55,6 @@ python scripts/align4cam_loco.py <run> --frames 100         # held-out error bef
 | `marginal` or `inconsistent`, "field reproducible" 20 % or more in at least two cameras, held-out error down by 20 % or more | **try it**: run the tracking with and without, and compare the number of long tracks and links |
 | "field reproducible" near 0 % (`test_cavity`: 0 to 3 %) | leave it off: the error is not a smooth field, so a smooth correction cannot remove it (held-out gain only 7 %) |
 | worst jump above about 1 px, or the matching keeps few 4-camera points | **re-calibrate first** ([self-calibration](self-calibration.md)): at four times the benchmark's error, tracking itself failed (yield 0.37 against 0.68) and alignment did not help |
-| most tracks are short because of the time step (large displacement per frame) | small gain; it can even cost a little velocity accuracy |
 
 The thresholds are rules of thumb from three real datasets and one synthetic benchmark, not tuned limits. What to expect when it does apply, from our truth benchmark (below): **a few percent lower velocity error at a benchmark-sized calibration error, about 10 % at twice that, one to two points more of the true long tracks, and about half a point more correct links.** The leave-one-camera-out number overstates this: it fell 28 to 76 % in the same cases.
 
@@ -82,14 +81,14 @@ On real data there is no truth, so these show consistency and track length, not 
 | ×1 (the images' own) | inconsistent, 0.46 px | −5 % (−1 to −2 % on two more seeds) | −9 % | −2 % |
 | ×2 | inconsistent, 0.92 px | −11 % (−8 and −12 %) | −10 % | −8 % |
 | ×4 | few matches survive | +3 % (worse) | −5 % | −7 % |
-| ×1, twice the density | | −3 % | −2 % | +9 % (worse; yield +0.7 pt) |
+| ×1, twice the density | | −3 % (−2 to −3 % on 3 seeds) | −2 % | +9 % on this seed, but −7 % and −3 % on two more: about 0 on average |
 | ×2, twice the density | | −9 % | −11 % | −8 % |
-| ×1, step of 4 frames | | +4 % (worse) | −3 % | −9 % |
+| ×1, step of 4 frames | | +4 % on this seed, but −6, −4 and −12 % on three more: about −4.5 % on average | −3 % | −9 % |
 | ×2, step of 4 frames | | −8 % | −5 % | 0 % |
 
 At ×2 with `two_phase`: share of correct links 0.936 → 0.941, long tracks kept whole 0.565 → 0.580, pieces per long track 1.31 → 1.26. The velocity error is on all points each run found, so a few cases mix a small yield change into it.
 
-Reading it: the gain follows the size of the calibration error, is similar for all three trackers, is halved at twice the density, and disappears when the error is so large that matching itself breaks down.
+Reading it: the gain follows the size of the calibration error, is similar for all three trackers, and disappears when the error is so large that matching itself breaks down. One seed moves the velocity error by several percent either way (the single reversals in the table are noise: they vanish on other seeds), so differences below about 5 % at the benchmark error are not resolved. The gain at twice the density looks smaller (−2 to −3 % for `two_phase`) but that is within that noise.
 
 ### Truth test of the geometry
 
