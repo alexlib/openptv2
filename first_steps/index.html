@@ -1520,6 +1520,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#which-one-is-faster-measured" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which one is faster? (measured)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3863,6 +3874,35 @@ script), see the <a href="../tutorials/batch_processing/">batch processing tutor
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Process frames 10000 to 10004 on 4 cores concurrently</span>
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>openptv2.batch.pyptv_batch_parallel<span class="w"> </span>test_data/test_cavity/parameters_Run1.yaml<span class="w"> </span><span class="m">10000</span><span class="w"> </span><span class="m">10004</span><span class="w"> </span><span class="m">4</span><span class="w"> </span>--mode<span class="w"> </span>sequence
 </span></code></pre></div></p>
+<h3 id="which-one-is-faster-measured">Which one is faster? (measured)<a class="headerlink" href="#which-one-is-faster-measured" title="Permanent link">&para;</a></h3>
+<p>Real recording (wp2, four cameras in one splitter image per frame), 18-core Mac, sequence step only (detection + stereo matching):</p>
+<table>
+<thead>
+<tr>
+<th>Way</th>
+<th>Frames</th>
+<th>Serial</th>
+<th>Parallel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C. <code>pyptv_batch_parallel</code>, chunks in processes</td>
+<td>120</td>
+<td>15.1 s</td>
+<td>5.2 s (4 processes), 3.3 s (8), 2.4 s (16)</td>
+</tr>
+<tr>
+<td>A/B. parallel pre-processing, detection in processes</td>
+<td>60</td>
+<td>8.2 s</td>
+<td>3.6 s (4 workers; 8 workers do not help)</td>
+</tr>
+</tbody>
+</table>
+<p>Detection is only about a third of the sequence time (stereo matching is the rest and already uses threads), so <strong>C is the one to use</strong>: it
+parallelises whole frames. Both give exactly the same targets and correspondences as the serial run. The number of processes should not
+exceed the cores; beyond that the gain stops (start-up of each process, and the zarr writes).</p>
 
 
 
