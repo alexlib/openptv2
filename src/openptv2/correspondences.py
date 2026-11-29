@@ -5,6 +5,8 @@ from typing import Any, cast
 
 import numpy as np
 
+from openptv2.trajectory_roi import trajectory_roi_mask
+
 
 class MatchedCoords:
     """
@@ -609,6 +611,11 @@ def match_correspondences_batch_parallel(
         for frame in frames_list:
             if frame in results:
                 pos_3d, cam_target_ids = results[frame]
+                # Same trajectory ROI as the serial sequence loop (this path used to ignore it)
+                keep = trajectory_roi_mask(pos_3d)
+                if keep is not None:
+                    pos_3d, cam_target_ids = pos_3d[keep], np.asarray(cam_target_ids)[keep]
+                    results[frame] = (pos_3d, cam_target_ids)
                 store.write_correspondences(frame, pos_3d, cam_target_ids)
                 sync_target_tnr(store, frame, cam_target_ids, len(cals))
 

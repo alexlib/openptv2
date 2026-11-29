@@ -4,6 +4,15 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+### Trajectory ROI: the legacy tracker found no links (fixed)
+
+* With a trajectory ROI (`trajectory_roi.json`, drawn in the GUI) the sequence step removed the points outside it and renumbered the rest,
+  but left the stored targets pointing at the row numbers of the unfiltered list. The legacy `trackcorr` follows those pointers: on
+  `test_cavity` it linked 1 of 660 particles (2078 of 2094 pointers wrong), while `two_phase` and `fast_3d`, which work from 3D positions,
+  still linked: switching the tracker in the GUI looked like a broken tracker. The pointers are now re-synchronised after the ROI is applied
+  (all three places that apply it), and the re-matching path (`match_correspondences_batch_parallel`, used when targets already exist) now
+  applies the ROI as well; before, it ignored it, so the same folder gave different data depending on the path.
+
 ### A missing frame image is an error, not another frame's image
 
 * The image lookup (`_frame_image_name`) fell back to a fuzzy name search: for `cam1.10000` it matched `cam1*` and returned
