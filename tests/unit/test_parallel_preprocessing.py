@@ -148,11 +148,10 @@ def test_parallel_preprocessing_file_handling_and_cleanliness(temp_cavity_dir):
     spar.set_first(10000)
     spar.set_last(10001)
 
-    # 1. Force error: delete every image of camera 1. (The shared image reader falls back to a
-    # neighbouring name when only one frame is missing, see docs/plans/2026-11-29-parallel-sequence.md,
-    # so the error is only certain when nothing of that camera is left.)
-    for img_file in Path("img").glob("cam1.*"):
-        img_file.unlink()
+    # 1. Force error by deleting one of the image files (it must NOT be replaced by another frame's image)
+    target_img_to_delete = Path("img/cam1.10000")
+    if target_img_to_delete.exists():
+        target_img_to_delete.unlink()
 
     # 2. Ensure running parallel preprocessing raises FileNotFoundError
     with pytest.raises(FileNotFoundError):

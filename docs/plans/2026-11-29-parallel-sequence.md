@@ -31,8 +31,9 @@ following matching also uses the processes: 8.2 s to 3.6 s with 4 workers). Free
 3. `RunStore` created some groups (`rcm`, `quality`, `obs`, `psigma`, aligned positions) without the race-safe helper; with 16 chunk
    processes one chunk failed ("A group exists in store") and its frames were missing.
 
-## Found, not changed
+## Found and fixed afterwards
 
-The shared image reader (`_frame_image_name`) falls back to a fuzzy name search. When the image of one frame is missing, a name such as
-`cam1.10000` ends up matching `cam1*` and the reader returns another frame's image, or a `_targets` file. That silently substitutes
-data. It is outside this PR; a missing image should be an error.
+The shared image reader (`_frame_image_name`) fell back to a fuzzy name search. When the image of one frame was missing, a name such as
+`cam1.10000` ended up matching `cam1*` and the reader returned another frame's image, or a `_targets` file: silent substitution of data.
+Fuzzy matches must now name the frame and cannot be non-image files (PR "strict image lookup"). The test of the parallel worker that
+removes one image works again without removing every image of the camera.
