@@ -14,7 +14,7 @@ import pytest
 from openptv2.gui import ptv
 from openptv2.gui.experiment import Experiment
 from openptv2.roi_mask import _rasterized_cache
-from openptv2.storage.zarr_store import ZarrFrameStore
+from openptv2.storage import RunStore
 
 # test_cavity images are 1280x1024 (see parameters_Run1.yaml); this polygon
 # keeps only the left half.
@@ -76,7 +76,7 @@ def _detect(exp_mock, zarr_path, workers):
     ptv.preprocess_and_detect_all_parallel(
         exp_mock, num_workers=workers, zarr_store_path=str(zarr_path)
     )
-    return ZarrFrameStore(zarr_path, mode="r")
+    return RunStore(zarr_path, mode="r")
 
 
 def _cam0_targets(store, frame):

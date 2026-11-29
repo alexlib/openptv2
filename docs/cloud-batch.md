@@ -83,9 +83,10 @@ kernels are OpenMP-parallel Cython driven by a single Python process; there is
 no Python-level thread pool for a disabled GIL to unlock, so `PYTHON_GIL=0`
 only adds interpreter overhead. Two consequences:
 
-- The Cython modules **re-enable the GIL on import** (they don't declare
-  `Py_mod_gil` free-thread safety), printing a `RuntimeWarning`. That is
-  expected; the batch runs correctly.
+- The Cython modules **re-enable the GIL on import** (they didn't declare
+  `Py_mod_gil` free-thread safety), printing a `RuntimeWarning`. (Since the
+  `freethreading_compatible` directive was added, see the
+  [free-threading guide](developer_guide/free_threading.md), a `cp314t` build keeps the GIL off.)
 - To scale across cores, run **independent experiments/frame-ranges as separate
   processes** (multiprocessing / one container task per range). Separate
   processes don't share a GIL, so free-threading buys nothing there either.

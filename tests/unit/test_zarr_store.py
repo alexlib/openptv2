@@ -130,9 +130,12 @@ def test_parallel_detection_with_zarr_store(tmp_path):
             exp_mock, num_workers=2, zarr_store_path=str(zarr_path)
         )
 
-        store = ZarrFrameStore(zarr_path, mode="r")
-        assert store.has_targets(cam_idx=0, frame=10000)
-        tarr = store.read_targets(cam_idx=0, frame=10000)
+        # the workers write into a RunStore (the store the pipeline reads), not the legacy ZarrFrameStore
+        from openptv2.storage import RunStore
+
+        store = RunStore(zarr_path, mode="r")
+        assert store.has_targets(0, 10000)
+        tarr = store.read_targets(0, 10000)
         assert len(tarr) > 0
     finally:
         os.chdir(old_cwd)

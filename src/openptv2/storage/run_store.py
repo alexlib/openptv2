@@ -438,7 +438,7 @@ class RunStore:
             raise RunStoreError(
                 f"aligned positions for frame {frame} must be ({n}, 3), got {pos_3d.shape}"
             )
-        _put_array(self.root.require_group(self._ALIGNED), _frame_key(frame), pos_3d)
+        _put_array(_require_group(self.root, self._ALIGNED), _frame_key(frame), pos_3d)
         self._mark_unsealed()
 
     def _rewrites_aligned_view(self, frame: int, pos_3d: np.ndarray, cam_ids: np.ndarray) -> bool:
@@ -558,7 +558,7 @@ class RunStore:
             if bs is not None:
                 bs.write([frame], {"ghost": [ghost_prob]})
             else:
-                self.root.require_group("quality").create_array(
+                _require_group(self.root, "quality").create_array(
                     _frame_key(frame), data=ghost_prob, overwrite=True
                 )
         except Exception as exc:
@@ -575,7 +575,7 @@ class RunStore:
             "ghost": [np.asarray(g, dtype=np.float32).reshape(-1) for g in ghost_prob]
         }
         try:
-            self.root.require_group("quality")
+            _require_group(self.root, "quality")
             self._blocks("quality").write(list(frames), cols)  # type: ignore[union-attr]
             self._drop_per_frame("quality", list(frames))
         except Exception as exc:
@@ -601,7 +601,7 @@ class RunStore:
         with the correspondences of ``frame``."""
         rcm_arr = np.asarray(rcm, dtype=np.float32).reshape(-1)
         try:
-            self.root.require_group("rcm").create_array(
+            _require_group(self.root, "rcm").create_array(
                 _frame_key(frame), data=rcm_arr, overwrite=True
             )
         except Exception as exc:
@@ -636,7 +636,7 @@ class RunStore:
         if arr.ndim != 3 or arr.shape[2] != 4:
             raise RunStoreError(f"observations must have shape (N, C, 4), got {arr.shape}")
         try:
-            self.root.require_group("obs").create_array(
+            _require_group(self.root, "obs").create_array(
                 _frame_key(frame), data=arr, overwrite=True
             )
         except Exception as exc:
@@ -661,7 +661,7 @@ class RunStore:
         """Position uncertainty (mm, shape (N,)) of every point of ``frame``, row-aligned with its correspondences."""
         arr = np.asarray(sigma, dtype=np.float32).reshape(-1)
         try:
-            self.root.require_group("psigma").create_array(_frame_key(frame), data=arr, overwrite=True)
+            _require_group(self.root, "psigma").create_array(_frame_key(frame), data=arr, overwrite=True)
         except Exception as exc:
             raise RunStoreError(f"Failed to write point sigma for frame {frame}: {exc}") from exc
         self._mark_unsealed()

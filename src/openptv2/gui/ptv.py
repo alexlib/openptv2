@@ -190,6 +190,16 @@ def _ensure_target_output_writable(short_file_bases: List[str]) -> None:
         checked_dirs.add(directory_key)
 
 
+class _ParamView:
+    """The parameter sections ``read_frame_images`` reads, for worker processes (they get plain dicts)."""
+
+    def __init__(self, **sections):
+        self._sections = sections
+
+    def get_parameter(self, name):
+        return self._sections.get(name) or {}
+
+
 def _process_frame_worker(args: Tuple) -> int:
     """Worker function to process a single frame for target recognition.
 
@@ -214,30 +224,19 @@ def _process_frame_worker(args: Tuple) -> int:
 
     store = None
     if zarr_store_path:
-        from openptv2.storage import ZarrFrameStore
+        # RunStore, not the legacy ZarrFrameStore: its frame keys are not zero-padded, so
+        # frames below 100000 were written where RunStore never looks.
+        from openptv2.storage import RunStore
 
-        store = ZarrFrameStore(zarr_store_path, mode="a")
+        store = RunStore(zarr_store_path, mode="a")
 
+    # The images come from the same reader as the serial loop (splitter mode, native
+    # Zarr images, negative, background mask, ROI mask), so both paths see the same pixels.
+    frame_images = read_frame_images(
+        _ParamView(ptv=ptv_params, masking=masking_params), img_base_names, num_cams, frame
+    )
     for i_cam in range(num_cams):
-        imname = Path(img_base_names[i_cam] % frame)
-        if not imname.exists():
-            raise FileNotFoundError(f"{imname} does not exist")
-        else:
-            img = imread(imname)
-            if img.ndim > 2:
-                img = rgb2gray(img[:, :, :3])
-            if img.dtype != np.uint8:
-                img = img_as_ubyte(img)
-        if negative_flag:
-            img = negative(img)
-        if masking_params and masking_params.get("mask_flag", False):
-            try:
-                background_name = masking_params["mask_base_name"] % (i_cam + 1)
-                background = imread(background_name)
-                img = np.clip(img - background, 0, 255).astype(np.uint8)
-            except (ValueError, FileNotFoundError):
-                pass
-        img = apply_roi_mask(img, i_cam)
+        img = frame_images[i_cam]
         high_pass = simple_highpass(
             img, cpar, ptv_params.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE)
         )
@@ -291,12 +290,9 @@ def preprocess_and_detect_all_parallel(
     _ensure_target_output_writable(short_file_bases)
 
     if zarr_store_path:
-        from openptv2.storage.zarr_store import ZarrFrameStore, _get_or_create_group
+        from openptv2.storage import RunStore
 
-        pre_store = ZarrFrameStore(zarr_store_path, mode="a")
-        targets_grp = _get_or_create_group(pre_store.root, "targets")
-        for icam in range(num_cams):
-            _get_or_create_group(targets_grp, f"cam_{icam}")
+        RunStore(zarr_store_path, mode="a")  # creates the store before the workers open it
 
     # Extract clean python dicts for parameters
     if hasattr(pm, "parameters") and isinstance(pm.parameters, dict):
