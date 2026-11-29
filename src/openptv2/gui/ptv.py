@@ -18,7 +18,7 @@ from skimage.util import img_as_ubyte
 
 # Backend imports from openptv2 (dual-engine: optv or algorithms)
 from openptv2.calibration import Calibration
-from openptv2.correspondences import MatchedCoords, correspondences
+from openptv2.correspondences import MatchedCoords, correspondences, sync_target_tnr
 from openptv2.image_processing import preprocess_image
 from openptv2.orientation import point_positions
 from openptv2.parameters import (
@@ -804,6 +804,10 @@ def py_determination_proc_c(
         frame=frame, pos_3d=pos, cam_target_ids=print_corresp.T
     )
     store.write_rcm(frame=frame, rcm=rcm)
+    if keep is not None:
+        # The ROI renumbered the rows: the stored targets must point at their new rows
+        # (the legacy tracker follows those pointers and finds no links otherwise).
+        sync_target_tnr(store, frame, print_corresp.T, num_cams)
     print(f"Saved 3D correspondences for frame {frame} to {store.store_path}")
 
 
@@ -1241,6 +1245,8 @@ def py_sequence_loop(exp) -> None:
             frame=frame, pos_3d=pos, cam_target_ids=ids_out
         )
         store.write_rcm(frame=frame, rcm=rcm)
+        if keep is not None:
+            sync_target_tnr(store, frame, ids_out, num_cams)  # rows were renumbered by the ROI
 
     _light_check(frames)
 
@@ -1631,6 +1637,8 @@ def py_sequence_loop_python(exp) -> None:
             frame=frame, pos_3d=pos, cam_target_ids=print_corresp.T
         )
         store.write_rcm(frame=frame, rcm=rcm)
+        if keep is not None:
+            sync_target_tnr(store, frame, print_corresp.T, num_cams)  # rows were renumbered by the ROI
 
         print(
             "Frame "
