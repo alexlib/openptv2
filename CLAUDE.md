@@ -39,7 +39,7 @@ uv run pytest tests/unit/test_track.py tests/unit/test_track3d.py tests/unit/tes
 uv run ruff check .
 
 # Type check
-uv run mypy src/openptv2/
+uv run mypy src/openptv2/   # advisory: ~218 existing errors, not in CI
 
 # Editable install — three profiles:
 uv pip install -e .            # default: headless library + openptv2-batch pipeline
@@ -58,57 +58,12 @@ uv run python setup.py build_ext --inplace
 # annotate=True is already set in setup.py — every rebuild generates <module>.html
 ```
 
-### Pure-Python fallback tests (opt-in)
+### Pure-Python fallback tests
 
-`tests/unit/test_*_coverage.py` (16 files) run the `algorithms/*.py` sources
-**interpreted**, not compiled — each guards itself with `if is_compiled():
-pytest.skip(...)`, so under the normal compiled build (the default `uv run
-pytest` above) they always skip. They exist for two reasons:
+`uv run python scripts/run_fallback_tests.py` runs the `algorithms/*.py` sources
+interpreted (compiled extensions moved aside, then restored). CI runs it too. Run it
+after touching `algorithms/`; scope and background in `docs/pure-python-fallback.md`.
 
-1. **Line coverage.** `coverage.py` can't see into a compiled `.pyd`/`.so`
-   (see `docs/coverage-to-100-plan.md`), so these are the only tests that ever
-   report real line coverage for `algorithms/`.
-2. **The pure-Python backup path.** If the Cython build fails on a user's
-   machine (missing compiler, ABI mismatch, etc.), `openptv2` still imports
-   and runs on the interpreted `.py` sources — `cython.compiled` is just
-   `False` and every module falls back automatically. These tests (about 1250
-   with `test_epi_dataclasses.py` and `test_assess_sentinel.py`) are the
-   only thing that actually exercises that fallback; without them a break in
-   it would go unnoticed until a user hit it. They are NOT run in CI, so run
-   them yourself after touching `algorithms/`: the fallback was broken from
-   2026-08-22 (`Coord2d`/`Candidate` lost their dataclass fields) until
-   2026-10-02 without anyone noticing.
-
-Run them by making the compiled extensions unimportable for one Python
-version, so the pure-Python source loads instead:
-
-```bash
-# Move the active interpreter's compiled extensions aside (adjust the tag,
-# e.g. cp312-win_amd64 / cpython-312-x86_64-linux-gnu, to match `python --version`)
-mkdir .pyd_backup && mv src/openptv2/algorithms/*.cp312-win_amd64.pyd .pyd_backup/
-
-uv run pytest tests/unit/test_*_coverage.py -m '' -q
-
-# Restore and rebuild
-mv .pyd_backup/*.pyd src/openptv2/algorithms/ && rmdir .pyd_backup
-uv run python setup.py build_ext --inplace
-```
-
-Do **not** run the full suite this way — hot-path tests (`test_track.py`,
-`test_track3d.py`, `test_correspondences.py`, the batch/tracking-quality
-tests) run real per-particle loops over real datasets and are 50-100x slower
-uncompiled; they can run for tens of minutes without failing. The 16
-`*_coverage.py` files use tiny synthetic fixtures specifically so this check
-stays fast (<15s) — that's the intended scope for this mode, not a general
-"run everything without Cython" substitute.
-
-Last verified 2026-10-02: passes clean (1256/1256, Python 3.13, Cython 3.3.0)
-after fixing `Coord2d`/`Candidate` (annotation-only dataclass fields), the
-unbound `grid_head_2` locals in `trackcorr_loop_fast`, and two stale kernel
-tests. Earlier (2026-08-21) the same mode caught three real bugs the compiled
-build's `@cython.boundscheck(False)` hides — see `git log --oneline --
-src/openptv2/algorithms/track.py src/openptv2/algorithms/track_kernels_search.py`.
-Re-run this before relying on the fallback after any change to `algorithms/`.
 
 ## Architecture
 
@@ -126,10 +81,7 @@ Re-run this before relying on the fallback after any change to `algorithms/`.
 
 ## Code Style
 
-- Python 3.11+, line length 88 (ruff configured)
-- ruff lint rules: E, W, F, I (no docstring enforcement)
 - Match the direct-translation style in `src/openptv2/algorithms/`: function names mirror C originals, SoA patterns, numpy vectorized operations
-- Tests use pytest with markers: `unit`, `parity`, `perf`, `integration`, `slow`, `gui`
 
 ## Behavioral Guidelines
 
@@ -137,3 +89,17 @@ Re-run this before relying on the fallback after any change to `algorithms/`.
 - Minimum code that solves the problem — no speculative features or abstractions.
 - Touch only what the task requires. Don't "improve" adjacent code.
 - Define verifiable success criteria. Reproduce bugs with tests before fixing.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (`alexlib/openptv2`), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
