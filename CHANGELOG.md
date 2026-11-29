@@ -4,6 +4,17 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+### Parallel sequence step: fixes
+
+* `ptv.parallel_preprocess` (detection in worker processes) now reads the images like the serial loop. It crashed on splitter images
+  (`cannot reshape array of size 1048576 into shape (512,512)`) and ignored the native Zarr images and the masks. It also wrote the
+  targets with frame names that `RunStore` does not look for when the frame number has fewer than 6 digits (`frame_1` against
+  `frame_000001`), so the sequence loop that follows found no targets. Serial and parallel runs now give identical correspondences
+  (checked on real wp2, 60 frames; 8.2 s to 3.6 s with 4 workers).
+* `RunStore` no longer fails when two worker processes write the first array of `rcm`, `quality`, `obs`, `psigma` or the aligned
+  group at the same moment ("A group exists in store"; seen with 16 chunk processes of `pyptv_batch_parallel`, one chunk lost).
+  Measured on 120 real frames: 15.1 s serial, 5.2 s (4 processes), 3.3 s (8), 2.4 s (16).
+
 ### Spatial consensus: faster
 
 * The neighbourhood step of the spatial consensus (`vfc_mode`) is now a compiled kernel (`algorithms/consensus_kernels.py`, grid
