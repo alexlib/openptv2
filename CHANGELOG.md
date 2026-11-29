@@ -4,6 +4,18 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+## 0.6.1 (2026-11-29)
+
+Fixes the parallel sequence step and the trajectory ROI, adds Python 3.14 wheels, and speeds up the spatial consensus. Nothing in the
+default results changes except where a bug is named below.
+
+### Wheels: Python 3.14 and free-threaded 3.14t
+
+* The release now builds `cp314` and the free-threaded `cp314t` wheels (Linux, Windows, macOS arm64) next to `cp311` to `cp313`. The
+  compiled modules declare themselves free-threading compatible, so importing them does not switch the GIL back on. The free-threaded
+  tests skip on normal builds and have not been run on a real `cp314t` interpreter yet. `cp313t` is not built (cibuildwheel 4.x does not
+  support it). See `docs/developer_guide/free_threading.md`.
+
 ### Trajectory ROI: the legacy tracker found no links (fixed)
 
 * With a trajectory ROI (`trajectory_roi.json`, drawn in the GUI) the sequence step removed the points outside it and renumbered the rest,
