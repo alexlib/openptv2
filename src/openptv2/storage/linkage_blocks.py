@@ -39,7 +39,7 @@ _CACHE_BLOCKS = 8
 _BLOCK_RE = re.compile(r"^block_(\d+)_(\d+)_(\d+)$")
 
 
-def _retry(fn, attempts: int = 10):
+def _retry(fn: Any, attempts: int = 10) -> Any:
     """Same retry as RunStore's metadata writes: parallel readers/writers can
     race the rename-into-place of a group's zarr.json (seen on Windows)."""
     for attempt in range(attempts):

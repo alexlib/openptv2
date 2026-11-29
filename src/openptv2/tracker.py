@@ -132,9 +132,9 @@ class Tracker:
 
         # Optional per-step parameter overrides (openptv2.dynamic_tracking).
         # None (default) => static tracking, unchanged behavior.
-        self._dynamic_params = None
+        self._dynamic_params: Any = None
 
-    def set_dynamic_params(self, dynamic_params) -> None:
+    def set_dynamic_params(self, dynamic_params: Any) -> None:
         """Enable per-step tracking-parameter overrides.
 
         ``dynamic_params`` is a ``DynamicTrackParams`` (see
@@ -170,8 +170,8 @@ class Tracker:
             app_weight=self._app_weight,
             use_grid=self._use_grid,
         )
-        self._run._w_epi = float(self.w_epi)
-        self._run._gate_dacc = bool(self.gate_dacc)
+        self._run._w_epi = float(self.w_epi)  # type: ignore[attr-defined]
+        self._run._gate_dacc = bool(self.gate_dacc)  # type: ignore[attr-defined]
 
         # Initialize forward tracking
         track_forward_start(self._run)
@@ -197,7 +197,8 @@ class Tracker:
             return False
 
         if self._dynamic_params is not None:
-            self._run.tpar = convert_track_par_to_tuple(
+            assert self._run is not None
+            self._run.tpar = convert_track_par_to_tuple(  # type: ignore[assignment]
                 self._dynamic_params.get(self._current_step)
             )
 
@@ -325,7 +326,8 @@ class Tracker:
             return False
 
         if self._dynamic_params is not None:
-            self._run.tpar = convert_track_par_to_tuple(
+            assert self._run is not None
+            self._run.tpar = convert_track_par_to_tuple(  # type: ignore[assignment]
                 self._dynamic_params.get(self._current_step)
             )
 

@@ -11,12 +11,14 @@ priority cascade's candidate cost for speed.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from .temporal_smoothing import extract_trajectories
 
 
-def epipolar_consistency_score(cam_ids_row, pos_row, rcm_val=None):
+def epipolar_consistency_score(cam_ids_row: Any, pos_row: Any, rcm_val: Any=None) -> Any:
     """Score a single 3D point's epipolar consistency from its 2D targets.
 
     Returns [0,1]: 1 = perfect ray agreement (real), 0 = poor (ghost).
@@ -31,7 +33,7 @@ def epipolar_consistency_score(cam_ids_row, pos_row, rcm_val=None):
     return float(n_seen / float(n_cams))
 
 
-def compute_point_consistency(pos, cam_ids, rcm=None):
+def compute_point_consistency(pos: Any, cam_ids: Any, rcm: Any=None) -> Any:
     n = len(pos)
     if n == 0:
         return np.zeros(0, dtype=float)
@@ -42,7 +44,7 @@ def compute_point_consistency(pos, cam_ids, rcm=None):
     return scores
 
 
-def rerank_trajectories(store, first, last, linkage_name="ptv_is", min_consistency=0.5):
+def rerank_trajectories(store: Any, first: Any, last: Any, linkage_name: str="ptv_is", min_consistency: float=0.5) -> Any:
     """Post-pass: score each trajectory by mean epipolar consistency and unlink
     trajectories below min_consistency. Uses rcm if available."""
     frame_consistency = {}
@@ -59,7 +61,7 @@ def rerank_trajectories(store, first, last, linkage_name="ptv_is", min_consisten
 
     trajs = extract_trajectories(store, first, last, linkage_name)
 
-    to_unlink = {}
+    to_unlink: dict[Any, Any] = {}
     n_dropped = 0
     n_kept = 0
     for t in trajs:
@@ -77,7 +79,7 @@ def rerank_trajectories(store, first, last, linkage_name="ptv_is", min_consisten
             n_kept += 1
 
     dropped_points = 0
-    frame_linkage = {}
+    frame_linkage: dict[int, Any] = {}
     for f in range(first, last + 1):
         try:
             prev, nxt, pos = store.read_linkage(f, name=linkage_name)

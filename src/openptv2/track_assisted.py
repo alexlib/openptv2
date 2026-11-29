@@ -108,8 +108,8 @@ class _Frame:
             col = store.read_prio(frame, name)
             if col is not None and len(col) == self.n_initial:
                 self.prio[name] = list(np.asarray(col, dtype=np.int32))
-        self.prev = list(prev)
-        self.next = list(nxt)
+        self.prev: list[Any] = list(prev)
+        self.next: list[Any] = list(nxt)
         self.xyz = list(np.asarray(xyz, dtype=np.float64))
         self.ids = list(np.asarray(ids, dtype=np.int32).reshape(-1, num_cams))
         if target_cache is not None and frame in target_cache:
@@ -143,7 +143,7 @@ class _Frame:
             for cam in range(len(self.targets))
         ]
 
-    def append(self, xyz, ids, prev, nxt) -> int:
+    def append(self, xyz: Any, ids: Any, prev: Any, nxt: Any) -> int:
         self.xyz.append(np.asarray(xyz, dtype=np.float64))
         self.ids.append(np.asarray(ids, dtype=np.int32))
         self.prev.append(prev)
@@ -174,7 +174,7 @@ def _collect_history(
         if idx < 0 or idx >= len(fr.xyz):
             break
         history.append(fr.xyz[idx])
-        idx = fr.next[idx] if backward else fr.prev[idx]
+        idx = int(fr.next[idx] if backward else fr.prev[idx])
         f += step
     return history
 
@@ -191,9 +191,9 @@ def _predict_position(history: list[np.ndarray], predictor: str = "poly") -> np.
     if predictor not in ("poly", "linear"):
         raise ValueError(f"Unknown predictor {predictor!r}; expected 'poly' or 'linear'")
     if predictor == "linear" or len(history) == 2:
-        return 2.0 * history[0] - history[1]
+        return np.asarray(2.0 * history[0] - history[1])
     if len(history) == 3:
-        return 3.0 * history[0] - 3.0 * history[1] + history[2]
+        return np.asarray(3.0 * history[0] - 3.0 * history[1] + history[2])
     p0, p1, p2, p3 = history[0], history[1], history[2], history[3]
     return 0.25 * (9.0 * p0 - 3.0 * p1 - 5.0 * p2 + 3.0 * p3)
 
@@ -228,18 +228,18 @@ def _triangulate_weighted_lsq(
 
 
 def _claim_particle(
-    predicted_pos,
+    predicted_pos: Any,
     fr: _Frame,
-    claimed,
-    cals,
-    cpar,
-    radius_px,
+    claimed: Any,
+    cals: Any,
+    cpar: Any,
+    radius_px: Any,
     *,
     allow_shared_targets: bool = False,
     shared_weight: float = 0.25,
     max_ray_miss_mm: float | None = None,
     max_pos_err_mm: float | None = None,
-):
+) -> Any:
     """Nearest free target within ``radius_px`` of the projected prediction in
     every camera; triangulate when >= 2 cameras hit.
 
@@ -422,10 +422,10 @@ def _drop_reclaimed_ghosts(frames: dict[int, _Frame], num_cams: int) -> int:
         if not keep.all()
     }
 
-    def next_of(m: int):
+    def next_of(m: int) -> Any:
         return frames[m].next if m in frames else None
 
-    def prev_of(m: int):
+    def prev_of(m: int) -> Any:
         return frames[m].prev if m in frames else None
 
     # Resolve each link's actual target frame (accounting for gap-bridged links
@@ -434,7 +434,7 @@ def _drop_reclaimed_ghosts(frames: dict[int, _Frame], num_cams: int) -> int:
     for g, fr_g in frames.items():
         for k, v in enumerate(fr_g.prev):
             if v >= 0:
-                step = back_link_step(next_of, g, k, v)
+                step = back_link_step(next_of, g, k, int(v))
                 if step == 0:
                     step = 1
                 target_f = g - step
@@ -442,7 +442,7 @@ def _drop_reclaimed_ghosts(frames: dict[int, _Frame], num_cams: int) -> int:
                     updates.append((g, "prev", k, int(new_index_by_frame[target_f][v])))
         for k, v in enumerate(fr_g.next):
             if v >= 0:
-                step = link_step(prev_of, g, k, v)
+                step = link_step(prev_of, g, k, int(v))
                 if step == 0:
                     step = 1
                 target_f = g + step

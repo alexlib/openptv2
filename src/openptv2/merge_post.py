@@ -53,8 +53,8 @@ def chains_from_linkage(prev_by_frame: dict, next_by_frame: dict, max_step: int 
                 cur_f, cur_i = cur_f + step, n
             nxt_id += 1
     for f in frames:                                        # rows only reached backwards (broken links)
-        for i in np.flatnonzero(tid[f] < 0):
-            tid[f][i] = nxt_id
+        for j in np.flatnonzero(tid[f] < 0):
+            tid[f][j] = nxt_id
             nxt_id += 1
     return tid
 
@@ -147,7 +147,7 @@ def arrays_from_store(store: Any, linkage_name: str, first: int, last: int, n_ca
             "tid": tid, "blobs": blobs}
 
 
-def _hermite(p0, p1, v0, v1, g, span):
+def _hermite(p0: Any, p1: Any, v0: Any, v1: Any, g: Any, span: Any) -> Any:
     """Cubic Hermite position ``g`` frames after p0 on a gap of ``span`` frames (velocities in mm/frame)."""
     u = g / span
     h00, h10 = 2 * u**3 - 3 * u**2 + 1, u**3 - 2 * u**2 + u
@@ -352,7 +352,7 @@ def birth_targets(
     return out
 
 
-def birth_points(targets: dict, frames, cpar: Any, cals: list, vpar: Any, need_residual: bool = True,
+def birth_points(targets: dict, frames: Any, cpar: Any, cals: list, vpar: Any, need_residual: bool = True,
                  min_cams: int = 3, brightness_width: float | None = None) -> dict:
     """Match the virtual targets of every frame with the standard matcher; keep points with >= ``min_cams``
     cameras (and at least one residual target if ``need_residual``). Returns rows (``frame``, ``pos``, ``blob``
@@ -369,7 +369,8 @@ def birth_points(targets: dict, frames, cpar: Any, cals: list, vpar: Any, need_r
     n_cams = len(cals)
     fr_l, pos_l, blob_l, nres_l, mass_l = [], [], [], [], []
     for f in frames:
-        dets, keys = [], []
+        dets: list[Any] = []
+        keys: list[Any] = []
         for c in range(n_cams):
             t = targets.get((int(f), c))
             if t is None or len(t["xy"]) == 0:
@@ -435,7 +436,7 @@ def paired_births(
     sig: np.ndarray,
     blobs: dict,
     counts: dict,
-    frames,
+    frames: Any,
     cpar: Any,
     cals: list,
     vpar: Any,
@@ -533,7 +534,7 @@ def paired_births(
     return {"frame": np.array(fr_l), "pos": np.array(pos_l), "blob": np.array(blob_l), "n_hidden": np.array(nh_l)}
 
 
-def stamp_tnr(store: Any, frames, n_cams: int) -> None:
+def stamp_tnr(store: Any, frames: Any, n_cams: int) -> None:
     """Set every target's ``tnr`` to the first point (row) of its frame that uses it, -1 if none (as the image
     pipeline does after matching; trackers read it to tell used from free blobs)."""
     from openptv2.storage.run_store import _frame_key

@@ -96,4 +96,4 @@ def calibration_aware_threshold(
         max_dist = 1.0
     # Boundary factor: 1.0 at centre, up to 2.0 at boundary.
     boundary_factor = 1.0 + (dist / max_dist)
-    return base_threshold * boundary_factor
+    return np.asarray(base_threshold * boundary_factor)

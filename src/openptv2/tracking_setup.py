@@ -196,7 +196,8 @@ def resolve_tracking_setup(
             "to keep that behaviour use tracker: fast_3d with epi_weight: 1."
         )
     if tracker == "fast_3d":
-        sub = track.get("fast_3d") if isinstance(track.get("fast_3d"), Mapping) else {}
+        sub_raw = track.get("fast_3d")
+        sub: Mapping[str, Any] = sub_raw if isinstance(sub_raw, Mapping) else {}
         epi_weight = float(track.get("epi_weight", sub.get("epi_weight", epi_weight)))
         accel_gate = bool(track.get("accel_gate", sub.get("accel_gate", False)))
 

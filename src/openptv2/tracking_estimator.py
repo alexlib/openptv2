@@ -215,9 +215,9 @@ def estimate_params(
                 if len(pos_a) >= 2 and len(pos_b) >= 1:
                     tree_a = cKDTree(pos_a)
                     d_aa, _ = tree_a.query(pos_a, k=2)
-                    mean_ipd = float(np.mean(d_aa[:, 1]))
-                    if mean_ipd > 0:
-                        all_ipds.append(mean_ipd)
+                    pair_ipd = float(np.mean(d_aa[:, 1]))
+                    if pair_ipd > 0:
+                        all_ipds.append(pair_ipd)
 
                     tree_b = cKDTree(pos_b)
                     d_ab, _ = tree_b.query(pos_a, k=1)

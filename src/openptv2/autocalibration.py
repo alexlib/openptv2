@@ -436,7 +436,7 @@ def _refine_and_select(
     return CamResult(cam, n_matched, nfix, r, flags, cal_best, ref, det, rep)
 
 
-def _load_or_detect_cal_targets(base: Path, cam: int, cpar) -> list:
+def _load_or_detect_cal_targets(base: Path, cam: int, cpar: Any) -> list:
     """Load calibration targets for ``cam`` (frame 0) from RunStore if present,
     otherwise detect them directly from the calibration image."""
     from openptv2.storage import RunStore, find_existing_store
@@ -1203,7 +1203,7 @@ def camera_ghost_diagnostics(obs_list, seed_xyz, cals, cpar, *, max_ghost_prob=0
     miss_share_arr = np.zeros(n_cams, dtype=np.float64)
     for cam in range(n_cams):
         res_px = []
-        for i in np.flatnonzero(real_4cam):
+        for i in map(int, np.flatnonzero(real_4cam)):
             if cam not in obs_list[i]:
                 continue
             proj = _reproject_px(cals[cam], cpar.mm, seed[i], cpar)
@@ -1288,7 +1288,7 @@ def _load_tracer_frame_data(base: Path, cpar: Any, frames: Any) -> Any:
     frame_data = []
     for frame in frame_nums:
         det = []
-        rows_per_cam = []
+        rows_per_cam: list[Any] = []
         for cam in range(n_cams):
             key = f"targets/cam_{cam}/frame_{frame:06d}"
             if key in store.root:
@@ -1403,7 +1403,7 @@ def retriangulate_store(
             )
             flat = np.asarray(
                 correct_brown_affine_batch(
-                    met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she
+                    met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she  # type: ignore[arg-type]
                 )
             )
             targets[sel, cam, 0] = flat[:, 0] - cal.int_par.xh
@@ -1425,24 +1425,24 @@ def retriangulate_store(
 
 
 def tracer_self_calibrate(
-    base,
-    cpar,
-    cals,
+    base: Any,
+    cpar: Any,
+    cals: Any,
     *,
-    frames=None,
-    tol_px=2.0,
+    frames: Any=None,
+    tol_px: float=2.0,
     hold_cam: int | str = 0,
-    min_cams=2,
-    max_particles=400,
-    iters=1,
-    max_nfev=100,
+    min_cams: int=2,
+    max_particles: int=400,
+    iters: int=1,
+    max_nfev: int=100,
     filter_ghosts: bool = True,
     ghost_prob_schedule: tuple[float, ...] = (0.25, 0.15, 0.08),
     focus_cameras: bool = True,
     reg_weight: float = 0.05,
     cam_reg_weight: float = 0.01,
-    verbose=False,
-):
+    verbose: bool=False,
+) -> Any:
     """Refine camera exteriors on REAL tracked tracer particles from the Zarr RunStore.
 
     Unlike naive shaking that feeds all quadruplets/pairs (including ghosts)

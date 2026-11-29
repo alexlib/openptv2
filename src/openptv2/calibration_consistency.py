@@ -256,7 +256,7 @@ class RecalibrationResult:
                 f"  volume vs old cameras: scale {self.scale:.5f}, mean shift {self.shift_mm:.3f} mm")
 
 
-def matching_yield(store: Any, frames: list[int], cals: list, cpar: Any, vpar: Any) -> tuple:
+def matching_yield(store: Any, frames: list[int], cals: list, cpar: Any, vpar: Any) -> tuple | None:
     """(4-camera matches, all matches) of the stored blobs of ``frames`` matched with ``cals`` (nothing is written). The matcher
     is the one of the pipeline; ``None`` when the store has no path or the matching fails."""
     from openptv2.correspondences import match_correspondences_batch_parallel
@@ -325,7 +325,7 @@ def self_calibrate_from_store(
         ok = np.zeros(len(ok), bool)
         ok[idx[keep]] = True
     # edge_px: the lens terms may shift the sensor corner by about 1 px (1 sigma); see selfcal.joint_self_calibrate
-    kw = dict(max_nfev=200, free_radial=("k1", "k2"), ext_sigma_scale=3.0, edge_px=1.0)
+    kw: dict[str, Any] = dict(max_nfev=200, free_radial=("k1", "k2"), ext_sigma_scale=3.0, edge_px=1.0)
     # The fit needs a reference: tracers fix only the consistency between cameras. A camera held fixed keeps its own errors for good and the
     # others are moved to agree with it, so hold the one that already agrees best (smallest residual to the 4-camera position).
     if hold_cam == "auto":
@@ -554,9 +554,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"new cameras written to {out} ({len(paths)} files); the originals are untouched. Point the yaml's cal_ori at them "
                   f"and match the frames again before tracking (the stored points belong to the old cameras).")
         return 0 if res.accepted else 1
-    res = align_partial_points(store, frames, cals, cpar, vpar, force=a.force, min_verdict="consistent" if a.force else "marginal")
-    print(res.text())
-    return 0 if res.applied else 1
+    aligned = align_partial_points(store, frames, cals, cpar, vpar, force=a.force, min_verdict="consistent" if a.force else "marginal")
+    print(aligned.text())
+    return 0 if aligned.applied else 1
 
 
 if __name__ == "__main__":

@@ -7,6 +7,8 @@ Both take ``direction`` (forward | both) and ``postprocess`` from the one tracke
 (``openptv2.tracking_setup``, documented in ``docs/trackers.md``). ``two_phase`` has its own plugin.
 """
 
+from typing import Any
+
 from openptv2.tracking_setup import tracking_setup_for
 
 
@@ -27,7 +29,7 @@ class Tracking:
         self.exp = exp
 
     @staticmethod
-    def _reversed_pass(tracker) -> None:
+    def _reversed_pass(tracker: Any) -> None:
         """Backward half of ``direction: both`` for fast_3d: the same tracker on mirrored frame numbers,
         merged with the forward links (Forward-First), as two_phase does. Measured better than the C-style
         backward on all three benchmark cases (docs/trackers.md). trackcorr keeps the legacy backward."""

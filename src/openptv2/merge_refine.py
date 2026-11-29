@@ -386,7 +386,7 @@ def refine_merged(
             table[np.searchsorted(up, p_), c_] = v_
         sig_mat = table[inv]
 
-    def sig_of(rows, c):
+    def sig_of(rows: Any, c: Any) -> Any:
         return sig_mat[rows, c]
     raw = centre[est]
     raw_var = np.where(np.isnan(raw[:, :, 0]), np.nan, var_c)
@@ -406,7 +406,7 @@ def refine_merged(
     if shared_only and x_init is None:
         raise ValueError("shared_only needs x_init, the positions the other points keep")
 
-    def fit(obs_px, obs_var, x_start=None, prior_px=None, prior_var=None):
+    def fit(obs_px: Any, obs_var: Any, x_start: Any=None, prior_px: Any=None, prior_var: Any=None) -> Any:
         x = np.full((n_est, 3), np.nan) if x_start is None else x_start.copy()
         cam_ix = list(range(n_cams))
         idx = fit_rows                        # every point is independent of the others: one call for all frames
@@ -551,8 +551,8 @@ def _expand(a: np.ndarray, rows: np.ndarray, n: int) -> np.ndarray:
     return out
 
 
-def _joint_clusters(x, frame, est, pidx, blob, det, share, centre, obs_var, pred_px, good, var_c, prior_var, sig_of,
-                    cpar, cals, rows_of, max_move_mm: float = 1.0):
+def _joint_clusters(x: Any, frame: Any, est: Any, pidx: Any, blob: Any, det: Any, share: Any, centre: Any, obs_var: Any, pred_px: Any, good: Any, var_c: Any, prior_var: Any, sig_of: Any,
+                    cpar: Any, cals: Any, rows_of: Any, max_move_mm: float = 1.0) -> Any:
     """Replace the positions of every cluster of estimable rows that share blobs by a joint solve."""
     from openptv2.blob_model import brightness_shares, solve_cluster
 
@@ -564,7 +564,7 @@ def _joint_clusters(x, frame, est, pidx, blob, det, share, centre, obs_var, pred
             continue
         parent = {int(r): int(r) for r in rows}
 
-        def find(a):
+        def find(a: Any) -> Any:
             while parent[a] != a:
                 parent[a] = parent[parent[a]]
                 a = parent[a]

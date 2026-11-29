@@ -26,7 +26,7 @@ def camera_support(cam_target_ids: np.ndarray) -> np.ndarray:
     """Number of cameras seeing each correspondence (>=0 target id)."""
     if cam_target_ids.size == 0:
         return np.zeros(0, dtype=np.int32)
-    return np.count_nonzero(cam_target_ids >= 0, axis=1).astype(np.int32)
+    return np.asarray(np.count_nonzero(cam_target_ids >= 0, axis=1), dtype=np.int32)
 
 
 def filter_low_support(

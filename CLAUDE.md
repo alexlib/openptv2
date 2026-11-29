@@ -39,7 +39,7 @@ uv run pytest tests/unit/test_track.py tests/unit/test_track3d.py tests/unit/tes
 uv run ruff check .
 
 # Type check
-uv run mypy src/openptv2/   # advisory: ~218 existing errors, not in CI
+uv run mypy src/openptv2/   # clean; CI enforces it
 
 # Editable install — three profiles:
 uv pip install -e .            # default: headless library + openptv2-batch pipeline

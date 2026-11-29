@@ -59,6 +59,12 @@ jobs:
       - name: Ruff check
         run: uvx ruff check .
 
+      - name: Install dependencies
+        run: uv sync --extra dev --locked
+
+      - name: Mypy
+        run: uv run mypy src/openptv2/
+
   fallback:
     name: Pure-Python fallback (no compiled extensions)
     runs-on: ubuntu-latest
