@@ -4,6 +4,7 @@ These pages are kept out of the navigation on purpose: they are dated, often sup
 
 ## Plans (dated ones newest first, then undated)
 
+* [Study of the differentiable-PTV branch: kurtosis target, soft centroids, Sobol on the real tracker](2026-11-29-differentiable-ptv-study.md) — `plans/2026-11-29-differentiable-ptv-study.md`
 * [Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29)](2026-11-29-hidden-partners-pairs-over-time.md) — `plans/2026-11-29-hidden-partners-pairs-over-time.md`
 * [Parallel sequence step: what exists, what was broken](2026-11-29-parallel-sequence.md) — `plans/2026-11-29-parallel-sequence.md`
 * [Study: when does `track.align_4cam` help?](2026-11-28-align4cam-study.md) — `plans/2026-11-28-align4cam-study.md`

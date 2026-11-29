@@ -4,6 +4,12 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+### Benchmarking: Sobol sensitivity
+
+* New `openptv2.benchmarking.sensitivity` (`saltelli_sample`, `sobol_indices`; scipy only): which parameters move a scalar result. Study of the
+  differentiable-PTV branch with the first uses: `docs/plans/2026-11-29-differentiable-ptv-study.md`. Finding: the acceleration kurtosis is
+  not a usable tuning target (uncorrelated with the true error); on the 4x benchmark only `vfc_gate` moves `two_phase`'s error.
+
 ### A missing frame image is an error, not another frame's image
 
 * The image lookup (`_frame_image_name`) fell back to a fuzzy name search: for `cam1.10000` it matched `cam1*` and returned
