@@ -4,6 +4,14 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+### A missing frame image is an error, not another frame's image
+
+* The image lookup (`_frame_image_name`) fell back to a fuzzy name search: for `cam1.10000` it matched `cam1*` and returned
+  `cam1.10001` (or its `_targets` file), and the frame-number prefix `0001` matched `00010001.tif`. A missing image was thus replaced silently
+  by a neighbour's image. Every fuzzy match must now name this frame (digit run equal to the frame number, a longer number does not
+  count) and can never be a `_targets`, `.txt`, `.json`... file. Timestamp-suffixed names (`00010001_0000...tiff`) and case-insensitive
+  names still match.
+
 ### Parallel sequence step: fixes
 
 * `ptv.parallel_preprocess` (detection in worker processes) now reads the images like the serial loop. It crashed on splitter images

@@ -838,6 +838,36 @@ def run_tracking_plugin(exp) -> None:
     _run_tracking_plugin(selected, exp)
 
 
+_IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")
+#: Files that sit next to the images and must never be taken for one.
+_NOT_AN_IMAGE = (
+    "_targets", ".txt", ".json", ".yaml", ".yml", ".npy", ".npz", ".zarr",
+    ".ori", ".addpar", ".par", ".log", ".bck", ".csv", ".dat",
+)
+
+
+def _names_frame(text: str, frame: int) -> bool:
+    """True if a run of digits in ``text`` is the number ``frame`` (leading zeros ignored)."""
+    return any(int(run) == frame for run in re.findall(r"\d+", text))
+
+
+def _image_candidates(parent: Path, pattern: str, not_followed_by_digit: int = 0) -> list[Path]:
+    """Sorted files matching ``pattern`` that can be an image.
+
+    ``not_followed_by_digit=n``: the first n characters are a frame-number prefix; a name that continues with another digit
+    belongs to a different frame (prefix ``0001`` against ``00010001``).
+    """
+    out = []
+    for c in sorted(parent.glob(pattern)):
+        name = c.name
+        if not c.is_file() or name.lower().endswith(_NOT_AN_IMAGE):
+            continue
+        if not_followed_by_digit and name[not_followed_by_digit:not_followed_by_digit + 1].isdigit():
+            continue
+        out.append(c)
+    return out
+
+
 def _frame_image_name(base_name, frame: int) -> Path:
     """Format a sequence base name into the image path for one frame."""
     base_name = _safe_decode(base_name)
@@ -869,24 +899,23 @@ def _frame_image_name(base_name, frame: int) -> Path:
     if ci_match is not None:
         return Path(ci_match)
 
-    # If the exact path does not exist, look for matching prefix files (e.g. 00010001_000000007383A010.tiff)
-    # glob ordering is filesystem-dependent — sort deterministically
+    # If the exact path does not exist, look for matching prefix files (e.g. 00010001_000000007383A010.tiff).
+    # glob ordering is filesystem-dependent -- sort deterministically. Every fuzzy match must still be THIS
+    # frame's image: a missing frame must stay missing (an error downstream), never be replaced by a neighbour's image
+    # ("cam1.10000" used to match "cam1*", and the frame-number prefix "0001" matched "00010001") or by a *_targets file.
     if p.parent.exists():
-        candidates = sorted(p.parent.glob(f"{p.name}*"))
-        if not candidates and p.suffix:
-            candidates = sorted(p.parent.glob(f"{p.stem}*"))
-        if not candidates and frame > 0:
-            candidates = sorted(p.parent.glob(f"{frame:08d}*"))
-        if not candidates and frame > 0:
-            candidates = sorted(p.parent.glob(f"{frame:04d}*"))
+        candidates = _image_candidates(p.parent, f"{p.name}*")
+        if not candidates and p.suffix and _names_frame(p.stem, frame):
+            candidates = _image_candidates(p.parent, f"{p.stem}*")
+        for width in (8, 4):
+            if not candidates and frame > 0:
+                prefix = f"{frame:0{width}d}"
+                candidates = _image_candidates(
+                    p.parent, f"{prefix}*", not_followed_by_digit=len(prefix)
+                )
         if candidates:
-            img_cands = sorted(
-                c
-                for c in candidates
-                if c.suffix.lower()
-                in (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")
-            )
-            return img_cands[0] if img_cands else sorted(candidates)[0]
+            img_cands = [c for c in candidates if c.suffix.lower() in _IMAGE_SUFFIXES]
+            return img_cands[0] if img_cands else candidates[0]
 
     # Legacy fallback: append _{frame:04d}
     if "%" not in base_name and frame > 0:

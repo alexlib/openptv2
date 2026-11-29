@@ -353,6 +353,37 @@ class TestFrameImageName:
         base = str(tmp_path / "cam1.%04d.tif")
         assert _frame_image_name(base, 1) == exact
 
+    def test_a_missing_frame_is_not_replaced_by_another_frames_image(self, tmp_path):
+        """cam1.10000 missing, cam1.10001 present: the name stays missing (it used to match cam1*)."""
+        from openptv2.gui.ptv import _frame_image_name
+
+        (tmp_path / "cam1.10001").write_bytes(b"fake")
+        (tmp_path / "cam1.10001_targets").write_bytes(b"fake")
+        result = _frame_image_name(str(tmp_path / "cam1.%d"), 10000)
+        assert not result.exists()
+
+    def test_the_frame_number_prefix_does_not_match_a_longer_number(self, tmp_path):
+        """Frame 1 must not take 00010001.tif (frame 10001) through the '0001*' prefix."""
+        from openptv2.gui.ptv import _frame_image_name
+
+        (tmp_path / "00010001.tif").write_bytes(b"fake")
+        assert not _frame_image_name(str(tmp_path / "other_%d.tif"), 1).exists()
+        (tmp_path / "0001.tif").write_bytes(b"fake")
+        assert _frame_image_name(str(tmp_path / "other_%d.tif"), 1).name == "0001.tif"
+
+    def test_a_timestamp_suffixed_name_still_matches_by_prefix(self, tmp_path):
+        from openptv2.gui.ptv import _frame_image_name
+
+        (tmp_path / "00010001_000000007383A010.tiff").write_bytes(b"fake")
+        result = _frame_image_name(str(tmp_path / "%08d"), 10001)
+        assert result.name == "00010001_000000007383A010.tiff"
+
+    def test_a_targets_file_is_never_taken_for_an_image(self, tmp_path):
+        from openptv2.gui.ptv import _frame_image_name
+
+        (tmp_path / "cam1.10000_targets").write_bytes(b"fake")
+        assert not _frame_image_name(str(tmp_path / "cam1.%d.tif"), 10000).exists()
+
 
 if __name__ == "__main__":
     pytest.main([__file__])
