@@ -3513,10 +3513,11 @@ following matching also uses the processes: 8.2 s to 3.6 s with 4 workers). Free
 <li><code>RunStore</code> created some groups (<code>rcm</code>, <code>quality</code>, <code>obs</code>, <code>psigma</code>, aligned positions) without the race-safe helper; with 16 chunk
    processes one chunk failed ("A group exists in store") and its frames were missing.</li>
 </ol>
-<h2 id="found-not-changed">Found, not changed<a class="headerlink" href="#found-not-changed" title="Permanent link">&para;</a></h2>
-<p>The shared image reader (<code>_frame_image_name</code>) falls back to a fuzzy name search. When the image of one frame is missing, a name such as
-<code>cam1.10000</code> ends up matching <code>cam1*</code> and the reader returns another frame's image, or a <code>_targets</code> file. That silently substitutes
-data. It is outside this PR; a missing image should be an error.</p>
+<h2 id="found-and-fixed-afterwards">Found and fixed afterwards<a class="headerlink" href="#found-and-fixed-afterwards" title="Permanent link">&para;</a></h2>
+<p>The shared image reader (<code>_frame_image_name</code>) fell back to a fuzzy name search. When the image of one frame was missing, a name such as
+<code>cam1.10000</code> ended up matching <code>cam1*</code> and the reader returned another frame's image, or a <code>_targets</code> file: silent substitution of data.
+Fuzzy matches must now name the frame and cannot be non-image files (PR "strict image lookup"). The test of the parallel worker that
+removes one image works again without removing every image of the camera.</p>
 
 
 
