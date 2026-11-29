@@ -15,7 +15,7 @@ from skimage.io import imread
 from skimage.util import img_as_ubyte
 
 from openptv2.gui.experiment import Experiment
-from openptv2.gui.ptv import _populate_tpar, py_detection_proc_c
+from openptv2.pipeline.ptv import _populate_tpar, py_detection_proc_c
 
 
 def test_detection_parameters_bug():

@@ -150,6 +150,8 @@ fallback_version = "0.0.0"
 packages = [
     "openptv2",
     "openptv2.algorithms",
+    "openptv2.config",
+    "openptv2.pipeline",
     "openptv2.gui",
     "openptv2.batch",
     "openptv2.plugins",
@@ -239,6 +241,11 @@ exclude = '.*[\\/](algorithms|gui)[\\/].*'
 [[tool.mypy.overrides]]
 module = "tifffile.*"
 follow_imports = "skip"
+
+# Moved verbatim from excluded gui/ in ADR-002; type in follow-up pass.
+[[tool.mypy.overrides]]
+module = ["openptv2.config.*", "openptv2.pipeline.ptv"]
+ignore_errors = true
 
 # --- disallow_untyped_defs opt-outs (remove as modules get annotated) ---
 [[tool.mypy.overrides]]

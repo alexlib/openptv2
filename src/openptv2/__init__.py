@@ -52,6 +52,7 @@ from .parameters import (
     TrackingParams,
     VolumeParams,
 )
+from .pipeline import run
 from .segmentation import detect_targets_batch_parallel, target_recognition
 from .storage import (
     RunStore,
@@ -166,6 +167,7 @@ __all__ = [
     "ZarrFrameStore",
     "read_zarr_trajectories",
     "seal",
+    "run",
     "get_mmf_from_mmlut",
     "get_mmf_from_mmlut_batch",
     "init_mmlut",

@@ -6,7 +6,7 @@ from unittest.mock import Mock, mock_open, patch
 import numpy as np
 import pytest
 
-from openptv2.gui.ptv import (
+from openptv2.pipeline.ptv import (
     _ensure_directory_writable,
     _ensure_target_output_writable,
     _prepare_output_path,
@@ -110,7 +110,7 @@ class TestOutputHelpers:
             str((tmp_path / "nested") / "cam3"),
         ]
 
-        with patch("openptv2.gui.ptv._ensure_directory_writable") as ensure_dir:
+        with patch("openptv2.pipeline.ptv._ensure_directory_writable") as ensure_dir:
             _ensure_target_output_writable(base_paths)
 
         checked_dirs = [call.args[0] for call in ensure_dir.call_args_list]
@@ -132,13 +132,13 @@ class TestCorrespondenceWritePreflight:
         sorted_corresp = [np.zeros((1, 1), dtype=int)]
 
         with patch(
-            "openptv2.gui.ptv.correspondences",
+            "openptv2.pipeline.ptv.correspondences",
             return_value=(sorted_pos, sorted_corresp, 1),
         ):
             with patch(
-                "openptv2.gui.ptv._ensure_target_output_writable"
+                "openptv2.pipeline.ptv._ensure_target_output_writable"
             ) as ensure_writable:
-                with patch("openptv2.gui.ptv.write_targets") as write_targets_mock:
+                with patch("openptv2.pipeline.ptv.write_targets") as write_targets_mock:
                     py_correspondences_proc_c(exp)
 
         ensure_writable.assert_called_once_with(exp.target_filenames)
@@ -323,7 +323,7 @@ class TestReadRtIsFile:
 
 class TestExtractFrameNum:
     def test_extract_frame_num_patterns(self):
-        from openptv2.gui.ptv import _extract_frame_num
+        from openptv2.pipeline.ptv import _extract_frame_num
 
         assert _extract_frame_num("img/cam1.10002") == 10002
         assert _extract_frame_num("img/cam1_10002.png") == 10002
@@ -335,7 +335,7 @@ class TestExtractFrameNum:
 class TestFrameImageName:
     def test_frame_image_name_sorts_candidates_deterministically(self, tmp_path):
         """Glob fallback must be sorted — filesystem order is nondeterministic."""
-        from openptv2.gui.ptv import _frame_image_name
+        from openptv2.pipeline.ptv import _frame_image_name
 
         # No exact cam1.0001.tif, but two prefix matches: _A sorts before _B
         (tmp_path / "cam1.0001_B.tif").write_bytes(b"fake")
@@ -346,7 +346,7 @@ class TestFrameImageName:
         assert result.name == "cam1.0001_A.tif"
 
     def test_frame_image_name_returns_exact_when_exists(self, tmp_path):
-        from openptv2.gui.ptv import _frame_image_name
+        from openptv2.pipeline.ptv import _frame_image_name
 
         exact = tmp_path / "cam1.0001.tif"
         exact.write_bytes(b"fake")
@@ -355,7 +355,7 @@ class TestFrameImageName:
 
     def test_a_missing_frame_is_not_replaced_by_another_frames_image(self, tmp_path):
         """cam1.10000 missing, cam1.10001 present: the name stays missing (it used to match cam1*)."""
-        from openptv2.gui.ptv import _frame_image_name
+        from openptv2.pipeline.ptv import _frame_image_name
 
         (tmp_path / "cam1.10001").write_bytes(b"fake")
         (tmp_path / "cam1.10001_targets").write_bytes(b"fake")
@@ -364,7 +364,7 @@ class TestFrameImageName:
 
     def test_the_frame_number_prefix_does_not_match_a_longer_number(self, tmp_path):
         """Frame 1 must not take 00010001.tif (frame 10001) through the '0001*' prefix."""
-        from openptv2.gui.ptv import _frame_image_name
+        from openptv2.pipeline.ptv import _frame_image_name
 
         (tmp_path / "00010001.tif").write_bytes(b"fake")
         assert not _frame_image_name(str(tmp_path / "other_%d.tif"), 1).exists()
@@ -372,14 +372,14 @@ class TestFrameImageName:
         assert _frame_image_name(str(tmp_path / "other_%d.tif"), 1).name == "0001.tif"
 
     def test_a_timestamp_suffixed_name_still_matches_by_prefix(self, tmp_path):
-        from openptv2.gui.ptv import _frame_image_name
+        from openptv2.pipeline.ptv import _frame_image_name
 
         (tmp_path / "00010001_000000007383A010.tiff").write_bytes(b"fake")
         result = _frame_image_name(str(tmp_path / "%08d"), 10001)
         assert result.name == "00010001_000000007383A010.tiff"
 
     def test_a_targets_file_is_never_taken_for_an_image(self, tmp_path):
-        from openptv2.gui.ptv import _frame_image_name
+        from openptv2.pipeline.ptv import _frame_image_name
 
         (tmp_path / "cam1.10000_targets").write_bytes(b"fake")
         assert not _frame_image_name(str(tmp_path / "cam1.%d.tif"), 10000).exists()

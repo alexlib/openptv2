@@ -13,8 +13,8 @@ from openptv2.correspondences import (
     match_frame_correspondences,
 )
 from openptv2.gui.experiment import Experiment
-from openptv2.gui.ptv import py_start_proc_c
 from openptv2.orientation import point_positions
+from openptv2.pipeline.ptv import py_start_proc_c
 from openptv2.storage import RunStore
 from openptv2.tracking_framebuf import TargetArray
 

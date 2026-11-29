@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from openptv2.gui.experiment import Experiment
-from openptv2.gui.ptv import _populate_tpar, py_start_proc_c
+from openptv2.pipeline.ptv import _populate_tpar, py_start_proc_c
 
 
 class TestDetectionConsistency:

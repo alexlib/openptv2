@@ -39,7 +39,7 @@ def load_cavity_calibration(
         if yaml_path.exists():
             pm.from_yaml(yaml_path)
             # Use the already-parsed cpar/cals via py_start_proc_c
-            from openptv2.gui.ptv import py_start_proc_c
+            from openptv2.pipeline.ptv import py_start_proc_c
 
             cpar, _, _, _, _, cals, _ = py_start_proc_c(pm)
             return cpar, cals
