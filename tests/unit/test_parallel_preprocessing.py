@@ -148,7 +148,7 @@ def test_parallel_preprocessing_file_handling_and_cleanliness(temp_cavity_dir):
     spar.set_first(10000)
     spar.set_last(10001)
 
-    # 1. Force error by deleting one of the image files
+    # 1. Force error by deleting one of the image files (it must NOT be replaced by another frame's image)
     target_img_to_delete = Path("img/cam1.10000")
     if target_img_to_delete.exists():
         target_img_to_delete.unlink()

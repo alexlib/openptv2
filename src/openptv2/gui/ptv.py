@@ -190,6 +190,16 @@ def _ensure_target_output_writable(short_file_bases: List[str]) -> None:
         checked_dirs.add(directory_key)
 
 
+class _ParamView:
+    """The parameter sections ``read_frame_images`` reads, for worker processes (they get plain dicts)."""
+
+    def __init__(self, **sections):
+        self._sections = sections
+
+    def get_parameter(self, name):
+        return self._sections.get(name) or {}
+
+
 def _process_frame_worker(args: Tuple) -> int:
     """Worker function to process a single frame for target recognition.
 
@@ -214,30 +224,19 @@ def _process_frame_worker(args: Tuple) -> int:
 
     store = None
     if zarr_store_path:
-        from openptv2.storage import ZarrFrameStore
+        # RunStore, not the legacy ZarrFrameStore: its frame keys are not zero-padded, so
+        # frames below 100000 were written where RunStore never looks.
+        from openptv2.storage import RunStore
 
-        store = ZarrFrameStore(zarr_store_path, mode="a")
+        store = RunStore(zarr_store_path, mode="a")
 
+    # The images come from the same reader as the serial loop (splitter mode, native
+    # Zarr images, negative, background mask, ROI mask), so both paths see the same pixels.
+    frame_images = read_frame_images(
+        _ParamView(ptv=ptv_params, masking=masking_params), img_base_names, num_cams, frame
+    )
     for i_cam in range(num_cams):
-        imname = Path(img_base_names[i_cam] % frame)
-        if not imname.exists():
-            raise FileNotFoundError(f"{imname} does not exist")
-        else:
-            img = imread(imname)
-            if img.ndim > 2:
-                img = rgb2gray(img[:, :, :3])
-            if img.dtype != np.uint8:
-                img = img_as_ubyte(img)
-        if negative_flag:
-            img = negative(img)
-        if masking_params and masking_params.get("mask_flag", False):
-            try:
-                background_name = masking_params["mask_base_name"] % (i_cam + 1)
-                background = imread(background_name)
-                img = np.clip(img - background, 0, 255).astype(np.uint8)
-            except (ValueError, FileNotFoundError):
-                pass
-        img = apply_roi_mask(img, i_cam)
+        img = frame_images[i_cam]
         high_pass = simple_highpass(
             img, cpar, ptv_params.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE)
         )
@@ -291,12 +290,9 @@ def preprocess_and_detect_all_parallel(
     _ensure_target_output_writable(short_file_bases)
 
     if zarr_store_path:
-        from openptv2.storage.zarr_store import ZarrFrameStore, _get_or_create_group
+        from openptv2.storage import RunStore
 
-        pre_store = ZarrFrameStore(zarr_store_path, mode="a")
-        targets_grp = _get_or_create_group(pre_store.root, "targets")
-        for icam in range(num_cams):
-            _get_or_create_group(targets_grp, f"cam_{icam}")
+        RunStore(zarr_store_path, mode="a")  # creates the store before the workers open it
 
     # Extract clean python dicts for parameters
     if hasattr(pm, "parameters") and isinstance(pm.parameters, dict):
@@ -842,6 +838,36 @@ def run_tracking_plugin(exp) -> None:
     _run_tracking_plugin(selected, exp)
 
 
+_IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")
+#: Files that sit next to the images and must never be taken for one.
+_NOT_AN_IMAGE = (
+    "_targets", ".txt", ".json", ".yaml", ".yml", ".npy", ".npz", ".zarr",
+    ".ori", ".addpar", ".par", ".log", ".bck", ".csv", ".dat",
+)
+
+
+def _names_frame(text: str, frame: int) -> bool:
+    """True if a run of digits in ``text`` is the number ``frame`` (leading zeros ignored)."""
+    return any(int(run) == frame for run in re.findall(r"\d+", text))
+
+
+def _image_candidates(parent: Path, pattern: str, not_followed_by_digit: int = 0) -> list[Path]:
+    """Sorted files matching ``pattern`` that can be an image.
+
+    ``not_followed_by_digit=n``: the first n characters are a frame-number prefix; a name that continues with another digit
+    belongs to a different frame (prefix ``0001`` against ``00010001``).
+    """
+    out = []
+    for c in sorted(parent.glob(pattern)):
+        name = c.name
+        if not c.is_file() or name.lower().endswith(_NOT_AN_IMAGE):
+            continue
+        if not_followed_by_digit and name[not_followed_by_digit:not_followed_by_digit + 1].isdigit():
+            continue
+        out.append(c)
+    return out
+
+
 def _frame_image_name(base_name, frame: int) -> Path:
     """Format a sequence base name into the image path for one frame."""
     base_name = _safe_decode(base_name)
@@ -873,24 +899,23 @@ def _frame_image_name(base_name, frame: int) -> Path:
     if ci_match is not None:
         return Path(ci_match)
 
-    # If the exact path does not exist, look for matching prefix files (e.g. 00010001_000000007383A010.tiff)
-    # glob ordering is filesystem-dependent — sort deterministically
+    # If the exact path does not exist, look for matching prefix files (e.g. 00010001_000000007383A010.tiff).
+    # glob ordering is filesystem-dependent -- sort deterministically. Every fuzzy match must still be THIS
+    # frame's image: a missing frame must stay missing (an error downstream), never be replaced by a neighbour's image
+    # ("cam1.10000" used to match "cam1*", and the frame-number prefix "0001" matched "00010001") or by a *_targets file.
     if p.parent.exists():
-        candidates = sorted(p.parent.glob(f"{p.name}*"))
-        if not candidates and p.suffix:
-            candidates = sorted(p.parent.glob(f"{p.stem}*"))
-        if not candidates and frame > 0:
-            candidates = sorted(p.parent.glob(f"{frame:08d}*"))
-        if not candidates and frame > 0:
-            candidates = sorted(p.parent.glob(f"{frame:04d}*"))
+        candidates = _image_candidates(p.parent, f"{p.name}*")
+        if not candidates and p.suffix and _names_frame(p.stem, frame):
+            candidates = _image_candidates(p.parent, f"{p.stem}*")
+        for width in (8, 4):
+            if not candidates and frame > 0:
+                prefix = f"{frame:0{width}d}"
+                candidates = _image_candidates(
+                    p.parent, f"{prefix}*", not_followed_by_digit=len(prefix)
+                )
         if candidates:
-            img_cands = sorted(
-                c
-                for c in candidates
-                if c.suffix.lower()
-                in (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")
-            )
-            return img_cands[0] if img_cands else sorted(candidates)[0]
+            img_cands = [c for c in candidates if c.suffix.lower() in _IMAGE_SUFFIXES]
+            return img_cands[0] if img_cands else candidates[0]
 
     # Legacy fallback: append _{frame:04d}
     if "%" not in base_name and frame > 0:

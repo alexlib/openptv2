@@ -439,3 +439,56 @@ def test_tracker_vfc_affine_in_shear_flow():
     )
     links_affine = TwoPhaseTracker(cfg_affine).track_frames(frames)
     assert len(links_affine) == 16
+
+
+def test_flat_neighbour_arrays_give_the_same_consensus_as_the_lists():
+    """The fast path (flat index arrays, sorted blocks) equals the median/MAD of the neighbour lists.
+
+    Includes a zero distance (a query exactly on a reference point), a pile-up of many points, and sparse points.
+    """
+    from scipy.spatial import cKDTree
+
+    from openptv2.plugins.two_phase_tracking import (
+        _csr_median_and_mad,
+        _csr_neighbours,
+        _neighbourhood_median_and_mad,
+    )
+
+    rng = np.random.default_rng(7)
+    pos = np.vstack([rng.uniform(0, 60, (400, 3)), rng.normal(30, 0.5, (150, 3))])  # background + pile-up
+    vel = rng.normal(0, 1, (len(pos), 3))
+    query = np.vstack([pos[:50], rng.uniform(0, 60, (200, 3)), [[500.0, 500.0, 500.0]]])  # on points, off points, isolated
+    tree = cKDTree(pos)
+    lists = tree.query_ball_point(query, r=8.0)
+    offsets, cols = _csr_neighbours(tree, query, 8.0)
+    assert np.array_equal(np.diff(offsets), [len(x) for x in lists])
+    which = np.flatnonzero(np.diff(offsets) >= 3)
+    med, mad = _csr_median_and_mad(offsets, cols, vel, which)
+    med_ref, mad_ref = _neighbourhood_median_and_mad([lists[i] for i in which], vel)
+    np.testing.assert_allclose(med, med_ref, atol=1e-12)
+    np.testing.assert_allclose(mad, mad_ref, atol=1e-12)
+
+
+@pytest.mark.parametrize("n_ref", [5, 60, 700])
+def test_compiled_kernel_matches_the_neighbour_lists(n_ref):
+    """The grid kernel gives the median and MAD of the cKDTree neighbours (any count, odd and even), also for isolated
+    queries, queries outside the box and a pile-up of points."""
+    from scipy.spatial import cKDTree
+
+    from openptv2.algorithms import consensus_kernels as ck
+    from openptv2.plugins.two_phase_tracking import _neighbourhood_median_and_mad
+
+    rng = np.random.default_rng(n_ref)
+    pos = rng.uniform(0, 40, (n_ref, 3))
+    pos[: n_ref // 5] = rng.normal(20, 0.4, (n_ref // 5, 3))  # pile-up
+    vel = rng.normal(0, 1, (n_ref, 3))
+    query = np.vstack([pos[:20], rng.uniform(-5, 45, (60, 3)), [[900.0, 0.0, -900.0], [-3.0, -3.0, -3.0]]])
+    m = len(query)
+    out_v, out_d, ok = np.full((m, 3), np.nan), np.zeros(m), np.zeros(m, np.uint8)
+    ck.local_median_mad(pos, vel, np.ascontiguousarray(query), 8.0, 3, out_v, out_d, ok)
+    lists = cKDTree(pos).query_ball_point(query, r=8.0)
+    want = np.array([len(x) >= 3 for x in lists])
+    np.testing.assert_array_equal(ok.astype(bool), want)
+    med, mad = _neighbourhood_median_and_mad([lists[i] for i in np.flatnonzero(want)], vel)
+    np.testing.assert_allclose(out_v[want], med, atol=1e-12)
+    np.testing.assert_allclose(out_d[want], mad, atol=1e-12)

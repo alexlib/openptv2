@@ -36,6 +36,7 @@ track:
   holistic_rounds: 2          # 0 (default) = plain two_phase; GUI: "Merged-blob loop rounds"
   holistic_min_resid: 0.25    # smallest unexplained brightness that makes a birth
   holistic_partner_min_len: 10
+  holistic_birth_bright: null  # opt-in, e.g. 0.9: drop births whose views disagree in brightness (see below)
   holistic_extend: 0          # passes of strict track-assisted extension after the loop
   noise_aware_confirm: true   # two_phase link confirmation widens for noisy points (sparse data only)
 ```
@@ -54,6 +55,15 @@ observation table (`obs/`) and per-point sigma (`psigma/`). Cost: about 0.6 s pe
 | Dense (x4): velocity error | 0.433 | 0.382 |
 | Real wp2, 300 frames: mean track length | 20.7 | 28.2 |
 | Real wp2: jump share | 1.44 % | 0.47 % |
+
+## Brightness check for births (opt-in)
+
+`track.holistic_birth_bright: 0.9` drops a birth whose views differ in brightness by more than that (in natural log, each
+camera divided by its own typical brightness): a real particle is equally bright in all cameras, a false birth combines
+the leftovers of different particles. On the truth benchmarks it halves the wrong births and lowers the velocity error by
+4 to 11 % at the price of 0.3 to 2 points of yield (more effect at higher density); on real wp2 at native density the
+effect is marginal. Off by default; 0.9 is the width to try, 0.6 cuts harder. Measurements and the whole study:
+[plan 2026-11-29](plans/2026-11-29-hidden-partners-pairs-over-time.md).
 
 ## Limits
 - Dense data gains little: at x4 the yield is 0.25 against a ceiling of 0.85.

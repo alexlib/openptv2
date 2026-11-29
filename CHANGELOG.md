@@ -10,6 +10,40 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
   differentiable-PTV branch with the first uses: `docs/plans/2026-11-29-differentiable-ptv-study.md`. Finding: the acceleration kurtosis is
   not a usable tuning target (uncorrelated with the true error); on the 4x benchmark only `vfc_gate` moves `two_phase`'s error.
 
+### A missing frame image is an error, not another frame's image
+
+* The image lookup (`_frame_image_name`) fell back to a fuzzy name search: for `cam1.10000` it matched `cam1*` and returned
+  `cam1.10001` (or its `_targets` file), and the frame-number prefix `0001` matched `00010001.tif`. A missing image was thus replaced silently
+  by a neighbour's image. Every fuzzy match must now name this frame (digit run equal to the frame number, a longer number does not
+  count) and can never be a `_targets`, `.txt`, `.json`... file. Timestamp-suffixed names (`00010001_0000...tiff`) and case-insensitive
+  names still match.
+
+### Parallel sequence step: fixes
+
+* `ptv.parallel_preprocess` (detection in worker processes) now reads the images like the serial loop. It crashed on splitter images
+  (`cannot reshape array of size 1048576 into shape (512,512)`) and ignored the native Zarr images and the masks. It also wrote the
+  targets with frame names that `RunStore` does not look for when the frame number has fewer than 6 digits (`frame_1` against
+  `frame_000001`), so the sequence loop that follows found no targets. Serial and parallel runs now give identical correspondences
+  (checked on real wp2, 60 frames; 8.2 s to 3.6 s with 4 workers).
+* `RunStore` no longer fails when two worker processes write the first array of `rcm`, `quality`, `obs`, `psigma` or the aligned
+  group at the same moment ("A group exists in store"; seen with 16 chunk processes of `pyptv_batch_parallel`, one chunk lost).
+  Measured on 120 real frames: 15.1 s serial, 5.2 s (4 processes), 3.3 s (8), 2.4 s (16).
+
+### Spatial consensus: faster
+
+* The neighbourhood step of the spatial consensus (`vfc_mode`) is now a compiled kernel (`algorithms/consensus_kernels.py`, grid
+  search and quickselect) with a vectorised numpy fallback when the build is interpreted. The results are the same; with
+  `vfc_mode: pre` the tracker takes 1.2 to 1.5 times the plain tracker's time (it was 2.3 to 3 times). Benchmark, 2x density:
+  plain 4.0 s, with the consensus 5.8 s (before: 12.0 s).
+
+### Holistic loop: brightness check for births (opt-in)
+
+* New option `track.holistic_birth_bright` (YAML only, default off): a birth whose camera views differ in brightness by
+  more than this width (natural log, each camera divided by its own typical brightness) is dropped. On the truth
+  benchmarks it cuts the wrong births by about half and the velocity error by 4 to 11 % (0.3 to 2 points less yield);
+  on real wp2 the effect is marginal, so it stays off. `merge_post.birth_points(..., brightness_width=...)` is the
+  library form. Study and negative results: `docs/plans/2026-11-29-hidden-partners-pairs-over-time.md`.
+
 ### Camera-subset alignment (opt-in)
 
 * New option `track.align_4cam` (`--align-4cam`, GUI: Tracking Parameters → Pipeline), default **off**, for every tracker. It removes the sideways jump between the 3-camera and the 4-camera position of a particle that a small calibration error causes. 4-camera positions are not changed. See [Camera-subset alignment](docs/camera-subset-alignment.md).

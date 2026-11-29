@@ -83,6 +83,7 @@ nav:
     - Tracks break when the set of cameras changes: recipes/camera-set-changes.md
     - Cameras on both sides of a water cell: recipes/water-cell-two-sides.md
     - Dense seeding, merged blobs: recipes/dense-seeding.md
+    - Noisy velocities, jumps in the tracks (costs time): recipes/accuracy-spatial-consensus.md
     - Many runs with one calibration, and servers: recipes/many-runs-and-servers.md
     - One rig, a target with known 3D points: recipes/calibration-known-target.md
     - Dumbbell, fix or check the scale: recipes/dumbbell.md
@@ -143,6 +144,7 @@ nav:
   - Developer Guide:
     - Building from Source: developer_guide/building.md
     - Cython & Pure Python Modes: developer_guide/cython_and_pure_python.md
+    - Free-Threaded Python (no-GIL): developer_guide/free_threading.md
     - Custom Tracking Plugins: developer_guide/custom_tracking_plugins.md
     - Documentation Workflow: developer_guide/documentation_workflow.md
     - Writing Course Pages and Recipes: developer_guide/writing_course_pages.md

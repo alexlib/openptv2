@@ -46,6 +46,8 @@ def main() -> None:
     ap.add_argument("--rounds", type=int, default=2)
     ap.add_argument("--src", default=str(DEFAULT_SRC))
     ap.add_argument("--min-resid", type=float, default=0.25)
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a track: option of the copy (YAML value), e.g. --set vfc_mode=pre")
+    ap.add_argument("--birth-bright", type=float, default=None, help="drop births whose views differ in ln-brightness by more")
     ap.add_argument("--extend", type=int, default=0, help="passes of strict track-assisted extension after the loop")
     ap.add_argument("--score-only", action="store_true", help="score an existing run folder, do not rerun")
     a = ap.parse_args()
@@ -65,7 +67,7 @@ def main() -> None:
     from openptv2.storage import RunStore
 
     src = Path(a.src)
-    out = Path("/private/tmp/claude-501/real_runs") / a.label
+    out = Path(os.environ.get("HOLISTIC_REAL_RUNS", "/private/tmp/claude-501/real_runs")) / a.label
     if not a.score_only:
         if out.exists():
             shutil.rmtree(out)
@@ -75,6 +77,9 @@ def main() -> None:
         (out / "img").mkdir()
     raw = yaml.safe_load(next(src.glob("parameters_*.yaml")).read_text())
     raw["sequence"]["last"] = a.last
+    for item in a.set:
+        key, _, val = item.partition("=")
+        raw.setdefault("track", {})[key] = yaml.safe_load(val)
     first = int(raw["sequence"].get("first", 1))
     (out / "parameters_Run1.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
     exp = _experiment(out, out / "parameters_Run1.yaml", first, a.last)
@@ -109,7 +114,7 @@ def main() -> None:
         score("base_two_phase", base["tid"], base["frame"], base["pos"], base["blob"])
         t0 = time.perf_counter()
         stats = run_holistic(st, list(frames), cpar, cals, vpar, lambda: report["track_time_s"].append(track()),
-                             rounds=a.rounds, min_resid=a.min_resid, initial_link=False)
+                             rounds=a.rounds, min_resid=a.min_resid, birth_bright=a.birth_bright, initial_link=False)
         report["loop_time_s"] = round(time.perf_counter() - t0, 1)
         report["births"] = stats["rounds"]
     if a.extend:

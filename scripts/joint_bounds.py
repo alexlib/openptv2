@@ -638,7 +638,8 @@ def h2(case: str, tracker: str = "two_phase", radius: float = 2.0, min_len: int 
 
 def h3(case: str, tracker: str = "two_phase", tracker2: str | None = None, radius: float = 2.0,
        min_resid: float = 0.5, need_residual: bool = True, use_fallback: bool = False, suffix: str = "",
-       pairs: bool = False, joint_sig: bool = False, partner_min_len: int = 0, **h2opts) -> dict:
+       pairs: bool = False, joint_sig: bool = False, partner_min_len: int = 0, birth_bright: float | None = None,
+       **h2opts) -> dict:
     """H3 births: bring the particles hidden in other particles' blobs into the point cloud.
 
     1. ``tracker`` on the case, shared blobs from the tracks, refinement (as H2);
@@ -697,7 +698,8 @@ def h3(case: str, tracker: str = "two_phase", tracker2: str | None = None, radiu
             fallback[m, c] = project_pixels(res.x[m], cals[c], cpar)
     targets = birth_targets(a["frame"], blob, res.pred_px, sig, a["blobs"], counts, min_resid=min_resid,
                             fallback_px=fallback)
-    births = birth_points(targets, range(1, n_out + 1), cpar, cals, vpar, need_residual=need_residual)
+    births = birth_points(targets, range(1, n_out + 1), cpar, cals, vpar, need_residual=need_residual,
+                          brightness_width=birth_bright)
     n_resid_births = len(births["frame"])
     if pairs:
         from openptv2.merge_post import paired_births
@@ -1029,6 +1031,7 @@ def main(argv=None) -> None:
     q8.add_argument("--pairs", action="store_true")
     q8.add_argument("--joint-sig", action="store_true")
     q8.add_argument("--partner-min-len", type=int, default=0)
+    q8.add_argument("--birth-bright", type=float, default=None, help="drop births whose views differ in ln-brightness by more")
     q9 = sub.add_parser("mm")
     q9.add_argument("--case", required=True)
     q9.add_argument("--cap-max", type=int, default=3)
@@ -1071,7 +1074,7 @@ def main(argv=None) -> None:
     if a.cmd == "h3":
         r = h3(a.case, a.tracker, a.tracker2, min_resid=a.min_resid, need_residual=not a.any_births,
                use_fallback=a.fallback, suffix=a.suffix, pairs=a.pairs,
-               joint_sig=a.joint_sig, partner_min_len=a.partner_min_len,
+               joint_sig=a.joint_sig, partner_min_len=a.partner_min_len, birth_bright=a.birth_bright,
                fill=True, fill_gap=12, fill_hermite=True, fill_growth=0.25, mass=(0.7, 1.4), tag="_long")
         save("H3", f"{a.case}|{a.tracker}|{a.tracker2}|{a.suffix}", r)
         print(json.dumps({k: v for k, v in r.items() if k != "h2_on_augmented"}, indent=1))

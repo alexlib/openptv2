@@ -182,3 +182,16 @@ You can also run sequence chunk-level parallelization across cores using the spe
 uv run python -m openptv2.batch.pyptv_batch_parallel test_data/test_cavity/parameters_Run1.yaml 10000 10004 4 --mode sequence
 ```
 
+### Which one is faster? (measured)
+
+Real recording (wp2, four cameras in one splitter image per frame), 18-core Mac, sequence step only (detection + stereo matching):
+
+| Way | Frames | Serial | Parallel |
+|---|---|---|---|
+| C. `pyptv_batch_parallel`, chunks in processes | 120 | 15.1 s | 5.2 s (4 processes), 3.3 s (8), 2.4 s (16) |
+| A/B. parallel pre-processing, detection in processes | 60 | 8.2 s | 3.6 s (4 workers; 8 workers do not help) |
+
+Detection is only about a third of the sequence time (stereo matching is the rest and already uses threads), so **C is the one to use**: it
+parallelises whole frames. Both give exactly the same targets and correspondences as the serial run. The number of processes should not
+exceed the cores; beyond that the gain stops (start-up of each process, and the zarr writes).
+
