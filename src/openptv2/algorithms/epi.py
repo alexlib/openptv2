@@ -408,18 +408,17 @@ def find_candidate(
     if xb <= xmin_val or xa >= xmax_val or yb <= ymin_val or ya >= ymax_val:
         return -1
 
-    j0 = num // 2
-    dj = num // 4
-    while dj > 1:
-        if crd[j0].x < (xa - tol_band_width):
-            j0 += dj
+    # first target that isn't before the window: an exact lower bound. The
+    # halving jump that was here, with a step back of 12, could stop up to
+    # log2(n) places past it and skip the window's first targets (liboptv 2115799).
+    j0 = 0
+    dj = num
+    while j0 < dj:
+        j = j0 + (dj - j0) // 2
+        if crd[j].x < (xa - tol_band_width):
+            j0 = j + 1
         else:
-            j0 -= dj
-        dj //= 2
-
-    j0 -= 12
-    if j0 < 0:
-        j0 = 0
+            dj = j
 
     for j in range(j0, num):
         if crd[j].x > xb + tol_band_width:

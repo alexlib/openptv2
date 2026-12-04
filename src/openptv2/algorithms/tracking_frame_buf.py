@@ -8,7 +8,15 @@ from pathlib import Path
 import cython
 import numpy as np
 
-from .constants import COORD_UNUSED, CORRES_NONE, NEXT_NONE, POSI, PREV_NONE, PT_UNUSED
+from .constants import (
+    COORD_UNUSED,
+    CORRES_NONE,
+    NEXT_NONE,
+    POSI,
+    PREV_NONE,
+    PT_UNUSED,
+    TR_UNUSED,
+)
 
 
 class CallableInt(int):
@@ -634,17 +642,29 @@ class Frame:
             if frame_num is None and len(remaining_args) > 0:
                 frame_num = remaining_args.pop(0)
 
-        # Execute read using resolved parameters
-        store = kwargs.get("store")
-        if store is None or not store.has_correspondences(frame_num):
-            return False
+        # A frame starts empty. Returning before this left the counts of the
+        # frame read into this buffer slot before, so a frame missing from the
+        # store took that frame's particles and targets, and the tracker wrote
+        # them back as its own (liboptv fd149d7).
+        self.num_parts = 0
+        for cam in range(self.num_cams):
+            self.num_targets[cam] = 0
 
-        cor_list, path_list = read_path_frame(
-            corres_file_base,
-            linkage_file_base if linkage_file_base else "",
-            prio_file_base if prio_file_base else "",
-            frame_num,
-            store=store,
+        store = kwargs.get("store")
+        if store is None:
+            return False
+        has_particles = store.has_correspondences(frame_num)
+
+        cor_list, path_list = (
+            read_path_frame(
+                corres_file_base,
+                linkage_file_base if linkage_file_base else "",
+                prio_file_base if prio_file_base else "",
+                frame_num,
+                store=store,
+            )
+            if has_particles
+            else ([], [])
         )
 
         self.num_parts = len(cor_list)
@@ -682,13 +702,18 @@ class Frame:
             ttnr = self.targ_tnr[cam]
             tsumg = self.targ_sumg[cam]
             for j, t in enumerate(targets):
+                # Targets are read even without particles. One that refers to a
+                # particle this frame doesn't have is unmatched: its number
+                # would be used as an index (liboptv drop_dangling_numbers).
+                if t.tnr >= self.num_parts:
+                    t.tnr = TR_UNUSED
                 self.targets[cam][j] = t
                 tx[j] = t.x
                 ty[j] = t.y
                 ttnr[j] = t.tnr
                 tsumg[j] = t.sumg
 
-        return True
+        return has_particles
 
     def write(
         self,
