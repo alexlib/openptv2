@@ -154,11 +154,11 @@ def build_one_frame(n_particles, noise_px, seed, half_extent=(25.0, 20.0, 15.0))
 def candidate_quads(frm, corrected, cals, cpar, vpar, corrmin):
     """Raw 4-camera candidate list, pre-dedup, sorted by descending corr."""
     num_targets = list(frm.num_targets)
-    p1_arr, n_arr, p2_arr, corr_arr, dist_arr = allocate_adjacency_arrays(
+    p1_arr, n_arr, off_arr = allocate_adjacency_arrays(
         NCAM, num_targets
     )
-    match_pairs(
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr, corrected, frm, vpar, cpar, cals
+    p2_arr, corr_arr, dist_arr = match_pairs(
+        p1_arr, n_arr, off_arr, corrected, frm, vpar, cpar, cals
     )
 
     con0_size = NCAM * NMAX
@@ -167,6 +167,7 @@ def candidate_quads(frm, corrected, cals, cpar, vpar, corrmin):
     match0 = four_camera_matching(
         p1_arr,
         n_arr,
+        off_arr,
         p2_arr,
         corr_arr,
         dist_arr,
