@@ -117,9 +117,13 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
 
 ## Implementation order (each a commit, tested)
 
-1. Merge `feat/pipeline-extract`; merge the plugin branch.
+1. Merge `feat/pipeline-extract`; merge the plugin branch. **Done** (#71, #72).
 2. Toolkit-free guard test and fixes (17); positional plugin construction (18).
-3. `output.store` and the one resolver (1-3, 7).
+   **Done** in PR #73 (CI green); plugins are built by the name their
+   constructor gives the engine (`pipeline=`, `ptv=`, else positional), since
+   two built-in trackers take other settings first.
+3. `output.store` and the one resolver (1-3, 7). **Done** on
+   `feat/output-store` (stacked on #73).
 4. Run log, GUI and batch, input hashes (8-10).
 5. Batch overrides written to the YAML (5-7).
 6. Warning when overwriting another YAML's store (4); tracking-only check (6).
