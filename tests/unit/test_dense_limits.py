@@ -91,3 +91,54 @@ def test_store_counts_targets_without_reading_them(tmp_path):
     store.write_targets(1, 7, np.zeros((321, 8)))
     assert store.num_targets(1, 7) == 321
     assert store.num_targets(0, 7) == 0  # nothing stored
+
+
+# --------------------------------------------------------------------------
+# 4. Link candidates past 80 were dropped by arrival order, not quality
+# --------------------------------------------------------------------------
+POSI = 80
+
+
+def test_link_candidates_keep_the_best_80():
+    """Lower scores are better. The list holds 80; a later, better candidate
+    used to be dropped once it was full. The loser retry falls back on the
+    whole list, so it matters beyond the best one."""
+    from openptv2.algorithms.track_kernels_corr import _register_link_candidate
+
+    decis = np.zeros((1, POSI), dtype=np.float64)
+    links = np.full((1, POSI), -999, dtype=np.int32)
+    inlist = np.zeros(1, dtype=np.int32)
+    scores = np.arange(120, 0, -1, dtype=np.float64)  # each better than the last
+    for cand, rr in enumerate(scores):
+        _register_link_candidate(decis, links, inlist, 0, rr, cand)
+
+    assert inlist[0] == POSI
+    assert sorted(links[0]) == list(range(40, 120))  # the 80 best
+    assert sorted(decis[0]) == list(range(1, 81))
+
+
+def test_link_candidates_up_to_80_are_kept_in_order():
+    from openptv2.algorithms.track_kernels_corr import _register_link_candidate
+
+    decis = np.zeros((1, POSI), dtype=np.float64)
+    links = np.full((1, POSI), -999, dtype=np.int32)
+    inlist = np.zeros(1, dtype=np.int32)
+    rng = np.random.default_rng(0)
+    scores = rng.random(POSI)
+    for cand, rr in enumerate(scores):
+        _register_link_candidate(decis, links, inlist, 0, rr, cand)
+
+    assert inlist[0] == POSI
+    assert list(links[0]) == list(range(POSI))
+    assert np.array_equal(decis[0], scores)
+
+
+def test_register_link_candidate_keeps_the_best_80():
+    from openptv2.algorithms.tracking_frame_buf import Pathinfo, register_link_candidate
+
+    path = Pathinfo()
+    for cand, rr in enumerate(np.arange(120, 0, -1, dtype=np.float64)):
+        register_link_candidate(path, rr, cand)
+
+    assert path.inlist == POSI
+    assert sorted(path.linkdecis) == list(range(40, 120))
