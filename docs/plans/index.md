@@ -4,6 +4,7 @@ These pages are kept out of the navigation on purpose: they are dated, often sup
 
 ## Plans (dated ones newest first, then undated)
 
+* [What our plugins and GUI could take from TrackNTrace](2026-12-04-plugin-design-from-trackntrace.md) — `plans/2026-12-04-plugin-design-from-trackntrace.md`
 * [Going past 20,000 targets per camera: what stops us today](2026-12-04-beyond-20k-targets.md) — `plans/2026-12-04-beyond-20k-targets.md`
 * [Study of the differentiable-PTV branch: kurtosis target, soft centroids, Sobol on the real tracker](2026-11-29-differentiable-ptv-study.md) — `plans/2026-11-29-differentiable-ptv-study.md`
 * [Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29)](2026-11-29-hidden-partners-pairs-over-time.md) — `plans/2026-11-29-hidden-partners-pairs-over-time.md`
