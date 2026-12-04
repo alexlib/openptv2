@@ -1,0 +1,129 @@
+# The YAML file is the run: output store, run log, overrides, toolkit-free core
+
+Status: decided 2026-12-04 (design interview, three rounds); implementation in
+progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.md).
+
+## Principles
+
+- **The YAML parameter file is the only source of truth for a run.** An
+  experiment can have many YAML files, for runs that differ by one value or
+  not at all. The GUI and batch read the same file and give the same results.
+- **Plugins** decide what the GUI offers; they let YAML parameters exist
+  without a GUI widget and still run.
+- **Switching to another GUI system must stay easy**: plugins and the headless
+  core load no GUI toolkit; the GUI is a thin layer over the run engine, the
+  YAML and the run store.
+- **Robust**: a run either matches a YAML file and is logged, or doesn't run.
+
+## Decisions
+
+### Output store (Q1-Q4, Q10, Q13, Q14)
+
+1. The YAML names its output store: a new top-level section `output:` with
+   `store: res/run.zarr`.
+2. The path is relative to the YAML file's folder, must end in `.zarr`; an
+   absolute path is allowed.
+3. A YAML without the key behaves as today; whenever the GUI or batch saves a
+   YAML, the key is written explicitly.
+4. Two YAMLs naming the same store share it: a run writes over a store whose
+   previous run came from a different YAML (different hash in its run record),
+   with a warning naming that YAML, and logs it. To keep results apart, give
+   the YAML another store name.
+5. Batch `--output` is an override of `output.store` (decision 6); the copy it
+   makes after the run today goes.
+6. A tracking-only run whose store has no correspondences for the run's frames
+   stops: "store X has no correspondences for frames A-B; run the sequence step
+   with this YAML first". An `input.store` key is considered later if needed.
+7. Tools given a folder instead of a YAML use one resolver: one YAML, or YAMLs
+   that all name the same store, give that store; YAMLs naming different
+   stores stop with a list of them. Tools also accept a YAML.
+
+### Batch overrides and the run log (Q5-Q7, Q11, Q12, Q15, Q16, Q21)
+
+6. Batch may override YAML values from the command line; it **writes the
+   overridden values into the YAML file before the run** (once, from the parent
+   process, never from parallel workers), so the file describes the results it
+   last produced.
+7. Overrides that change results write their YAML key: `--tracker` /
+   `--tracking-plugin` (`track.tracker`, `plugins.selected_tracking`),
+   `--direction`, `--holistic-rounds`, `--shared-correction`,
+   `--sequence-plugin` (`plugins.selected_sequence`), `--output`
+   (`output.store`), the frame range (`sequence.first`, `sequence.last`).
+   `--track3d` means `--tracker fast_3d` (with a message). Execution flags
+   (`--mode`, `--workdir`, number of processes) are logged, not written;
+   `--engine`, `--debug-mode` stay ignored.
+8. Every run, from the GUI or batch, is logged in an append-only
+   `<experiment folder>/run_log.jsonl`, outside the store so that it survives
+   the store being overwritten. Two lines per run with one run id: "started"
+   before anything runs, "finished" or "failed" (with the error) after.
+9. An entry holds: time, command line, YAML path and its SHA-256 before and
+   after, each overridden key with old and new value, the full previous YAML
+   text **only when the run changed the file**, the output store, frames,
+   steps, plugins and versions, outcome; and the SHA-256 of the calibration
+   files, masks and background images the YAML names (images: name pattern
+   and count only).
+10. The per-store run record (plugin plan, step 3) stays and carries the same
+    input hashes.
+
+### GUI (Q17, Q18)
+
+11. Before every run the GUI saves the active YAML, so memory and file agree,
+    and logs the hash of the file used.
+12. Before saving, the GUI compares the file's hash with the one it loaded; if
+    the file changed on disk (e.g. batch wrote overrides) it offers to reload or
+    overwrite instead of silently reverting.
+
+### Consistency of results (Q19, Q20, Q8)
+
+13. A stage run removes the later stages' outputs it makes stale, and logs it:
+    a sequence run clears all linkage, the aligned positions and the trajectory
+    cache; every tracker clears its own linkage before writing. (Checked: a
+    sequence rerun used to leave the old linkage, whose rows then refer to the
+    new correspondences.)
+14. Identical YAMLs give identical stores (apart from run records and
+    timestamps), twice in a row and serial vs parallel. A difference is a bug.
+    Test on test_cavity_small, sequence and the three kept trackers.
+15. The epipolar candidate limit is a YAML key, `criteria.candidate_limit: 200`
+    (`null`: no limit), applied by every run; `set_candidate_limit` stays for
+    direct library use.
+
+### Toolkit-free core and plugins (Q9, Q22-Q25)
+
+16. Order of work: merge `feat/pipeline-extract` (ADR-002 stage 1, part 1) into
+    `main` as it is, after the full suite, the pure-Python fallback and mypy
+    pass on the merge; its remaining steps are separate PRs. Then the plugin
+    branch, then this work.
+17. Toolkit-free covers the whole headless core: `import openptv2`,
+    `openptv2.pipeline`, `openptv2.config`, `openptv2.storage`,
+    `openptv2.plugins`, every built-in plugin and the batch command load no GUI
+    toolkit, not even the `traits` core. Only `openptv2.gui` may. Guarded by a
+    test in a fresh process.
+18. The loader constructs plugins positionally, `Tracking(pipeline_module, exp)`,
+    so plugins written with ADR-002's `pipeline=` or the old `ptv=` both work;
+    the docs say `pipeline`.
+19. As ADR-002: no new context type; GUI and batch give plugins an `exp` built
+    from the same saved YAML.
+
+## Assumptions (stated, not asked)
+
+- A YAML without `output.store` resolves as today (`res/run.zarr`, or a
+  dataset's own `run.zarr` beside the YAML when that is what exists); the
+  resolved path is what gets written on save.
+- Batch writes the YAML with the GUI's writer (`yaml.safe_dump`, key order
+  kept): comments are not kept, as with the GUI's save today. The parameter
+  YAMLs in `test_data` have none.
+- A YAML batch can't write (read-only) stops the run with a clear message.
+- Log lines are JSON with a schema version and a random run id.
+
+## Implementation order (each a commit, tested)
+
+1. Merge `feat/pipeline-extract`; merge the plugin branch.
+2. Toolkit-free guard test and fixes (17); positional plugin construction (18).
+3. `output.store` and the one resolver (1-3, 7).
+4. Run log, GUI and batch, input hashes (8-10).
+5. Batch overrides written to the YAML (5-7).
+6. Warning when overwriting another YAML's store (4); tracking-only check (6).
+7. Stale outputs cleared (13).
+8. `criteria.candidate_limit` (15).
+9. GUI: save before run, changed-on-disk check (11, 12).
+10. Determinism test (14).
