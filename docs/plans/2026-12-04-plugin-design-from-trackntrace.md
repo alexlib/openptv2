@@ -71,6 +71,49 @@ what a new experiment starts with, not a difference between GUI and batch. To
 add as a test: "OK without changes doesn't change results", per tracker and
 with `vfc_mode` on.
 
+**The YAML is the run's only source of truth** (decided 2026-12-04). An
+experiment can have many YAML files, for runs that differ by one value or not
+at all. Plugins let the YAML parameters exist without a GUI widget and still
+run: a plugin reads its keys from the YAML, from the GUI or from batch. Found
+against this rule (2026-12-04):
+
+- *several YAMLs, one store*: every YAML of an experiment folder writes to
+  `res/run.zarr` (batch `--output` copies it afterwards), so a second run
+  overwrites the first. Needs a decision: one store per YAML, and its name.
+- *batch command-line overrides* (`--tracker`, `--direction`,
+  `--holistic-rounds`, `--shared-correction`, the frame range) make a run
+  differ from its YAML file. Decision: drop them, or have them write a new
+  YAML that is then run.
+- `set_candidate_limit` (added 2026-12-04, item 3 of the beyond-20k plan) is a
+  library setting outside the YAML: it should become a YAML key
+  (`criteria.candidate_limit`).
+- the run record (step 3) showed the YAML's frame range, not the frames run.
+  **Fixed** (06cdfa3f): the record names the YAML file, its SHA-256 and the
+  frames run.
+- environment variables (`OPENPTV_NUM_WORKERS`, `OPENPTV_PARALLEL_PREPROCESS`,
+  `OPENPTV_STORAGE`) set how a run executes; they must not change results. To
+  test: identical YAMLs, serial and parallel, give identical stores.
+
+**Switching to another GUI system must stay easy** (decided 2026-12-04). The
+plugin design is what makes that possible, so:
+
+- plugins never import a GUI toolkit (TraitsUI, Qt, Chaco, marimo) or the
+  `gui` package; they get the data and the run engine from the framework;
+- what a plugin declares (name, stage, parameters, outputs) is toolkit-neutral
+  data (pydantic models); each GUI has a renderer for it (TraitsUI now, marimo
+  or another later), so changing GUI means writing renderers, not touching
+  plugins;
+- a GUI is a thin layer over the run engine, the YAML and the run store.
+
+State (2026-12-04): no plugin imports a toolkit. But the run engine
+(`openptv2.gui.ptv`, passed to plugins as `ptv`) and the parameter modules live
+in the `gui` package, so `import openptv2` imports `openptv2.gui`, whose
+`__init__` imports `traits` (the core library, to configure the toolkit; not
+TraitsUI). `feat/pipeline-extract` (ADR-002) moves them to `openptv2.pipeline`
+and `openptv2.config`; after it, a test should check that importing
+`openptv2.pipeline`, `openptv2.config` and every built-in plugin loads no
+toolkit module (ADR-002 Stage 3 plans the first two).
+
 What is already true: the default sequence step (`default_sequence.py`) and
 the three kept trackers (`two_phase_tracking.py`, `default_tracking.py`) are
 ordinary plugins with `Sequence`/`Tracking` classes; discovery, run records and
