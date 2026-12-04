@@ -446,6 +446,19 @@ def _record_plugin_run(
         }
         if requested != plugin:
             record["requested"] = requested
+        # the YAML is the run's only source of truth: name it, with its content
+        # hash, and the frames actually run (a batch run of part of the frames
+        # changes only those, not the YAML's sequence section)
+        pm = getattr(exp, "pm", None) or getattr(getattr(exp, "exp1", None), "pm", None)
+        yaml_path = getattr(pm, "yaml_path", None)
+        if yaml_path is not None and Path(yaml_path).is_file():
+            import hashlib
+
+            record["yaml"] = str(yaml_path)
+            record["yaml_sha256"] = hashlib.sha256(Path(yaml_path).read_bytes()).hexdigest()
+        frames = _run_frames(exp)
+        if frames:
+            record["frames"] = [frames.start, frames.stop - 1]
         record_run(record)
     except Exception as exc:
         _log.warning("could not record the %s run of plugin %r in the run store: %s", stage, plugin, exc)

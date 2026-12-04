@@ -18,12 +18,14 @@ pytestmark = pytest.mark.ci
 
 PLUGIN = '''
 class Tracking:
+    writes = ()  # writes nothing to the store (the output check is tested elsewhere)
     def __init__(self, ptv=None, exp=None):
         self.exp = exp
     def do_tracking(self):
         self.exp.ran.append("tracking")
 
 class Sequence:
+    writes = ()
     def __init__(self, ptv=None, exp=None):
         self.exp = exp
     def do_sequence(self):
@@ -152,3 +154,30 @@ def test_a_wrapper_store_without_records_is_skipped_quietly(setup, caplog):
         run_tracking_plugin("my_linker", exp, plugins_dir=plugins)
     assert exp.ran == ["tracking"]
     assert not [r for r in caplog.records if "could not record" in r.getMessage()]
+
+
+def test_the_record_names_the_yaml_and_the_frames_run(setup, tmp_path):
+    """The YAML is the run's only source of truth: the record names the file and
+    its content hash, and the frames actually run (a batch run of part of the
+    frames changes only the frame range, not the YAML's sequence section)."""
+    import hashlib
+
+    plugins, store = setup
+    yaml_file = tmp_path / "parameters_Run7.yaml"
+    yaml_file.write_text("track:\n  angle: 100.0\n")
+    exp = _Exp(store, {"track": {"angle": 100.0}, "sequence": {"first": 1, "last": 500}})
+    exp.pm.yaml_path = yaml_file
+
+    class _Spar:
+        def get_first(self):
+            return 10
+
+        def get_last(self):
+            return 20
+
+    exp.spar = _Spar()
+    run_tracking_plugin("my_linker", exp, plugins_dir=plugins)
+    (run,) = store.read_plugin_runs()
+    assert run["yaml"] == str(yaml_file)
+    assert run["yaml_sha256"] == hashlib.sha256(yaml_file.read_bytes()).hexdigest()
+    assert run["frames"] == [10, 20]
