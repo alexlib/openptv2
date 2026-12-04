@@ -22,6 +22,36 @@ The GUI becomes a **framework**, and the methods become **plugins**:
   so that new methods can be added without touching the GUI, and the GUI
   offers them, their settings and their results on its own.
 
+**Everything is a plugin; the defaults are the plugins loaded first**
+(decided 2026-12-04). A built-in method, a lab's own method and one from
+another package go through the same contract (name, stage, description,
+parameters, declared outputs). The built-ins are listed first and a file of
+the same name can't replace them (lookup already works this way). The GUI
+knows no method by name. What this means:
+
+- The built-in trackers declare their parameters like any plugin, and the GUI
+  generates their forms: the hand-written Tracking Parameters dialog is
+  replaced, not kept beside them (this decides the second open question
+  below). The shared settings (velocity limits, angle, acceleration) live in
+  one shared model the trackers build on, so the disagreeing defaults (step 1)
+  must be settled first.
+- "default" stops being special. For tracking it is now a pointer ("the
+  tracker the YAML names"); it becomes the selected plugin, `two_phase` unless
+  the YAML says otherwise. Old names are declared by the plugin they belong to,
+  not kept in the loader's dicts.
+- The framework owns the data contract, the run store, which is what makes
+  plugins interchangeable. Plugin boundaries are whole stages, never inside a
+  per-particle loop, so the design costs no speed.
+- Open: the stages. "Sequence" bundles detection and correspondence; as two
+  stages, a new detector (bubbles, say) would reuse the standard
+  correspondence. Interactive calibration and epipolar tools stay in the
+  framework; calibration *methods* could become plugins later.
+
+What is already true: the default sequence step (`default_sequence.py`) and
+the three kept trackers (`two_phase_tracking.py`, `default_tracking.py`) are
+ordinary plugins with `Sequence`/`Tracking` classes; discovery, run records and
+the output check treat them like any other.
+
 The steps below move toward that, smallest and least disputed first. The
 open questions at the end are decided when a step needs them.
 
@@ -225,9 +255,11 @@ Decisions needed before starting:
 
 - which defaults are right for the keys in the table (they decide results
   for experiments that leave the keys out);
-- whether the existing hand-written `Tracking_Params` dialog is replaced by
-  the generated form or kept for the shared keys, with generated forms only
-  for plugin-specific ones;
+- ~~whether the existing hand-written `Tracking_Params` dialog is replaced by
+  the generated form or kept for the shared keys~~: replaced (everything is a
+  plugin, above);
+- the stages: keep "sequence" as one stage, or split it into detection and
+  correspondence;
 - whether this waits for the `feat/pipeline-extract` work (ADR-002), which
   moves `parameter_*` modules into `openptv2.config`: doing step 1 after it
   avoids editing the same files twice.
