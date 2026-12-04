@@ -47,6 +47,30 @@ knows no method by name. What this means:
   correspondence. Interactive calibration and epipolar tools stay in the
   framework; calibration *methods* could become plugins later.
 
+**The YAML file is the experiment; plugins are the GUI's design**
+(decided 2026-12-04). The YAML parameter file is what makes a run
+reproducible: the GUI and the command line / batch read the same file and must
+give the same results. Plugins decide what the GUI offers and how. So:
+
+- a plugin's declared parameters are its keys in the YAML; the GUI only edits
+  YAML values, batch only reads them, and both hand the same values to the
+  same plugin (both already go through `openptv2.plugins.loader`);
+- a missing key is filled in one place, the plugin's parameter model, for both
+  paths; the GUI's own fallback values go; a required key is declared without a
+  default and both paths refuse a YAML without it with the same message;
+- the run record (step 3) holds the resolved parameters, so a GUI run and a
+  batch run can be compared by their records.
+
+Checked 2026-12-04 on test_cavity_small: batch refuses a YAML without `angle`
+and `dacc` (two_phase and trackcorr); the GUI shows a value and writes it on
+OK. Pressing OK in Tracking Parameters without changes writes 13-15 optional
+keys into the YAML, and the linkage of the next batch run is identical to the
+one before, for all three kept trackers. Not exercised: the `vfc_*` fallbacks
+(`vfc_mode` was off). The disagreeing defaults (step 1 table) therefore decide
+what a new experiment starts with, not a difference between GUI and batch. To
+add as a test: "OK without changes doesn't change results", per tracker and
+with `vfc_mode` on.
+
 What is already true: the default sequence step (`default_sequence.py`) and
 the three kept trackers (`two_phase_tracking.py`, `default_tracking.py`) are
 ordinary plugins with `Sequence`/`Tracking` classes; discovery, run records and
