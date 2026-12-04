@@ -210,7 +210,7 @@ class Tracker:
 
         if self._dynamic_params is not None:
             assert self._run is not None
-            self._run.tpar = convert_track_par_to_tuple(  # type: ignore[assignment]
+            self._run.tpar = convert_track_par_to_tuple(  # type: ignore[assignment, unused-ignore]
                 self._dynamic_params.get(self._current_step)
             )
 
@@ -339,7 +339,7 @@ class Tracker:
 
         if self._dynamic_params is not None:
             assert self._run is not None
-            self._run.tpar = convert_track_par_to_tuple(  # type: ignore[assignment]
+            self._run.tpar = convert_track_par_to_tuple(  # type: ignore[assignment, unused-ignore]
                 self._dynamic_params.get(self._current_step)
             )
 

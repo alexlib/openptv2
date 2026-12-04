@@ -1403,7 +1403,7 @@ def retriangulate_store(
             )
             flat = np.asarray(
                 correct_brown_affine_batch(
-                    met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she  # type: ignore[arg-type]
+                    met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she  # type: ignore[arg-type, unused-ignore]
                 )
             )
             targets[sel, cam, 0] = flat[:, 0] - cal.int_par.xh
