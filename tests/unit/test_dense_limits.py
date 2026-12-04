@@ -142,3 +142,60 @@ def test_register_link_candidate_keeps_the_best_80():
 
     assert path.inlist == POSI
     assert sorted(path.linkdecis) == list(range(40, 120))
+
+
+# --------------------------------------------------------------------------
+# 3. Epipolar candidates: stored as found (CSR), 4-camera loops reordered
+# --------------------------------------------------------------------------
+def _random_adjacency(rng, n_targets, max_cands):
+    """Random candidate lists for 4 cameras, as the matchers take them:
+    distinct targets in each list, positive corr and dist."""
+    num_cams = 4
+    p1 = np.full((num_cams, num_cams, n_targets), -1, dtype=np.int32)
+    n = np.zeros((num_cams, num_cams, n_targets), dtype=np.int32)
+    off = np.zeros((num_cams, num_cams, n_targets), dtype=np.int64)
+    p2, corr, dist = [], [], []
+    for c1 in range(num_cams - 1):
+        for c2 in range(c1 + 1, num_cams):
+            for i in range(n_targets):
+                p1[c1, c2, i] = i
+                m = int(rng.integers(0, max_cands + 1))
+                off[c1, c2, i] = len(p2)
+                n[c1, c2, i] = m
+                p2.extend(rng.choice(n_targets, m, replace=False))
+                corr.extend(rng.uniform(1.0, 10.0, m))
+                dist.extend(rng.uniform(0.1, 1.0, m))
+    return (
+        p1, n, off,
+        np.array(p2, dtype=np.int32),
+        np.array(corr, dtype=np.float64),
+        np.array(dist, dtype=np.float64),
+    )
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_four_camera_matching_agrees_with_the_reference(seed):
+    """The compiled matcher checks cameras 2-3 before going over camera 4
+    (liboptv 2b08c1b); the pure-Python one looks them up in dicts. Same
+    cliques, same order."""
+    from openptv2.algorithms.correspondences import (
+        _four_camera_matching_fast_py,
+        four_camera_matching,
+    )
+
+    rng = np.random.default_rng(seed)
+    n_targets = 12  # few targets, many candidates: many cliques
+    arrays = _random_adjacency(rng, n_targets, max_cands=8)
+    size = 100000
+    out = []
+    for fcm in (four_camera_matching, _four_camera_matching_fast_py):
+        sp = np.full((size, 4), -1, dtype=np.int32)
+        sc = np.zeros(size, dtype=np.float64)
+        m = fcm(*arrays, n_targets, 2.0, sp, sc, size)
+        out.append((m, sp[:m].copy(), sc[:m].copy()))
+
+    (m1, p1, c1), (m2, p2, c2) = out
+    assert m1 > 0
+    assert m1 == m2
+    assert np.array_equal(p1, p2)
+    assert np.allclose(c1, c2, rtol=1e-12)

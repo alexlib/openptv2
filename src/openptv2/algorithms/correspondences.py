@@ -609,18 +609,22 @@ def four_camera_matching(
                 c23_p3: cython.double[:] = corr_arr[off_arr[2, 3, p3] : off_arr[2, 3, p3] + n_arr[2, 3, p3]]
                 d23_p3: cython.double[:] = dist_arr[off_arr[2, 3, p3] : off_arr[2, 3, p3] + n_arr[2, 3, p3]]
 
-                for target_idx in range(n_03_i):
-                    p4 = p2_03_i[target_idx]
-                    c03: cython.double = c03_i[target_idx]
-                    d03: cython.double = d03_i[target_idx]
+                # Whether p2 and p3 match each other doesn't depend on camera 4:
+                # ask before going over its candidates (liboptv 2b08c1b). A target
+                # is at most once in a candidate list, so the cliques and their
+                # order are the same as with this loop inside the camera-4 one.
+                for m in range(n_12_p2):
+                    p31 = p2_12_p2[m]
+                    if p3 != p31:
+                        continue
 
-                    corr_partial: cython.double = c01 + c02 + c03
-                    dist_partial: cython.double = d01 + d02 + d03
+                    for target_idx in range(n_03_i):
+                        p4 = p2_03_i[target_idx]
+                        c03: cython.double = c03_i[target_idx]
+                        d03: cython.double = d03_i[target_idx]
 
-                    for m in range(n_12_p2):
-                        p31 = p2_12_p2[m]
-                        if p3 != p31:
-                            continue
+                        corr_partial: cython.double = c01 + c02 + c03
+                        dist_partial: cython.double = d01 + d02 + d03
 
                         for n in range(n_13_p2):
                             p41 = p2_13_p2[n]
