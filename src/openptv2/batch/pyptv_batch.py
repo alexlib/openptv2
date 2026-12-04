@@ -469,7 +469,7 @@ def parse_command_line_args(
     else:
         yaml_file = yaml_path
 
-    from openptv2.gui.parameter_manager import ParameterManager
+    from openptv2.config.parameter_manager import ParameterManager
 
     pm = ParameterManager()
     pm.from_yaml(yaml_file)

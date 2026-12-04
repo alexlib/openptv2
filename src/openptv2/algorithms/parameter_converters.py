@@ -26,7 +26,7 @@ Usage:
 
 import numpy as np
 
-from openptv2.gui.parameter_defaults import (
+from openptv2.config.parameter_defaults import (
     DEFAULT_CAL_ORI,
     DEFAULT_CAL_ORI_OPTIONAL,
     DEFAULT_CRITERIA,

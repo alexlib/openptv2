@@ -244,7 +244,7 @@ follow_imports = "skip"
 
 # Moved verbatim from excluded gui/ in ADR-002; type in follow-up pass.
 [[tool.mypy.overrides]]
-module = ["openptv2.config.*", "openptv2.pipeline.ptv"]
+module = ["openptv2.config.*", "openptv2.pipeline.ptv", "openptv2.pipeline.calibration"]
 ignore_errors = true
 
 # --- disallow_untyped_defs opt-outs (remove as modules get annotated) ---

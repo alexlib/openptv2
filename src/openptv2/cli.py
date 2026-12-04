@@ -419,7 +419,7 @@ def main():
 
             from openptv2.algorithms.parameters import SequencePar
             from openptv2.batch.pyptv_batch import build_processing_experiment
-            from openptv2.gui.ptv import _open_run_store
+            from openptv2.pipeline.ptv import _open_run_store
             from openptv2.tracking_warmup import run_warmup, write_result_to_yaml
 
             yaml_file = Path(args.yaml_file).resolve()
@@ -497,6 +497,7 @@ def main():
             args, _ = parser.parse_known_args(sys.argv[2:])
 
             from openptv2.batch.pyptv_batch import main as batch_main
+            from openptv2.config.parameter_manager import ParameterManager
             from openptv2.dynamic_tracking import (
                 flag_low_quality_steps,
                 per_frame_link_rate,
@@ -504,7 +505,6 @@ def main():
                 suggest_step_overrides,
                 write_dynamic_params_yaml,
             )
-            from openptv2.gui.parameter_manager import ParameterManager
 
             yaml_file = Path(args.yaml_file).resolve()
             exp_path = yaml_file.parent

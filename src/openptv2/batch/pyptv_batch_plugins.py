@@ -56,7 +56,7 @@ try:
 except ImportError:
     pass
 
-from openptv2.gui.experiment import Experiment
+from openptv2.config.experiment import Experiment
 
 
 def load_plugins_config(exp_path: Path) -> Any:

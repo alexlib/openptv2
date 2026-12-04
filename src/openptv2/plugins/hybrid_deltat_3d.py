@@ -273,7 +273,7 @@ class Tracking:
         stride = int(track_cfg.get("stride", 5))
         refine_gate = float(track_cfg.get("refine_gate_mm", 0.8))
 
-        from openptv2.gui.ptv import _open_run_store
+        from openptv2.pipeline.ptv import _open_run_store
 
         store = _open_run_store(self.exp)
 

@@ -8,62 +8,19 @@ and experiment configuration for PyPTV.
 import shutil
 from pathlib import Path
 
-try:
-    from traits.api import HasTraits, Instance, List, Str
-except ModuleNotFoundError:
-    # Traits is optional for the headless runtime. Batch/YAML workflows only need
-    # these classes as lightweight containers, so provide a tiny fallback when
-    # the GUI stack is not installed.
-    class _TraitField:
-        def __init__(self, *, default=None, factory=None):
-            self.default = default
-            self.factory = factory
-            self.name = ""
-
-        def __set_name__(self, owner, name):
-            self.name = name
-
-        def __get__(self, instance, owner):
-            if instance is None:
-                return self
-            if self.name not in instance.__dict__:
-                if self.factory is not None:
-                    instance.__dict__[self.name] = self.factory()
-                else:
-                    instance.__dict__[self.name] = self.default
-            return instance.__dict__[self.name]
-
-        def __set__(self, instance, value):
-            instance.__dict__[self.name] = value
-
-    class HasTraits:
-        def __init__(self, **traits):
-            for name, value in traits.items():
-                setattr(self, name, value)
-
-    def Instance(_klass):
-        return _TraitField()
-
-    def List(_item_trait=None):
-        return _TraitField(factory=list)
-
-    def Str(default=""):
-        return _TraitField(default=default)
-
-
 from .parameter_manager import ParameterManager
 
 
-class Paramset(HasTraits):
+class Paramset:
     """A parameter set identified by name and YAML file path.
 
     This is intentionally thin — no copy of parameters lives here.
     The authoritative parameters for any run live in its YAML file;
     the active run's parameters live in Experiment.pm.
-    """
 
-    name = Str()
-    yaml_path = Path()
+    Toolkit-free: the GUI's traits version (``openptv2.gui.experiment``)
+    subclasses it and declares the same fields as traits.
+    """
 
     def __init__(self, name: str, yaml_path: Path, **traits):
         super().__init__(**traits)
@@ -71,18 +28,21 @@ class Paramset(HasTraits):
         self.yaml_path = yaml_path
 
 
-class Experiment(HasTraits):
+class Experiment:
     """
     The Experiment class manages parameter sets and experiment configuration.
 
     This is the main model class that owns all experiment data and parameters.
     It delegates parameter management to ParameterManager while handling
     the organization of multiple parameter sets.
+
+    Toolkit-free (no traits): batch and the library use it as it is; the GUI's
+    traits version (``openptv2.gui.experiment``) subclasses it, declares
+    ``active_params``, ``paramsets`` and ``pm`` as traits, and sets
+    ``_paramset_cls`` so that the parameter sets it creates are traits too.
     """
 
-    active_params = Instance(Paramset)
-    paramsets = List(Instance(Paramset))
-    pm = Instance(ParameterManager)
+    _paramset_cls: type = Paramset
 
     def __init__(self, pm: ParameterManager = None, **traits):
         super().__init__(**traits)
@@ -92,7 +52,7 @@ class Experiment(HasTraits):
         # If pm has a loaded YAML path, add it as a paramset and set active
         yaml_path = getattr(self.pm, "yaml_path", None)
         if yaml_path is not None:
-            paramset = Paramset(name=yaml_path.stem, yaml_path=yaml_path)
+            paramset = self._paramset_cls(name=yaml_path.stem, yaml_path=yaml_path)
             self.paramsets.append(paramset)
             self.active_params = paramset
         else:
@@ -144,7 +104,7 @@ class Experiment(HasTraits):
         #         print(f"Warning: Neither YAML file {yaml_path} nor legacy directory {legacy_dir} exists")
 
         # Create a simplified Paramset with just name and YAML path
-        paramset = Paramset(name=name, yaml_path=yaml_path)
+        paramset = self._paramset_cls(name=name, yaml_path=yaml_path)
         self.paramsets.append(paramset)
         return paramset
 

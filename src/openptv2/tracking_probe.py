@@ -254,7 +254,7 @@ def probe_window(
 
             base_ptv = ptv
             if base_ptv is None:
-                from openptv2.gui import ptv as default_ptv
+                from openptv2.pipeline import ptv as default_ptv
 
                 base_ptv = default_ptv
             probe_ptv = _IsolatedPtvProxy(base_ptv, probe_store)

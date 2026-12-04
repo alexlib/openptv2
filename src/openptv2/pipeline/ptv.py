@@ -20,17 +20,6 @@ from skimage.util import img_as_ubyte
 from openptv2.calibration import Calibration
 from openptv2.config.parameter_manager import ParameterManager
 from openptv2.correspondences import MatchedCoords, correspondences, sync_target_tnr
-
-# PyPTV imports
-from openptv2.gui import ptv_calibration
-
-# Re-exported for callers that import them from this module (GUI + tests).
-from openptv2.gui.ptv_calibration import (  # noqa: F401
-    _read_calibrations,
-    _resolve_ci,
-    clone_calibration,
-    full_scipy_calibration,
-)
 from openptv2.image_processing import preprocess_image
 from openptv2.orientation import point_positions
 from openptv2.parameters import (
@@ -39,6 +28,17 @@ from openptv2.parameters import (
     TargetParams,
     TrackingParams,
     VolumeParams,
+)
+
+# PyPTV imports
+from openptv2.pipeline import calibration as ptv_calibration
+
+# Re-exported for callers that import them from this module (GUI + tests).
+from openptv2.pipeline.calibration import (  # noqa: F401
+    _read_calibrations,
+    _resolve_ci,
+    clone_calibration,
+    full_scipy_calibration,
 )
 from openptv2.roi_mask import apply_roi_mask
 from openptv2.segmentation import target_recognition

@@ -293,7 +293,7 @@ def main(
         # Resolve the plugin selection once (CLI wins, else the YAML
         # plugins.selected_* saved by the GUI) and pass NAMES to the
         # workers — plugin instances never cross process boundaries.
-        from openptv2.gui.parameter_manager import ParameterManager
+        from openptv2.config.parameter_manager import ParameterManager
 
         pm = ParameterManager()
         pm.from_yaml(yaml_file)

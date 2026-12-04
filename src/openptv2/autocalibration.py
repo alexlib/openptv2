@@ -951,7 +951,7 @@ def _cam_view(base: Path, cam: int, raw: Any) -> Any:
     ptv = y.get("ptv") or {}
     if not ptv.get("splitter"):
         return raw
-    from openptv2.gui.ptv import image_split
+    from openptv2.pipeline.ptv import image_split
 
     return image_split(raw, order=ptv.get("splitter_order") or [0, 1, 3, 2])[cam]
 

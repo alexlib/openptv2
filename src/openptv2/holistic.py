@@ -204,7 +204,7 @@ def run_holistic(
 
 def pixel_fitter_for(exp: Any) -> Any:
     """A :class:`openptv2.pixel_fit.PixelFitter` reading the run's own images (relative to the working directory)."""
-    from openptv2.gui.ptv import read_frame_images
+    from openptv2.pipeline.ptv import read_frame_images
     from openptv2.pixel_fit import PixelFitter
 
     pm = exp.pm

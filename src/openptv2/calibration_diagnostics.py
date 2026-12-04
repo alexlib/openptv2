@@ -73,7 +73,7 @@ def load_model(
     """
     path = Path(path_str).expanduser().resolve()
     if path.suffix.lower() in (".yaml", ".yml"):
-        from openptv2.gui.parameter_manager import ParameterManager
+        from openptv2.config.parameter_manager import ParameterManager
 
         pm = ParameterManager()
         pm.from_yaml(path)

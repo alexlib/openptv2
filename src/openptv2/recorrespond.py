@@ -34,8 +34,8 @@ def load_parameters(yaml_path: str | Path) -> tuple[Any, Any, list, dict]:
     Calibration files are resolved against the YAML file's folder, so this
     works from any working directory.
     """
-    from openptv2.gui.parameter_manager import ParameterManager
-    from openptv2.gui.ptv import py_start_proc_c
+    from openptv2.config.parameter_manager import ParameterManager
+    from openptv2.pipeline.ptv import py_start_proc_c
 
     pm = ParameterManager()
     pm.from_yaml(Path(yaml_path))

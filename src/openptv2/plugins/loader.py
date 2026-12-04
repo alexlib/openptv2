@@ -195,7 +195,7 @@ def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     if not hasattr(module, "Sequence"):
         raise PluginError(f"Sequence plugin {name!r} has no Sequence class")
 
-    from openptv2.gui import ptv as ptv_module
+    from openptv2.pipeline import ptv as ptv_module
 
     plugin = module.Sequence(ptv=ptv_module, exp=exp)
     started, t0 = _now(), time.perf_counter()
@@ -298,7 +298,7 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
 
     _maybe_align_store_4cam(exp, setup)
 
-    from openptv2.gui import ptv as ptv_module
+    from openptv2.pipeline import ptv as ptv_module
 
     plugin = module.Tracking(ptv=ptv_module, exp=exp)
     started, t0 = _now(), time.perf_counter()
@@ -313,7 +313,7 @@ def _existing_store(exp: Any) -> Any:
     store = getattr(exp, "_store", None)
     if store is not None:
         return store
-    from openptv2.gui.ptv import _resolve_exp_path
+    from openptv2.pipeline.ptv import _resolve_exp_path
     from openptv2.storage import RunStore, find_existing_store
 
     path = find_existing_store(_resolve_exp_path(exp))
