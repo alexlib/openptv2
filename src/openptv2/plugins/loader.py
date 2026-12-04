@@ -499,6 +499,45 @@ def _warn_unloadable(what: str, exc: Exception) -> None:
     )
 
 
+def _scan_plugins(plugins_dir: Path | str | None) -> list[tuple[str, Any]]:
+    """(name, module) of every entry-point plugin and experiment-local file that
+    imports; those that don't are left out with a warning (``_warn_unloadable``)."""
+    found: list[tuple[str, Any]] = []
+    try:
+        eps = _entry_points()
+    except Exception as exc:  # broken package metadata must not stop the GUI
+        _warn_unloadable("entry points", exc)
+        eps = []
+    for ep in eps:
+        try:
+            found.append((ep.name, ep.load()))
+        except Exception as exc:
+            _warn_unloadable(f"entry point {ep.name!r}", exc)
+
+    if plugins_dir is not None:
+        plugins_dir = Path(plugins_dir)
+        if plugins_dir.exists() and plugins_dir.is_dir():
+            for entry in sorted(plugins_dir.iterdir()):
+                if entry.is_file() and entry.suffix == ".py":
+                    try:
+                        found.append((entry.stem, _inspect_local(entry)))
+                    except Exception as exc:
+                        _warn_unloadable(str(entry.name), exc)
+    return found
+
+
+def custom_tracking_plugins(plugins_dir: Path | str | None = None) -> dict[str, str]:
+    """The tracking plugins beyond the kept trackers (entry points and the
+    experiment-local ``plugins/`` folder), name -> the first line of their
+    ``Tracking`` class docstring ("" if none), sorted by name."""
+    found = {}
+    for name, obj in _scan_plugins(plugins_dir):
+        if "tracking" in plugin_stages(obj) and name not in TRACKER_MODULES and name != "default":
+            doc = (obj.Tracking.__doc__ or "").strip()
+            found[name] = doc.splitlines()[0].strip() if doc else ""
+    return dict(sorted(found.items()))
+
+
 def discover_available_plugins(plugins_dir: Path | str | None = None) -> dict:
     """Return the ``plugins:`` YAML section shape: built-ins, plugins installed
     as packages (entry points), and the plugins in an experiment-local
@@ -513,33 +552,12 @@ def discover_available_plugins(plugins_dir: Path | str | None = None) -> dict:
     # "default" = the YAML's `track.tracker`; then the three kept trackers; then custom plugins.
     available_tracking = {"default", *TRACKER_MODULES}
 
-    def offer(name: str, obj: Any) -> None:
+    for name, obj in _scan_plugins(plugins_dir):
         stages = plugin_stages(obj)
         if "sequence" in stages:
             available_sequence.add(name)
         if "tracking" in stages:
             available_tracking.add(name)
-
-    try:
-        eps = _entry_points()
-    except Exception as exc:  # broken package metadata must not stop the GUI
-        _warn_unloadable("entry points", exc)
-        eps = []
-    for ep in eps:
-        try:
-            offer(ep.name, ep.load())
-        except Exception as exc:
-            _warn_unloadable(f"entry point {ep.name!r}", exc)
-
-    if plugins_dir is not None:
-        plugins_dir = Path(plugins_dir)
-        if plugins_dir.exists() and plugins_dir.is_dir():
-            for entry in sorted(plugins_dir.iterdir()):
-                if entry.is_file() and entry.suffix == ".py":
-                    try:
-                        offer(entry.stem, _inspect_local(entry))
-                    except Exception as exc:
-                        _warn_unloadable(str(entry.name), exc)
 
     return {
         "available_tracking": sorted(available_tracking),

@@ -1,4 +1,4 @@
-from traits.api import Bool, Enum, Float, HasTraits, Int, List, Str
+from traits.api import Bool, Dict, Enum, Float, HasTraits, Int, List, Str
 from traitsui.api import (
     EnumEditor,
     Group,
@@ -467,8 +467,26 @@ _CORRECTIVE_KEYS = (
 )
 
 
+def _custom_trackers(experiment) -> dict:
+    """The experiment's own tracking plugins (its ``plugins/`` folder, beside the
+    YAML) and those installed as packages: name -> first docstring line."""
+    from pathlib import Path
+
+    from openptv2.plugins.loader import custom_tracking_plugins
+
+    pm = getattr(experiment, "pm", None)
+    yaml_path = getattr(pm, "yaml_path", None) if pm is not None else None
+    plugins_dir = Path(yaml_path).parent / "plugins" if yaml_path else None
+    try:
+        return custom_tracking_plugins(plugins_dir)
+    except Exception as exc:  # the dialog must open whatever a plugin folder holds
+        print(f"Warning: could not list the tracking plugins: {exc}")
+        return {}
+
+
 class Tracking_Params(HasTraits):
-    tracker = Enum(*TRACKERS)
+    tracker = Enum(*TRACKERS)  # per experiment: the kept trackers, then its plugins (see __init__)
+    tracker_labels = Dict()  # tracker -> "NN:label" for the picker; NN keeps the order
     direction = Enum(*DIRECTIONS)
     epi_weight = Float(0.0)
     accel_gate = Bool(False)
@@ -550,9 +568,30 @@ class Tracking_Params(HasTraits):
             self._corrective_values(),
         )
 
-        # one resolver for new and old YAMLs (docs/trackers.md); a custom plugin shows as the default
+        # the kept trackers, then the experiment's own tracking plugins (found by
+        # their Tracking class, labelled with their docstring's first line)
+        custom = _custom_trackers(experiment)
+        options = [*TRACKERS, *(name for name in custom if name not in TRACKERS)]
+        self.add_trait("tracker", Enum(*options))
+        labels = [TRACKER_LABELS[t] for t in TRACKERS] + [
+            f"{name} (plugin)" + (f" - {custom[name]}" if custom[name] else "")
+            for name in options[len(TRACKERS):]
+        ]
+        # TraitsUI sorts the labels and strips an "NN:" prefix: the built-ins stay first
+        self.tracker_labels = {
+            option: f"{i:02d}:{label}" for i, (option, label) in enumerate(zip(options, labels))
+        }
+        # one resolver for new and old YAMLs (docs/trackers.md)
         setup = resolve_tracking_setup(tracking_params, plugins_params)
-        self.tracker = setup.tracker if setup.tracker in TRACKERS else TRACKERS[0]
+        if setup.tracker in options:
+            self.tracker = setup.tracker
+        else:
+            if setup.custom:
+                print(
+                    f"Warning: tracking plugin {setup.tracker!r} is selected but not found in the "
+                    f"experiment's plugins folder; showing {TRACKERS[0]!r}, which OK will save"
+                )
+            self.tracker = TRACKERS[0]
         self.direction = setup.direction
         self.postprocess = setup.postprocess
         self.align_4cam = setup.align_4cam
@@ -566,7 +605,7 @@ class Tracking_Params(HasTraits):
             Item(
                 name="tracker",
                 label="Tracker:",
-                editor=EnumEditor(values=dict(TRACKER_LABELS)),
+                editor=EnumEditor(name="object.tracker_labels"),
             ),
             Item(
                 name="direction",
