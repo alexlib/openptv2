@@ -230,11 +230,11 @@ def run_batch(
 
             # Seal: walk linkage -> trajectories/ cache
             try:
-                from openptv2.storage import RunStore
+                from openptv2.storage import RunStore, find_existing_store
                 from openptv2.storage.seal import seal
 
-                zarr_path = Path.cwd() / "res" / "run.zarr"
-                if zarr_path.exists():
+                zarr_path = find_existing_store(yaml_path)  # the YAML's output.store
+                if zarr_path is not None:
                     store = RunStore(zarr_path, mode="a")
                     # Read min_length from YAML tracking params
                     _track_cfg = proc_exp.pm.parameters.get(
@@ -250,9 +250,11 @@ def run_batch(
         if output:
             import shutil
 
-            _zarr_default = Path("res") / "run.zarr"
+            from openptv2.storage import find_existing_store
+
+            _zarr_default = find_existing_store(yaml_path)
             output_path = Path("res") / output
-            if _zarr_default.exists():
+            if _zarr_default is not None:
                 if output_path.exists():
                     shutil.rmtree(output_path)
                 shutil.copytree(_zarr_default, output_path)

@@ -161,6 +161,19 @@ def _resolve_exp_path(exp) -> str:
     return str(exp_path)
 
 
+def run_store_root(exp) -> str:
+    """What locates this run's store: its YAML (whose ``output.store`` names
+    it), else the experiment root. The YAML is the run's only source of truth,
+    and one folder may hold several runs' YAMLs naming different stores."""
+    pm = getattr(exp, "pm", None)
+    if pm is None:
+        pm = getattr(getattr(exp, "exp1", None), "pm", None)
+    yaml_path = getattr(pm, "yaml_path", None)
+    if isinstance(yaml_path, (str, Path)) and Path(yaml_path).is_file():
+        return str(yaml_path)
+    return _resolve_exp_path(exp)
+
+
 def _open_run_store(exp):
     """Open (or create) the unified RunStore for this experiment's run.
 
@@ -171,7 +184,7 @@ def _open_run_store(exp):
     """
     from openptv2.storage import RunStore
 
-    return RunStore.open(_resolve_exp_path(exp), mode="a")
+    return RunStore.open(run_store_root(exp), mode="a")
 
 
 def _ensure_target_output_writable(short_file_bases: List[str]) -> None:

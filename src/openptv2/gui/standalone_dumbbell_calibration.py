@@ -194,7 +194,7 @@ def run_dumbbell_calibration(
     # exists (targets may not be on disk as ASCII at all); ASCII files remain
     # the fallback for stores without the frame's targets.
     store = None
-    store_path = find_existing_store(yaml_path.parent)
+    store_path = find_existing_store(yaml_path)  # the YAML's output.store
     if store_path is not None:
         store = RunStore(store_path, mode="r")
         print(f"Reading dumbbell targets through RunStore: {store_path}")

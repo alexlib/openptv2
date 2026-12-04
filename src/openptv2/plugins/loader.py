@@ -313,10 +313,10 @@ def _existing_store(exp: Any) -> Any:
     store = getattr(exp, "_store", None)
     if store is not None:
         return store
-    from openptv2.pipeline.ptv import _resolve_exp_path
+    from openptv2.pipeline.ptv import run_store_root
     from openptv2.storage import RunStore, find_existing_store
 
-    path = find_existing_store(_resolve_exp_path(exp))
+    path = find_existing_store(run_store_root(exp))
     return RunStore(path, mode="a") if path is not None else None
 
 

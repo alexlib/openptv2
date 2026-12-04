@@ -1011,9 +1011,10 @@ class TreeMenuHandler(Handler):
         ):
             frame = ptv._extract_frame_num(ptv_params["img_name"][0])
 
+        from openptv2.pipeline.ptv import run_store_root
         from openptv2.storage import find_existing_store
 
-        zarr_store = find_existing_store(mainGui.exp_path)
+        zarr_store = find_existing_store(run_store_root(mainGui))  # the active YAML's store
         if zarr_store is None:
             warning(
                 info.ui.control,
@@ -1052,9 +1053,10 @@ class TreeMenuHandler(Handler):
         seq_first = seq_params["first"]
         seq_last = seq_params["last"]
 
+        from openptv2.pipeline.ptv import run_store_root
         from openptv2.storage import find_existing_store
 
-        zarr_store = find_existing_store(mainGui.exp_path)
+        zarr_store = find_existing_store(run_store_root(mainGui))  # the active YAML's store
         if zarr_store is None:
             warning(
                 info.ui.control,

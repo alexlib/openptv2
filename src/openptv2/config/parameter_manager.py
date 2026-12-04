@@ -250,6 +250,17 @@ class ParameterManager:
 
         data = convert(out)
 
+        # The YAML names its output store (docs/plans/2026-12-04-yaml-source-
+        # of-truth.md, decision 3): a YAML without the key gets the store it
+        # used so far, written explicitly, and memory agrees with the file.
+        output = data.get("output") if isinstance(data.get("output"), dict) else {}
+        if not output.get("store"):
+            from openptv2.storage import default_store_name
+
+            output = {**output, "store": default_store_name(file_path.parent)}
+            data["output"] = output
+            self.parameters["output"] = dict(output)
+
         # import traceback
 
         with file_path.open("w") as f:

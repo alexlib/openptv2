@@ -221,6 +221,18 @@ class ManOriCamera(SectionModel):
     point_4: ManOriPoint = ManOriPoint(x=0.0, y=0.0)
 
 
+class OutputParams(SectionModel):
+    # the run's store, relative to the YAML's folder (absolute allowed);
+    # docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 1-3
+    store: str = "res/run.zarr"
+
+    @model_validator(mode="after")
+    def store_is_zarr(self) -> "OutputParams":
+        if not self.store.endswith(".zarr"):
+            raise ValueError(f"output.store must name a .zarr store, got {self.store!r}")
+        return self
+
+
 class AllParams(SectionModel):
     num_cams: int
     cal_ori: CalOriParams | None = None
@@ -241,6 +253,7 @@ class AllParams(SectionModel):
     masking: MaskingParams = MaskingParams()
     unsharp_mask: UnsharpMaskParams = UnsharpMaskParams()
     plugins: PluginsParams = PluginsParams()
+    output: OutputParams = OutputParams()
     man_ori_coordinates: dict[str, Any] = {}
 
     model_config = {"extra": "allow"}
