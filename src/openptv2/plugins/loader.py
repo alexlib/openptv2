@@ -300,24 +300,95 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     plugin.do_tracking()
 
 
+def _entry_points() -> list[Any]:
+    """The plugins installed as packages (``openptv2.plugins`` entry points)."""
+    from importlib.metadata import entry_points
+
+    return list(entry_points(group=ENTRY_POINT_GROUP))
+
+
+def plugin_stages(obj: Any) -> set[str]:
+    """The stages a plugin module implements, by the plugin contract
+    (``openptv2.plugins.base``): a ``Sequence`` class with ``do_sequence``,
+    a ``Tracking`` class with ``do_tracking``."""
+    stages = set()
+    seq = getattr(obj, "Sequence", None)
+    if isinstance(seq, type) and callable(getattr(seq, "do_sequence", None)):
+        stages.add("sequence")
+    trk = getattr(obj, "Tracking", None)
+    if isinstance(trk, type) and callable(getattr(trk, "do_tracking", None)):
+        stages.add("tracking")
+    return stages
+
+
+def _inspect_local(file_path: Path) -> ModuleType:
+    """Import an experiment-local plugin file to see what it is, under a
+    private name that is removed again: a file named like a standard module
+    (``json.py``) must not replace that module."""
+    mod_name = f"_openptv2_discovered_plugin_{file_path.stem}"
+    spec = importlib.util.spec_from_file_location(mod_name, file_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot import {file_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = module  # classes defined at import may look themselves up
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.modules.pop(mod_name, None)
+    return module
+
+
+def _warn_unloadable(what: str, exc: Exception) -> None:
+    import warnings
+
+    warnings.warn(
+        f"plugin {what} could not be loaded and is not offered: {type(exc).__name__}: {exc}",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
 def discover_available_plugins(plugins_dir: Path | str | None = None) -> dict:
-    """Return the ``plugins:`` YAML section shape: built-ins plus whatever
-    extra scripts sit in an experiment-local ``plugins/`` directory.
+    """Return the ``plugins:`` YAML section shape: built-ins, plugins installed
+    as packages (entry points), and the plugins in an experiment-local
+    ``plugins/`` directory.
+
+    Each entry point and local file is imported and offered for the stages it
+    implements (:func:`plugin_stages`), whatever its name; a file that is no
+    plugin (a helper module) is left out, and one that fails to import is left
+    out with a warning naming it and the error.
     """
     available_sequence = set(BUILTIN_SEQUENCE_PLUGINS)
     # "default" = the YAML's `track.tracker`; then the three kept trackers; then custom plugins.
     available_tracking = {"default", *TRACKER_MODULES}
 
+    def offer(name: str, obj: Any) -> None:
+        stages = plugin_stages(obj)
+        if "sequence" in stages:
+            available_sequence.add(name)
+        if "tracking" in stages:
+            available_tracking.add(name)
+
+    try:
+        eps = _entry_points()
+    except Exception as exc:  # broken package metadata must not stop the GUI
+        _warn_unloadable("entry points", exc)
+        eps = []
+    for ep in eps:
+        try:
+            offer(ep.name, ep.load())
+        except Exception as exc:
+            _warn_unloadable(f"entry point {ep.name!r}", exc)
+
     if plugins_dir is not None:
         plugins_dir = Path(plugins_dir)
         if plugins_dir.exists() and plugins_dir.is_dir():
-            for entry in plugins_dir.iterdir():
+            for entry in sorted(plugins_dir.iterdir()):
                 if entry.is_file() and entry.suffix == ".py":
-                    name = entry.stem
-                    if "sequence" in name:
-                        available_sequence.add(name)
-                    if "track" in name:
-                        available_tracking.add(name)
+                    try:
+                        offer(entry.stem, _inspect_local(entry))
+                    except Exception as exc:
+                        _warn_unloadable(str(entry.name), exc)
 
     return {
         "available_tracking": sorted(available_tracking),

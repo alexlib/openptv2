@@ -148,9 +148,15 @@ def test_scan_plugins_dir_returns_defaults_when_missing(tmp_path):
     assert "default" in result["available_tracking"]
 
 
-def test_scan_plugins_dir_finds_py_files(tmp_path):
+def test_scan_plugins_dir_finds_plugins_by_their_classes(tmp_path):
     plugins = tmp_path / "plugins"
     plugins.mkdir()
-    (plugins / "my_tracker.py").touch()
+    (plugins / "my_tracker.py").write_text(
+        "class Tracking:\n"
+        "    def __init__(self, ptv=None, exp=None): pass\n"
+        "    def do_tracking(self): pass\n"
+    )
+    (plugins / "empty_tracker.py").touch()  # no Tracking class: not a plugin
     result = scan_plugins_dir(plugins)
     assert "my_tracker" in result["available_tracking"]
+    assert "empty_tracker" not in result["available_tracking"]

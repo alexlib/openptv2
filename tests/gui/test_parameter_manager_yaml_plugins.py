@@ -76,8 +76,17 @@ def create_dummy_par_dir(tmpdir):
     # plugins
     plugins_dir = tmp_dir / "plugins"
     plugins_dir.mkdir(exist_ok=True)
-    (plugins_dir / "my_sequence_.py").write_text("# dummy sequence plugin")
-    (plugins_dir / "my_tracker_.py").write_text("# dummy tracking plugin")
+    # discovery imports each file and offers it for the classes it has
+    (plugins_dir / "my_sequence_.py").write_text(
+        "class Sequence:\n"
+        "    def __init__(self, ptv=None, exp=None): pass\n"
+        "    def do_sequence(self): pass\n"
+    )
+    (plugins_dir / "my_tracker_.py").write_text(
+        "class Tracking:\n"
+        "    def __init__(self, ptv=None, exp=None): pass\n"
+        "    def do_tracking(self): pass\n"
+    )
     return par_dir
 
 
