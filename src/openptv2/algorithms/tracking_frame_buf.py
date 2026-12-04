@@ -310,9 +310,18 @@ def compare_path_info(p1, p2):
 
 @cython.ccall
 def register_link_candidate(path, fitness, cand):
-    path.decis[path.inlist] = fitness
-    path.linkdecis[path.inlist] = cand
-    path.inlist += 1
+    """Add a link candidate (lower fitness is better). When the POSI places are
+    taken, it replaces the worst one if it is better: the best POSI are kept."""
+    if path.inlist < POSI:
+        path.decis[path.inlist] = fitness
+        path.linkdecis[path.inlist] = cand
+        path.inlist += 1
+        return
+    decis = path.decis
+    worst = max(range(POSI), key=decis.__getitem__)
+    if fitness < decis[worst]:
+        decis[worst] = fitness
+        path.linkdecis[worst] = cand
 
 
 @cython.ccall

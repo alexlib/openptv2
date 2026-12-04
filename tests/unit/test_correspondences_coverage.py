@@ -63,6 +63,32 @@ def _make_flat_arrays(num_cams, max_t):
     return p1_arr, n_arr, p2_arr, corr_arr, dist_arr
 
 
+def _csr_args(p1_arr, n_arr, p2_arr, corr_arr, dist_arr):
+    """The matchers take the candidates flat (CSR): (p1, n, off, p2, corr, dist).
+    The tests build them per target and camera pair, as dense rows, for clarity."""
+    off = np.zeros(n_arr.shape, dtype=np.int64)
+    p2, corr, dist = [], [], []
+    k = 0
+    num_cams, _, max_t = n_arr.shape
+    for c1 in range(num_cams):
+        for c2 in range(num_cams):
+            for i in range(max_t):
+                m = int(n_arr[c1, c2, i])
+                off[c1, c2, i] = k
+                p2.extend(p2_arr[c1, c2, i, :m])
+                corr.extend(corr_arr[c1, c2, i, :m])
+                dist.extend(dist_arr[c1, c2, i, :m])
+                k += m
+    return (
+        p1_arr,
+        n_arr,
+        off,
+        np.array(p2, dtype=np.int32),
+        np.array(corr, dtype=np.float64),
+        np.array(dist, dtype=np.float64),
+    )
+
+
 def _fill_perfect_pairs(
     p1_arr, n_arr, p2_arr, corr_arr, dist_arr, num_cams, n_targets, corr=2.0, dist=1.0
 ):
@@ -209,36 +235,34 @@ class TestSortHelpers:
 
 class TestAllocateAdjacencyArrays:
     def test_shapes_2cam(self):
-        p1, n, p2, c, d = allocate_adjacency_arrays(2, [5, 3])
+        p1, n, off = allocate_adjacency_arrays(2, [5, 3])
         assert p1.shape == (2, 2, 5)
         assert n.shape == (2, 2, 5)
-        assert p2.shape == (2, 2, 5, MAXCAND + 1)
-        assert c.shape == (2, 2, 5, MAXCAND + 1)
-        assert d.shape == (2, 2, 5, MAXCAND + 1)
+        assert off.shape == (2, 2, 5)  # the candidates come from match_pairs
 
     def test_shapes_4cam(self):
-        p1, n, p2, c, d = allocate_adjacency_arrays(4, [10, 8, 6, 4])
+        p1, n, off = allocate_adjacency_arrays(4, [10, 8, 6, 4])
         assert p1.shape[0] == 4
         assert p1.shape[2] == 10  # max_targets
 
     def test_p1_initialized_upper_triangle(self):
-        p1, n, p2, c, d = allocate_adjacency_arrays(2, [3, 3])
+        p1, n, off = allocate_adjacency_arrays(2, [3, 3])
         assert p1[0, 1, 0] == 0
         assert p1[0, 1, 1] == 1
         assert p1[0, 1, 2] == 2
 
     def test_n_arr_zeros(self):
-        p1, n, p2, c, d = allocate_adjacency_arrays(2, [2, 2])
+        p1, n, off = allocate_adjacency_arrays(2, [2, 2])
         assert np.all(n == 0)
 
     def test_3cam_triangle_filled(self):
-        p1, n, p2, c, d = allocate_adjacency_arrays(3, [4, 4, 4])
+        p1, n, off = allocate_adjacency_arrays(3, [4, 4, 4])
         assert p1[0, 1, 0] == 0
         assert p1[0, 2, 0] == 0
         assert p1[1, 2, 0] == 0
 
     def test_unequal_target_counts(self):
-        p1, n, p2, c, d = allocate_adjacency_arrays(2, [1, 5])
+        p1, n, off = allocate_adjacency_arrays(2, [1, 5])
         assert p1.shape[2] == 5  # max is 5
 
 
@@ -284,7 +308,7 @@ class TestFourCameraMatching:
         arrays = self._make(1)
         sp, sc = _scratch(10, 4)
         matched = four_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             base_target_count=1,
             accept_corr=1.0,
             scratch_p=sp,
@@ -299,7 +323,7 @@ class TestFourCameraMatching:
         arrays = self._make(1)
         sp, sc = _scratch(10, 4)
         matched = four_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             base_target_count=1,
             accept_corr=10.0,
             scratch_p=sp,
@@ -312,7 +336,7 @@ class TestFourCameraMatching:
         arrays = self._make(2)
         sp, sc = _scratch(5, 4)
         matched = four_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             base_target_count=2,
             accept_corr=1.0,
             scratch_p=sp,
@@ -346,11 +370,7 @@ class TestFourCameraMatching:
         dist_arr[1, 2, 0, 0] = 1.0
         sp, sc = _scratch(5, 4)
         matched = four_camera_matching(
-            p1_arr,
-            n_arr,
-            p2_arr,
-            corr_arr,
-            dist_arr,
+            *_csr_args(p1_arr, n_arr, p2_arr, corr_arr, dist_arr),
             base_target_count=1,
             accept_corr=1.0,
             scratch_p=sp,
@@ -364,11 +384,7 @@ class TestFourCameraMatching:
         p1_arr[0, 1, 0] = 0  # p1 set but n=0 -> inner loops don't execute
         sp, sc = _scratch(5, 4)
         matched = four_camera_matching(
-            p1_arr,
-            n_arr,
-            p2_arr,
-            corr_arr,
-            dist_arr,
+            *_csr_args(p1_arr, n_arr, p2_arr, corr_arr, dist_arr),
             base_target_count=1,
             accept_corr=1.0,
             scratch_p=sp,
@@ -393,7 +409,7 @@ class TestThreeCameraMatching:
         arrays = self._make(3, 1)
         sp, sc = _scratch(10, 3)
         matched = three_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=3,
             target_counts=[1, 1, 1],
             accept_corr=1.0,
@@ -412,7 +428,7 @@ class TestThreeCameraMatching:
         arrays = self._make(4, 1)
         sp, sc = _scratch(10, 4)
         three_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=4,
             target_counts=[1, 1, 1, 1],
             accept_corr=1.0,
@@ -428,7 +444,7 @@ class TestThreeCameraMatching:
         arrays = self._make(3, 1)
         sp, sc = _scratch(10, 3)
         matched = three_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=3,
             target_counts=[1, 1, 1],
             accept_corr=10.0,
@@ -445,7 +461,7 @@ class TestThreeCameraMatching:
         tu = _tusage(3)
         tu[0, 0] = 1
         matched = three_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=3,
             target_counts=[1, 1, 1],
             accept_corr=1.0,
@@ -462,7 +478,7 @@ class TestThreeCameraMatching:
         tu = _tusage(3)
         tu[1, 0] = 1
         matched = three_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=3,
             target_counts=[1, 1, 1],
             accept_corr=1.0,
@@ -479,7 +495,7 @@ class TestThreeCameraMatching:
         tu = _tusage(3)
         tu[2, 0] = 1
         matched = three_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=3,
             target_counts=[1, 1, 1],
             accept_corr=1.0,
@@ -494,7 +510,7 @@ class TestThreeCameraMatching:
         arrays = self._make(3, 2)
         sp, sc = _scratch(5, 3)
         matched = three_camera_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=3,
             target_counts=[2, 2, 2],
             accept_corr=1.0,
@@ -521,7 +537,7 @@ class TestConsistentPairMatching:
         arrays = self._make(1)
         sp, sc = _scratch(10, 2)
         matched = consistent_pair_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=2,
             target_counts=[1, 1],
             accept_corr=1.0,
@@ -538,7 +554,7 @@ class TestConsistentPairMatching:
         arrays = self._make(1)
         sp, sc = _scratch(10, 2)
         consistent_pair_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=2,
             target_counts=[1, 1],
             accept_corr=1.0,
@@ -555,11 +571,7 @@ class TestConsistentPairMatching:
         n_arr[0, 1, 0] = 2  # ambiguous
         sp, sc = _scratch(10, 2)
         matched = consistent_pair_matching(
-            p1_arr,
-            n_arr,
-            p2_arr,
-            corr_arr,
-            dist_arr,
+            *_csr_args(p1_arr, n_arr, p2_arr, corr_arr, dist_arr),
             num_cams=2,
             target_counts=[1, 1],
             accept_corr=1.0,
@@ -574,7 +586,7 @@ class TestConsistentPairMatching:
         arrays = self._make(1)
         sp, sc = _scratch(10, 2)
         matched = consistent_pair_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=2,
             target_counts=[1, 1],
             accept_corr=10.0,
@@ -591,7 +603,7 @@ class TestConsistentPairMatching:
         tu = _tusage(2)
         tu[0, 0] = 1
         matched = consistent_pair_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=2,
             target_counts=[1, 1],
             accept_corr=1.0,
@@ -608,7 +620,7 @@ class TestConsistentPairMatching:
         tu = _tusage(2)
         tu[1, 0] = 1
         matched = consistent_pair_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=2,
             target_counts=[1, 1],
             accept_corr=1.0,
@@ -623,7 +635,7 @@ class TestConsistentPairMatching:
         arrays = self._make(2)
         sp, sc = _scratch(5, 2)
         matched = consistent_pair_matching(
-            *arrays,
+            *_csr_args(*arrays),
             num_cams=2,
             target_counts=[2, 2],
             accept_corr=1.0,
@@ -640,11 +652,7 @@ class TestConsistentPairMatching:
         _fill_perfect_pairs(p1_arr, n_arr, p2_arr, corr_arr, dist_arr, 4, 1)
         sp, sc = _scratch(20, 4)
         matched = consistent_pair_matching(
-            p1_arr,
-            n_arr,
-            p2_arr,
-            corr_arr,
-            dist_arr,
+            *_csr_args(p1_arr, n_arr, p2_arr, corr_arr, dist_arr),
             num_cams=4,
             target_counts=[1, 1, 1, 1],
             accept_corr=1.0,

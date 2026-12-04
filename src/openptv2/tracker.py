@@ -38,18 +38,30 @@ def _estimate_max_targets(
     maximum instead, so a 20k-particle run doesn't run into the same fixed cap
     a small run happened to fit under.
 
+    The same buffers hold each camera's targets, and Frame.read refuses a
+    camera with more targets than max_targets. Cameras usually see more
+    targets than there are particles (ghosts, targets seen by one camera), so
+    the largest target count is taken too, from the array shapes alone.
+
     Falls back to `floor` if no counts could be read (e.g. sequence hasn't
     been processed yet).
     """
     counts = []
     if store is not None:
         first, last = spar.get_first(), spar.get_last()
+        num_targets = getattr(store, "num_targets", None)
+        try:
+            cams = store.target_cameras() if num_targets is not None else []
+        except Exception:
+            cams = []
         for f in range(first, last + 1):
             try:
                 pos, _ids = store.read_correspondences(f)
                 counts.append(len(pos))
             except Exception:
                 pass
+            if num_targets is not None:
+                counts.extend(num_targets(c, f) for c in cams)
 
     if not counts:
         return floor

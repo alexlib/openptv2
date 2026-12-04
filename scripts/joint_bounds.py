@@ -68,8 +68,8 @@ def pool_frame(rows: list[np.ndarray], cpar, cals, vpar, with_pairs: bool = Fals
         ]
         frm.num_targets[c] = len(r)
     corrected = ac.correct_frame(frm, cals, cpar, 1e-5)
-    p1, n, p2, corr, dist = ac.allocate_adjacency_arrays(n_cams, frm.num_targets)
-    ac.match_pairs(p1, n, p2, corr, dist, corrected, frm, vpar, cpar, cals)
+    p1, n, off = ac.allocate_adjacency_arrays(n_cams, frm.num_targets)
+    p2, corr, dist = ac.match_pairs(p1, n, off, corrected, frm, vpar, cpar, cals)
 
     size = n_cams * ac.NMAX
     found_p, found_c = [], []
@@ -81,18 +81,18 @@ def pool_frame(rows: list[np.ndarray], cpar, cals, vpar, with_pairs: bool = Fals
     if n_cams == 4:
         sp, sc = scratch()
         fcm = ac.four_camera_matching if ac.is_compiled() else ac._four_camera_matching_fast_py
-        m = fcm(p1, n, p2, corr, dist, frm.num_targets[0], vpar.corrmin, sp, sc, size)
+        m = fcm(p1, n, off, p2, corr, dist, frm.num_targets[0], vpar.corrmin, sp, sc, size)
         found_p.append(sp[:m].copy())
         found_c.append(sc[:m].copy())
     if n_cams >= 3:
         sp, sc = scratch()
-        m = ac.three_camera_matching(p1, n, p2, corr, dist, n_cams, frm.num_targets,
+        m = ac.three_camera_matching(p1, n, off, p2, corr, dist, n_cams, frm.num_targets,
                                      vpar.corrmin, sp, sc, size, zero_use.copy())
         found_p.append(sp[:m].copy())
         found_c.append(sc[:m].copy())
     if with_pairs or n_cams == 2:
         sp, sc = scratch()
-        m = ac.consistent_pair_matching(p1, n, p2, corr, dist, n_cams, frm.num_targets,
+        m = ac.consistent_pair_matching(p1, n, off, p2, corr, dist, n_cams, frm.num_targets,
                                         vpar.corrmin, sp, sc, size, zero_use.copy())
         found_p.append(sp[:m].copy())
         found_c.append(sc[:m].copy())

@@ -34,8 +34,8 @@ def all_pair_rows(rows, cpar, cals, vpar):
                                  sumg=int(t[6]), tnr=-1) for i, t in enumerate(r)]
         frm.num_targets[c] = len(r)
     corrected = ac.correct_frame(frm, cals, cpar, 1e-5)
-    p1, n, p2, corr, dist = ac.allocate_adjacency_arrays(n_cams, frm.num_targets)
-    ac.match_pairs(p1, n, p2, corr, dist, corrected, frm, vpar, cpar, cals)
+    p1, n, off = ac.allocate_adjacency_arrays(n_cams, frm.num_targets)
+    p2, corr, dist = ac.match_pairs(p1, n, off, corrected, frm, vpar, cpar, cals)
     pnr = [np.array([c.pnr for c in corrected[cam]], np.int32) for cam in range(n_cams)]
     out = []
     for c1 in range(n_cams - 1):
@@ -44,7 +44,7 @@ def all_pair_rows(rows, cpar, cals, vpar):
                 k = int(n[c1, c2, i])
                 if k <= 0:
                     continue
-                cand = p2[c1, c2, i, :k]
+                cand = p2[off[c1, c2, i] : off[c1, c2, i] + k]
                 m = np.full((k, n_cams), -1, np.int32)
                 m[:, c1] = pnr[c1][i]
                 m[:, c2] = pnr[c2][cand]
