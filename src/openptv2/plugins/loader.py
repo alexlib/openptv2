@@ -201,6 +201,7 @@ def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     started, t0 = _now(), time.perf_counter()
     plugin.do_sequence()
     _record_plugin_run(exp, "sequence", name, name, module, started, t0)
+    _check_declared_outputs(exp, "sequence", name, module.Sequence)
 
 
 # The three kept trackers and the module that runs each (docs/trackers.md).
@@ -304,6 +305,105 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     plugin.do_tracking()
     ran = name if setup.custom else setup.tracker
     _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
+    _check_declared_outputs(exp, "tracking", ran, module.Tracking)
+
+
+def _existing_store(exp: Any) -> Any:
+    """The experiment's run store if it has one (never creates one), else None."""
+    store = getattr(exp, "_store", None)
+    if store is not None:
+        return store
+    from openptv2.gui.ptv import _resolve_exp_path
+    from openptv2.storage import RunStore, find_existing_store
+
+    path = find_existing_store(_resolve_exp_path(exp))
+    return RunStore(path, mode="a") if path is not None else None
+
+
+#: What a plugin of each stage writes to the run store for every frame of the
+#: run, unless its class declares ``writes`` (checked on test_cavity_small with
+#: the default sequence and the three kept trackers).
+DEFAULT_WRITES = {
+    "sequence": ("correspondences", "targets"),
+    "tracking": ("linkage",),
+}
+
+
+def declared_outputs(plugin_cls: Any, stage: str) -> tuple[str, ...]:
+    """What a plugin class writes to the run store for every frame of a run:
+    its ``writes`` attribute, else the stage's default (``DEFAULT_WRITES``).
+    Entries: ``"correspondences"``, ``"targets"`` (all cameras), ``"linkage"``
+    (``ptv_is``) or ``"linkage:<name>"``; ``()`` declares nothing to check."""
+    writes = getattr(plugin_cls, "writes", None)
+    return tuple(writes) if writes is not None else DEFAULT_WRITES[stage]
+
+
+def _run_frames(exp: Any) -> range | None:
+    """The frames of this run: the experiment's sequence parameters object
+    (a batch run of part of the frames sets it), else the YAML ``sequence``."""
+    first = last = None
+    spar = getattr(exp, "spar", None) or getattr(exp, "seq_par", None)
+    if spar is not None:
+        try:
+            first, last = spar.get_first(), spar.get_last()
+        except Exception:
+            first, last = getattr(spar, "first", None), getattr(spar, "last", None)
+    if first is None or last is None:
+        seq = _experiment_params(exp).get("sequence", {})
+        first, last = seq.get("first"), seq.get("last")
+    if first is None or last is None or int(last) < int(first):
+        return None
+    return range(int(first), int(last) + 1)
+
+
+def _frame_list(frames: list[int], show: int = 8) -> str:
+    text = ", ".join(str(f) for f in frames[:show])
+    return text + (f", ... ({len(frames) - show} more)" if len(frames) > show else "")
+
+
+def _check_declared_outputs(exp: Any, stage: str, plugin: str, plugin_cls: Any) -> None:
+    """After a successful run, warn if the store lacks what the plugin declares
+    it writes, for any frame of the run. An earlier run's output in the store
+    hides a plugin that writes nothing over it. Never fails the run."""
+    import warnings
+
+    try:
+        writes = declared_outputs(plugin_cls, stage)
+        store = _existing_store(exp) if writes else None
+        frames = _run_frames(exp)
+        if store is None or not hasattr(store, "has_correspondences") or not frames:
+            return
+        num_cams = int(_experiment_params(exp).get("ptv", {}).get("num_cams") or 0)
+        if num_cams <= 0:
+            num_cams = len(store.target_cameras())
+        for out in writes:
+            kind, _, name = str(out).partition(":")
+            if kind == "correspondences":
+                label, has = "correspondences", store.has_correspondences
+            elif kind == "targets":
+                label = f"targets of all {num_cams} cameras"
+
+                def has(f: int) -> bool:
+                    return all(store.has_targets(c, f) for c in range(num_cams))
+            elif kind == "linkage":
+                link = name or "ptv_is"
+                label = f"linkage {link!r}"
+
+                def has(f: int, link: str = link) -> bool:
+                    return bool(store.has_linkage(f, link))
+            else:
+                _log.warning("plugin %r declares an unknown output %r", plugin, out)
+                continue
+            missing = [f for f in frames if not has(f)]
+            if missing:
+                warnings.warn(
+                    f"plugin {plugin!r} ({stage}) declares it writes {label}, but the run store "
+                    f"has none for {len(missing)} of {len(frames)} frames ({_frame_list(missing)})",
+                    RuntimeWarning,
+                    stacklevel=3,
+                )
+    except Exception as exc:
+        _log.warning("could not check the outputs of plugin %r: %s", plugin, exc)
 
 
 def _now() -> str:
@@ -331,15 +431,7 @@ def _record_plugin_run(
     from openptv2.version import __version__
 
     try:
-        store = getattr(exp, "_store", None)
-        if store is None:
-            from openptv2.gui.ptv import _resolve_exp_path
-            from openptv2.storage import RunStore, find_existing_store
-
-            path = find_existing_store(_resolve_exp_path(exp))
-            if path is None:
-                return
-            store = RunStore(path, mode="a")
+        store = _existing_store(exp)
         record_run = getattr(store, "record_plugin_run", None)
         if record_run is None:  # a wrapper store (reversed or chunked pass): its owner records
             return

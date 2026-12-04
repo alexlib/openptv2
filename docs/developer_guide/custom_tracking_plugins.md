@@ -41,6 +41,20 @@ class Tracking:
         ...
 ```
 
+### What the plugin writes, and the check after a run
+
+After `do_tracking()` returns, OpenPTV2 checks that the run store has what the plugin writes for every frame of the run, and warns, naming the plugin and the missing frames, if it doesn't. By default a tracking plugin writes the `ptv_is` linkage, and a sequence plugin (`Sequence.do_sequence()`) writes the correspondences and every camera's targets. A plugin that writes something else declares it on its class:
+
+```python
+class Tracking:
+    writes = ("linkage:my_links",)   # linkage under another name
+    # writes = ()                    # nothing in the run store: no check
+```
+
+Possible entries: `"correspondences"`, `"targets"`, `"linkage"` (`ptv_is`) and `"linkage:<name>"`. Output left in the store by an earlier run counts as present, so the check catches a plugin that writes nothing into a new store, or misses frames, not one that writes nothing over an earlier result.
+
+Each successful run also leaves a record in the store: the plugin, the openptv2 version, the time and a copy of the parameters (`RunStore.read_plugin_runs()`).
+
 ---
 
 ## 3. Adapting External Algorithms to OpenPTV2
