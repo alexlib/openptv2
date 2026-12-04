@@ -197,7 +197,7 @@ def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
 
     from openptv2.pipeline import ptv as ptv_module
 
-    plugin = module.Sequence(ptv=ptv_module, exp=exp)
+    plugin = _construct(module.Sequence, ptv_module, exp)
     started, t0 = _now(), time.perf_counter()
     plugin.do_sequence()
     _record_plugin_run(exp, "sequence", name, name, module, started, t0)
@@ -300,7 +300,7 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
 
     from openptv2.pipeline import ptv as ptv_module
 
-    plugin = module.Tracking(ptv=ptv_module, exp=exp)
+    plugin = _construct(module.Tracking, ptv_module, exp)
     started, t0 = _now(), time.perf_counter()
     plugin.do_tracking()
     ran = name if setup.custom else setup.tracker
@@ -462,6 +462,23 @@ def _record_plugin_run(
         record_run(record)
     except Exception as exc:
         _log.warning("could not record the %s run of plugin %r in the run store: %s", stage, plugin, exc)
+
+
+def _construct(plugin_cls: Any, engine: Any, exp: Any) -> Any:
+    """Build a plugin with the run engine and the experiment. ADR-002 names the
+    engine argument ``pipeline``, older plugins ``ptv``, and some take other
+    settings first (``Cython3DTracker(v_max=..., ptv=..., exp=...)``): pass the
+    engine by the name the constructor uses, else both arguments by position."""
+    import inspect
+
+    try:
+        params = inspect.signature(plugin_cls).parameters
+    except (TypeError, ValueError):  # no signature to read: the contract's order
+        return plugin_cls(engine, exp)
+    for name in ("pipeline", "ptv"):
+        if name in params:
+            return plugin_cls(**{name: engine, "exp": exp})
+    return plugin_cls(engine, exp)
 
 
 def _entry_points() -> list[Any]:

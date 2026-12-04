@@ -118,3 +118,48 @@ def test_built_in_choices_are_unchanged():
     found, _ = _discover(None)
     assert set(found["available_tracking"]) == {"default", *TRACKERS}
     assert set(found["available_sequence"]) == set(loader.BUILTIN_SEQUENCE_PLUGINS)
+
+
+# --------------------------------------------------------------------------
+# Construction: ADR-002 names the first argument `pipeline`; older plugins
+# call it `ptv`. The loader passes both arguments by position, so both work.
+# --------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "first",
+    [
+        "pipeline",
+        "ptv",
+        # like Cython3DTracker: settings first, the engine as a later keyword
+        "v_max=0.015, ptv",
+        "v_max=0.015, pipeline",
+    ],
+)
+def test_plugins_with_either_argument_name_run(tmp_path, first):
+    from openptv2.plugins.loader import run_sequence_plugin, run_tracking_plugin
+
+    name = first.split(",")[-1].strip()
+    (tmp_path / "either.py").write_text(f"""
+class Tracking:
+    writes = ()
+    def __init__(self, {first}=None, exp=None):
+        self.engine, self.exp = {name}, exp
+    def do_tracking(self):
+        self.exp.got = self.engine
+
+class Sequence:
+    writes = ()
+    def __init__(self, {first}=None, exp=None):
+        self.engine, self.exp = {name}, exp
+    def do_sequence(self):
+        self.exp.got_seq = self.engine
+""")
+
+    class _Exp:
+        _store = object()
+
+    exp = _Exp()
+    run_tracking_plugin("either", exp, plugins_dir=tmp_path)
+    run_sequence_plugin("either", exp, plugins_dir=tmp_path)
+    import openptv2.pipeline.ptv as engine
+
+    assert exp.got is engine and exp.got_seq is engine
