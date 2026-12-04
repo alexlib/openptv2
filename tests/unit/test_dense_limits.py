@@ -51,3 +51,43 @@ def test_target_recognition_finds_more_than_10000_targets():
     ys = np.array([t.y for t in targets])
     assert ys.max() > 0.9 * img.shape[0]  # the bottom of the image too
 
+
+# --------------------------------------------------------------------------
+# 2. Tracker frame buffers were sized from particle counts only
+# --------------------------------------------------------------------------
+class _Spar:
+    def get_first(self):
+        return 1
+
+    def get_last(self):
+        return 2
+
+
+def test_tracker_buffers_hold_every_target(tmp_path):
+    """Cameras usually see more targets than there are particles (ghosts,
+    targets seen by one camera). Frame.read refuses a camera with more
+    targets than max_targets, so sizing from particles alone stopped runs."""
+    from openptv2.storage import RunStore
+    from openptv2.tracker import _estimate_max_targets
+
+    store = RunStore(tmp_path / "run.zarr", mode="w")
+    n_parts, n_targets = 9000, 24000
+    for f in (1, 2):
+        store.write_correspondences(f, np.zeros((n_parts, 3)), np.zeros((n_parts, 4), int))
+        for c in range(4):
+            tg = np.zeros((n_targets if c == 2 else 100, 8))
+            tg[:, 7] = -1
+            store.write_targets(c, f, tg)
+
+    max_targets = _estimate_max_targets(_Spar(), {}, store)
+
+    assert max_targets >= n_targets
+
+
+def test_store_counts_targets_without_reading_them(tmp_path):
+    from openptv2.storage import RunStore
+
+    store = RunStore(tmp_path / "run.zarr", mode="w")
+    store.write_targets(1, 7, np.zeros((321, 8)))
+    assert store.num_targets(1, 7) == 321
+    assert store.num_targets(0, 7) == 0  # nothing stored

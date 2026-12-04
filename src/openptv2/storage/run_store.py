@@ -389,6 +389,12 @@ class RunStore:
     def has_targets(self, cam: int, frame: int) -> bool:
         return f"targets/cam_{cam}/{_frame_key(frame)}" in self.root
 
+    def num_targets(self, cam: int, frame: int) -> int:
+        """Number of targets stored for cam/frame (0 if none), from the array's
+        shape: nothing is read, unlike ``read_targets``."""
+        key = f"targets/cam_{cam}/{_frame_key(frame)}"
+        return int(self.root[key].shape[0]) if key in self.root else 0
+
     def target_cameras(self) -> list[int]:
         grp = self.root["targets"]
         return sorted(
