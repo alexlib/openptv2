@@ -171,13 +171,18 @@ def target_recognition(img, tpar, cam, cpar, subrange_x=None, subrange_y=None):
     img_u8 = np.ascontiguousarray(img, dtype=np.uint8)
     img0 = img_u8.copy()
 
+    nnmin = int(tpar.get_pixel_count_bounds()[0])
     nnmax = int(tpar.get_pixel_count_bounds()[1])
+    # Room for every target the window can hold: each has at least nnmin pixels
+    # of its own. A fixed 10000 used to cut dense images off there, silently,
+    # keeping the top of the image (np.empty commits only the pages written).
+    max_targets = max(1, (xmax - xmin) * (ymax - ymin) // max(nnmin, 1))
     n, xs, ys, ns, nxs, nys, sumgs = cast(Any, targ_rec_fast)(
         img_u8,
         img0,
         gvthres=int(tpar.get_grey_thresholds()[cam]),
         discont=int(tpar.get_max_discontinuity()),
-        nnmin=int(tpar.get_pixel_count_bounds()[0]),
+        nnmin=nnmin,
         nnmax=nnmax,
         nxmin=int(tpar.get_xsize_bounds()[0]),
         nxmax=int(tpar.get_xsize_bounds()[1]),
@@ -188,7 +193,7 @@ def target_recognition(img, tpar, cam, cpar, subrange_x=None, subrange_y=None):
         ymin=int(ymin),
         xmax=int(xmax),
         ymax=int(ymax),
-        max_targets=10000,
+        max_targets=max_targets,
     )
 
     if n == 0:

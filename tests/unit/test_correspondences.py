@@ -120,11 +120,11 @@ class TestPairwiseMatching:
         frm = generate_test_set(calib, cpar, vpar)
         corrected = correct_frame(frm, calib, cpar, 0.0001)
 
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr = allocate_adjacency_arrays(
+        p1_arr, n_arr, off_arr = allocate_adjacency_arrays(
             cpar.num_cams, frm.num_targets
         )
-        match_pairs(
-            p1_arr, n_arr, p2_arr, corr_arr, dist_arr, corrected, frm, vpar, cpar, calib
+        p2_arr, corr_arr, dist_arr = match_pairs(
+            p1_arr, n_arr, off_arr, corrected, frm, vpar, cpar, calib
         )
 
         for cam in range(cpar.num_cams - 1):
@@ -137,7 +137,7 @@ class TestPairwiseMatching:
 
                     found = False
                     for cand_idx in range(n_arr[cam, subcam, part]):
-                        p2_idx = p2_arr[cam, subcam, part, cand_idx]
+                        p2_idx = p2_arr[off_arr[cam, subcam, part] + cand_idx]
                         if p2_idx < 0 or p2_idx >= len(corrected[subcam]):
                             continue
                         if corrected[subcam][p2_idx].pnr == correct_pnr:
@@ -161,11 +161,11 @@ class TestFourCameraMatching:
         frm = generate_test_set(calib, cpar, vpar)
         corrected = correct_frame(frm, calib, cpar, 0.0001)
 
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr = allocate_adjacency_arrays(
+        p1_arr, n_arr, off_arr = allocate_adjacency_arrays(
             cpar.num_cams, frm.num_targets
         )
-        match_pairs(
-            p1_arr, n_arr, p2_arr, corr_arr, dist_arr, corrected, frm, vpar, cpar, calib
+        p2_arr, corr_arr, dist_arr = match_pairs(
+            p1_arr, n_arr, off_arr, corrected, frm, vpar, cpar, calib
         )
 
         import numpy as np
@@ -175,6 +175,7 @@ class TestFourCameraMatching:
         matched = four_camera_matching(
             p1_arr,
             n_arr,
+            off_arr,
             p2_arr,
             corr_arr,
             dist_arr,
@@ -207,11 +208,11 @@ class TestThreeCameraMatching:
             targ.sumg = 0
 
         corrected = correct_frame(frm, calib, cpar, 0.0001)
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr = allocate_adjacency_arrays(
+        p1_arr, n_arr, off_arr = allocate_adjacency_arrays(
             cpar.num_cams, frm.num_targets
         )
-        match_pairs(
-            p1_arr, n_arr, p2_arr, corr_arr, dist_arr, corrected, frm, vpar, cpar, calib
+        p2_arr, corr_arr, dist_arr = match_pairs(
+            p1_arr, n_arr, off_arr, corrected, frm, vpar, cpar, calib
         )
 
         import numpy as np
@@ -223,6 +224,7 @@ class TestThreeCameraMatching:
         matched = three_camera_matching(
             p1_arr,
             n_arr,
+            off_arr,
             p2_arr,
             corr_arr,
             dist_arr,
@@ -254,11 +256,11 @@ class TestTwoCameraMatching:
 
         cpar.num_cams = 2
         corrected = correct_frame(frm, calib, cpar, 0.0001)
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr = allocate_adjacency_arrays(
+        p1_arr, n_arr, off_arr = allocate_adjacency_arrays(
             cpar.num_cams, frm.num_targets
         )
-        match_pairs(
-            p1_arr, n_arr, p2_arr, corr_arr, dist_arr, corrected, frm, vpar, cpar, calib
+        p2_arr, corr_arr, dist_arr = match_pairs(
+            p1_arr, n_arr, off_arr, corrected, frm, vpar, cpar, calib
         )
 
         import numpy as np
@@ -270,6 +272,7 @@ class TestTwoCameraMatching:
         matched = consistent_pair_matching(
             p1_arr,
             n_arr,
+            off_arr,
             p2_arr,
             corr_arr,
             dist_arr,

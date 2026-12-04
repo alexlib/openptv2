@@ -65,6 +65,46 @@ ADD_PART_K = 3.0
 PRIO_ADDED_K = 2
 
 
+@cython.ccall
+@cython.inline
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.nogil
+@cython.exceptval(check=False)
+def _register_link_candidate(
+    path_decis: cython.double[:, ::1],
+    path_linkdecis: cython.int[:, ::1],
+    path_inlist: cython.int[:],
+    h: cython.int,
+    rr: cython.double,
+    cand: cython.int,
+) -> cython.int:
+    """Add link candidate `cand` with score `rr` (lower is better) to particle h.
+
+    The list holds POSI_K. When it is full, `cand` replaces the worst one if it
+    is better: the best POSI_K are kept, not the first POSI_K as before, which
+    the loser retry (it falls back on the whole list) could see (liboptv 9cb3efb
+    keeps the best too). Up to POSI_K candidates nothing changes. Returns the
+    number in the list.
+    """
+    inlist: cython.int = path_inlist[h]
+    worst: cython.int
+    k: cython.int
+    if inlist < POSI_K:
+        path_decis[h, inlist] = rr
+        path_linkdecis[h, inlist] = cand
+        path_inlist[h] = inlist + 1
+        return inlist + 1
+    worst = 0
+    for k in range(1, POSI_K):
+        if path_decis[h, k] > path_decis[h, worst]:
+            worst = k
+    if rr < path_decis[h, worst]:
+        path_decis[h, worst] = rr
+        path_linkdecis[h, worst] = cand
+    return inlist
+
+
 @cython.cfunc
 @cython.inline
 @cython.boundscheck(False)
@@ -202,7 +242,6 @@ def _trackcorr_particle_fast(
     d43: cython.double
     dl: cython.double
     rr: cython.double
-    inlist: cython.int
     quali: cython.int
     in_volume: cython.int
     idx_add: cython.int
@@ -673,11 +712,9 @@ def _trackcorr_particle_fast(
                                 app_term = -app_term
                             rr += app_weight * app_term / (app_h + app_c + 1.0)
 
-                        inlist = path_inlist_1[h]
-                        if inlist < POSI_K:
-                            path_decis_1[h, inlist] = rr
-                            path_linkdecis_1[h, inlist] = ftnr_mm
-                            path_inlist_1[h] = inlist + 1
+                        _register_link_candidate(
+                            path_decis_1, path_linkdecis_1, path_inlist_1, h, rr, ftnr_mm
+                        )
 
         # --- assess_new_position for X[5] in frame 3 ---
         quali = assess_new_position_fast_nogil(
@@ -772,11 +809,9 @@ def _trackcorr_particle_fast(
                             app_term = -app_term
                         rr += app_weight * app_term / (app_h + app_c + 1.0)
 
-                    inlist = path_inlist_1[h]
-                    if inlist < POSI_K:
-                        path_decis_1[h, inlist] = rr
-                        path_linkdecis_1[h, inlist] = ftnr_mm
-                        path_inlist_1[h] = inlist + 1
+                    _register_link_candidate(
+                        path_decis_1, path_linkdecis_1, path_inlist_1, h, rr, ftnr_mm
+                    )
 
                     if add_flag:
                         claimed_ok = 1
@@ -868,11 +903,9 @@ def _trackcorr_particle_fast(
                             app_term = -app_term
                         rr += app_weight * app_term / (app_h + app_c + 1.0)
 
-                    inlist = path_inlist_1[h]
-                    if inlist < POSI_K:
-                        path_decis_1[h, inlist] = rr
-                        path_linkdecis_1[h, inlist] = ftnr_mm
-                        path_inlist_1[h] = inlist + 1
+                    _register_link_candidate(
+                        path_decis_1, path_linkdecis_1, path_inlist_1, h, rr, ftnr_mm
+                    )
 
     # --- add_particle to frame 2 if no links found ---
     if add_flag:
@@ -1434,11 +1467,9 @@ def trackcorr_loop_fast(
         h = added_h_2[idx_add]
         np2 = num_parts_2[0]
         if np2 < path_x_2.shape[0]:
-            inlist = path_inlist_1[h]
-            if inlist < POSI_K:
-                path_decis_1[h, inlist] = added_rr_2[idx_add]
-                path_linkdecis_1[h, inlist] = np2
-                path_inlist_1[h] = inlist + 1
+            _register_link_candidate(
+                path_decis_1, path_linkdecis_1, path_inlist_1, h, added_rr_2[idx_add], np2
+            )
 
             path_x_2[np2, 0] = added_x_2[idx_add, 0]
             path_x_2[np2, 1] = added_x_2[idx_add, 1]
@@ -1795,11 +1826,9 @@ def trackback_loop_fast(
                         dl = (d13 + d01) * 0.5
                         rr = (dl / lmax + acc / dacc + angle / dangle) / quali
 
-                        inlist = path_inlist_1[h]
-                        if inlist < POSI_K:
-                            path_decis_1[h, inlist] = rr
-                            path_linkdecis_1[h, inlist] = ftnr_i
-                            path_inlist_1[h] = inlist + 1
+                        _register_link_candidate(
+                            path_decis_1, path_linkdecis_1, path_inlist_1, h, rr, ftnr_i
+                        )
 
                 i += 1
 
@@ -1904,11 +1933,9 @@ def trackback_loop_fast(
                             rr = (dl / lmax + acc / dacc + angle / dangle) / quali
 
                             np2 = num_parts_2[0]
-                            inlist = path_inlist_1[h]
-                            if inlist < POSI_K:
-                                path_decis_1[h, inlist] = rr
-                                path_linkdecis_1[h, inlist] = np2
-                                path_inlist_1[h] = inlist + 1
+                            _register_link_candidate(
+                                path_decis_1, path_linkdecis_1, path_inlist_1, h, rr, np2
+                            )
 
                             path_x_2[np2, 0] = X[3, 0]
                             path_x_2[np2, 1] = X[3, 1]

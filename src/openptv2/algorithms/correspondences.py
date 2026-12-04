@@ -15,9 +15,59 @@ from functools import partial
 import cython
 import numpy as np
 
+if cython.compiled:
+    from cython.cimports.libc.math import fabs as c_fabs
+    from cython.cimports.libc.math import sqrt as c_sqrt
+else:
+    from math import fabs as c_fabs
+    from math import sqrt as c_sqrt
+
 from .epi import MAXCAND
 
 NMAX = 20240
+
+#: Epipolar candidates kept per target and camera pair (see set_candidate_limit).
+_candidate_limit = MAXCAND
+
+
+def set_candidate_limit(n):
+    """Keep at most ``n`` epipolar candidates per target and camera pair: the
+    best ``n`` by corr/dist (closeness to the epipolar line and similarity of
+    size and brightness). ``None`` keeps all. Default 200 (``MAXCAND``).
+
+    Until 2026-12 the list was cut at the 200th candidate in x order, whatever
+    its quality, so the true partner could be the one dropped.
+
+    ``n`` is at least 2: a target left with one candidate would be taken for an
+    unambiguous match by the pair stage. A low limit loses particles (liboptv
+    measured 0.802 of the particles found with 50, against 0.911 with 200 or no
+    limit, 142,000 targets per camera, 1 px band).
+
+    Why not ``None`` by default: the 4-camera search costs about the product
+    of the list lengths, so without a limit an over-wide band can make a frame
+    take hours, and liboptv found no particle more without the limit than with
+    the best 200. Reconsider no limit when the warning that lists reached the
+    limit is common on well-calibrated data, and a sample of frames run with
+    ``set_candidate_limit(None)`` finds clearly more particles: then the true
+    partner is ranked low by corr/dist (e.g. a systematic calibration error puts
+    it farther from the line than the ghosts), and the ranking, not the limit,
+    is the problem to look at next. See
+    docs/plans/2026-12-04-beyond-20k-targets.md, item 3.
+    """
+    global _candidate_limit
+    if n is not None:
+        n = int(n)
+        if n < 2:
+            raise ValueError(
+                f"candidate limit must be at least 2 or None, got {n}: a target left "
+                "with one candidate would be taken for an unambiguous match"
+            )
+    _candidate_limit = n
+
+
+def get_candidate_limit():
+    """The epipolar candidate limit in use (None: no limit)."""
+    return _candidate_limit
 #: Initial rows of the candidate buffer per camera. The buffer holds every candidate match a stage finds before the
 #: best ones are taken; with a wide epipolar band (criteria.eps0) and dense seeding a frame can need far more rows
 #: than this, so a stage that fills it is run again on a buffer twice as large (see ``_run_matching_stage``).
@@ -113,17 +163,25 @@ def quicksort_coord2d_x(crd):
 # ---------------------------------------------------------------------------
 # Flat-array adjacency storage
 #
-# Instead of a Python list-of-lists-of-Correspond-objects we use 5
-# contiguous typed arrays indexed by (c1, c2, i[, j]):
+# Instead of a Python list-of-lists-of-Correspond-objects we use contiguous
+# typed arrays. Per target (c1, c2, i):
 #
 #   p1_arr[c1, c2, i]   — p1 of the i-th target in camera c1 w.r.t. c2
 #   n_arr[c1, c2, i]    — number of candidate matches for that target
-#   p2_arr[c1, c2, i, j]   — candidate target index in camera c2
-#   corr_arr[c1, c2, i, j] — correlation value
-#   dist_arr[c1, c2, i, j] — distance (tolerance)
+#   off_arr[c1, c2, i]  — where its candidates start in the flat arrays below
+#
+# and per candidate, j = 0 .. n_arr[c1, c2, i] - 1, at k = off_arr[c1, c2, i] + j:
+#
+#   p2_arr[k]   — candidate target index in camera c2
+#   corr_arr[k] — correlation value
+#   dist_arr[k] — distance (tolerance)
+#
+# The candidates are stored as found (CSR layout), so memory follows their
+# number. They used to sit in (num_cams, num_cams, max_targets, MAXCAND + 1)
+# arrays, 201 slots per target whatever was found: about 24 KB per target in
+# use for 4 cameras, 3.4 GB at 142,000 targets.
 #
 # Only the upper triangle (c1 < c2) is used, matching the original C code.
-# Dimensions are (num_cams, num_cams, max_targets[, MAXCAND]).
 # ---------------------------------------------------------------------------
 
 
@@ -136,20 +194,15 @@ def allocate_adjacency_arrays(num_cams: cython.int, target_counts):
         target_counts: per-camera target count (length num_cams).
 
     Returns:
-        Tuple (p1_arr, n_arr, p2_arr, corr_arr, dist_arr).
+        Tuple (p1_arr, n_arr, off_arr). The candidates themselves come from
+        :func:`match_pairs`, which fills n_arr and off_arr.
     """
     max_targets = max(target_counts)
     tc_view = np.asarray(target_counts, dtype=np.int32)
 
     p1_arr = np.full((num_cams, num_cams, max_targets), -1, dtype=np.int32)
     n_arr = np.zeros((num_cams, num_cams, max_targets), dtype=np.int32)
-    p2_arr = np.zeros((num_cams, num_cams, max_targets, MAXCAND + 1), dtype=np.int32)
-    corr_arr = np.zeros(
-        (num_cams, num_cams, max_targets, MAXCAND + 1), dtype=np.float64
-    )
-    dist_arr = np.zeros(
-        (num_cams, num_cams, max_targets, MAXCAND + 1), dtype=np.float64
-    )
+    off_arr = np.zeros((num_cams, num_cams, max_targets), dtype=np.int64)
 
     c1: cython.int
     c2: cython.int
@@ -159,7 +212,7 @@ def allocate_adjacency_arrays(num_cams: cython.int, target_counts):
             for i in range(tc_view[c1]):
                 p1_arr[c1, c2, i] = i
 
-    return p1_arr, n_arr, p2_arr, corr_arr, dist_arr
+    return p1_arr, n_arr, off_arr
 
 
 # ---------------------------------------------------------------------------
@@ -167,20 +220,31 @@ def allocate_adjacency_arrays(num_cams: cython.int, target_counts):
 # ---------------------------------------------------------------------------
 
 
+@cython.cfunc
+@cython.inline
+@cython.exceptval(check=False)
+def _cand_quality(corr: cython.double, dist: cython.double) -> cython.double:
+    """corr/dist, the order in which candidates are kept; on the line is best."""
+    if dist > 0.0:
+        return corr / dist
+    return 1e308
+
+
 def _build_adjacency_for_pair(
     i1: cython.int,
     i2: cython.int,
     n_arr,
-    p2_arr,
-    corr_arr,
-    dist_arr,
     corrected,
     frm,
     vpar,
     cpar,
     calib,
 ):
-    """Build adjacency entries for one camera pair into flat arrays.
+    """Build adjacency entries for one camera pair.
+
+    Fills n_arr[i1, i2, :] and returns ``(off, p2, corr, dist)`` for this pair:
+    the candidates of target i are p2[off[i] : off[i] + n_arr[i1, i2, i]], in the
+    order found. The buffers grow as needed (see the CSR note above).
 
     Module-level for compatibility with ThreadPoolExecutor.
 
@@ -201,8 +265,9 @@ def _build_adjacency_for_pair(
     n1: cython.int = frm.num_targets[i1]
     n2: cython.int = frm.num_targets[i2]
 
+    off_np = np.zeros(max(n1, 0), dtype=np.int64)
     if n1 == 0 or n2 == 0:
-        return i1, i2
+        return off_np, np.empty(0, np.int32), np.empty(0, np.float64), np.empty(0, np.float64)
 
     # ------------------------------------------------------------------ #
     # Build SoA views of cam1 and cam2 corrected coordinates once.        #
@@ -273,24 +338,72 @@ def _build_adjacency_for_pair(
     cny: cython.double = vpar.cny
     csumg: cython.double = vpar.csumg
 
-    # Pre-allocated scratch arrays for candidate output (reused per target)
-    _cand_pnr = np.empty(MAXCAND + 1, dtype=np.int32)
-    _cand_tol = np.empty(MAXCAND + 1, dtype=np.float64)
-    _cand_corr = np.empty(MAXCAND + 1, dtype=np.float64)
+    # Candidates of this pair, as found; they grow by doubling
+    lim: cython.longlong = -1 if _candidate_limit is None else _candidate_limit
+    cap: cython.longlong = max(16, 4 * n1)
+    p2_np = np.empty(cap, dtype=np.int32)
+    corr_np = np.empty(cap, dtype=np.float64)
+    dist_np = np.empty(cap, dtype=np.float64)
+    off_v: cython.longlong[:] = off_np
+    p2_v: cython.int[:] = p2_np
+    corr_v: cython.double[:] = corr_np
+    dist_v: cython.double[:] = dist_np
+    pos: cython.longlong = 0
+
+    # Typed views for the loop below: on plain arrays every element access
+    # went through Python, which made this search the slowest part of
+    # matching at high target counts.
+    src_n = np.empty(n1, dtype=np.float64)
+    src_nx = np.empty(n1, dtype=np.float64)
+    src_ny = np.empty(n1, dtype=np.float64)
+    src_sumg = np.empty(n1, dtype=np.float64)
+    for ii in range(n1):
+        if src_x[ii] == PT_UNUSED:  # skipped in the loop; its pnr may be no index
+            src_n[ii] = src_nx[ii] = src_ny[ii] = src_sumg[ii] = 0.0
+            continue
+        t1 = frm.targets[i1][src_pnr[ii]]
+        src_n[ii] = t1.n
+        src_nx[ii] = t1.nx
+        src_ny[ii] = t1.ny
+        src_sumg[ii] = t1.sumg
+    sx_v: cython.double[:] = src_x
+    sn_v: cython.double[:] = src_n
+    snx_v: cython.double[:] = src_nx
+    sny_v: cython.double[:] = src_ny
+    ssumg_v: cython.double[:] = src_sumg
+    dx_v: cython.double[:] = dst_x
+    dy_v: cython.double[:] = dst_y
+    tn_v: cython.double[:] = targ2_n
+    tnx_v: cython.double[:] = targ2_nx
+    tny_v: cython.double[:] = targ2_ny
+    tsumg_v: cython.double[:] = targ2_sumg
+    xmin_v: cython.double[:] = np.ascontiguousarray(xmin_all, dtype=np.float64)
+    ymin_v: cython.double[:] = np.ascontiguousarray(ymin_all, dtype=np.float64)
+    xmax_v: cython.double[:] = np.ascontiguousarray(xmax_all, dtype=np.float64)
+    ymax_v: cython.double[:] = np.ascontiguousarray(ymax_all, dtype=np.float64)
 
     i: cython.int
     j: cython.int
     lo: cython.int
     count: cython.int
+    start: cython.longlong
+    worst: cython.longlong
+    k: cython.longlong
+    q: cython.double
+    q_worst: cython.double
+    over: cython.bint
 
     for i in range(n1):
-        if src_x[i] == PT_UNUSED:
+        off_v[i] = pos
+        start = pos
+        over = False
+        if sx_v[i] == PT_UNUSED:
             continue
 
-        xa: cython.double = xmin_all[i]
-        ya: cython.double = ymin_all[i]
-        xb: cython.double = xmax_all[i]
-        yb: cython.double = ymax_all[i]
+        xa: cython.double = xmin_v[i]
+        ya: cython.double = ymin_v[i]
+        xb: cython.double = xmax_v[i]
+        yb: cython.double = ymax_v[i]
 
         # Compute slope before any swapping (mirrors find_candidate)
         if xa == xb:
@@ -307,37 +420,37 @@ def _build_adjacency_for_pair(
         if xb <= xmin_c or xa >= xmax_c or yb <= ymin_c or ya >= ymax_c:
             continue
 
-        sqrt_m2_1: cython.double = np.sqrt(m_line * m_line + 1.0)
+        sqrt_m2_1: cython.double = c_sqrt(m_line * m_line + 1.0)
 
         # Binary-search for x-range start (replaces manual bisection)
-        lo = _bisect_left(dst_x, n2, xa - eps)
+        lo = _bisect_left(dx_v, n2, xa - eps)
 
-        n_i: cython.double = frm.targets[i1][src_pnr[i]].n
-        nx_i: cython.double = frm.targets[i1][src_pnr[i]].nx
-        ny_i: cython.double = frm.targets[i1][src_pnr[i]].ny
-        sumg_i: cython.double = frm.targets[i1][src_pnr[i]].sumg
+        n_i: cython.double = sn_v[i]
+        nx_i: cython.double = snx_v[i]
+        ny_i: cython.double = sny_v[i]
+        sumg_i: cython.double = ssumg_v[i]
 
         count = 0
         for j in range(lo, n2):
-            xj: cython.double = dst_x[j]
+            xj: cython.double = dx_v[j]
             if xj > xb + eps:
                 break
 
-            yj: cython.double = dst_y[j]
+            yj: cython.double = dy_v[j]
             if yj <= ya - eps or yj >= yb + eps:
                 continue
             if xj <= xa - eps or xj >= xb + eps:
                 continue
 
-            d: cython.double = abs((yj - m_line * xj - b_line) / sqrt_m2_1)
+            d: cython.double = c_fabs((yj - m_line * xj - b_line) / sqrt_m2_1)
             if d >= eps:
                 continue
 
             # Quality ratios (same logic as _quality_ratio in epi.py)
-            n2_j: cython.double = targ2_n[j]
-            nx2_j: cython.double = targ2_nx[j]
-            ny2_j: cython.double = targ2_ny[j]
-            sumg2_j: cython.double = targ2_sumg[j]
+            n2_j: cython.double = tn_v[j]
+            nx2_j: cython.double = tnx_v[j]
+            ny2_j: cython.double = tny_v[j]
+            sumg2_j: cython.double = tsumg_v[j]
 
             qn: cython.double = (n_i / n2_j) if n_i < n2_j else (n2_j / n_i)
             qnx: cython.double = (nx_i / nx2_j) if nx_i < nx2_j else (nx2_j / nx_i)
@@ -347,18 +460,47 @@ def _build_adjacency_for_pair(
             if qn < cn or qnx < cnx or qny < cny or qsumg <= csumg:
                 continue
 
-            if count >= MAXCAND:
-                break
-
             corr: cython.double = (4.0 * qsumg + 2.0 * qn + qnx + qny) * (sumg_i + sumg2_j)
-            p2_arr[i1, i2, i, count] = j
-            corr_arr[i1, i2, i, count] = corr
-            dist_arr[i1, i2, i, count] = d
+            if lim >= 0 and count >= lim:
+                # Full: this one replaces the worst kept one if it is better
+                # by corr/dist (lower distance to the line wins); ties keep
+                # the earlier one. See set_candidate_limit.
+                over = True
+                worst = start
+                q_worst = _cand_quality(corr_v[start], dist_v[start])
+                for k in range(start + 1, start + count):
+                    q = _cand_quality(corr_v[k], dist_v[k])
+                    if q < q_worst:
+                        q_worst = q
+                        worst = k
+                if _cand_quality(corr, d) > q_worst:
+                    p2_v[worst] = j
+                    corr_v[worst] = corr
+                    dist_v[worst] = d
+                continue
+            if pos == cap:
+                cap *= 2
+                p2_np = np.concatenate([p2_np, np.empty_like(p2_np)])
+                corr_np = np.concatenate([corr_np, np.empty_like(corr_np)])
+                dist_np = np.concatenate([dist_np, np.empty_like(dist_np)])
+                p2_v = p2_np
+                corr_v = corr_np
+                dist_v = dist_np
+            p2_v[pos] = j
+            corr_v[pos] = corr
+            dist_v[pos] = d
+            pos += 1
             count += 1
 
+        if over:
+            # back to x order, the order the matchers visit candidates in
+            order = np.argsort(p2_np[start:pos], kind="stable")
+            p2_np[start:pos] = p2_np[start:pos][order]
+            corr_np[start:pos] = corr_np[start:pos][order]
+            dist_np[start:pos] = dist_np[start:pos][order]
         n_arr[i1, i2, i] = count
 
-    return i1, i2
+    return off_np, p2_np[:pos], corr_np[:pos], dist_np[:pos]
 
 
 # ---------------------------------------------------------------------------
@@ -368,41 +510,34 @@ def _build_adjacency_for_pair(
 
 @cython.ccall
 @cython.locals(num_cams=cython.int, i1=cython.int, i2=cython.int)
-def match_pairs(
-    p1_arr, n_arr, p2_arr, corr_arr, dist_arr, corrected, frm, vpar, cpar, calib
-):
+def match_pairs(p1_arr, n_arr, off_arr, corrected, frm, vpar, cpar, calib):
     """Build pairwise adjacency for all camera pairs.
 
     Args:
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr: flat adjacency arrays
-            (from allocate_adjacency_arrays).
+        p1_arr, n_arr, off_arr: per-target arrays (from allocate_adjacency_arrays);
+            n_arr and off_arr are filled here.
         corrected: per-camera x-sorted Coord2d arrays.
         frm: Frame object with targets and num_targets.
         vpar: VolumePar.
         cpar: ControlPar.
         calib: list of Calibration objects.
+
+    Returns:
+        (p2_arr, corr_arr, dist_arr): the candidates of all pairs, flat; those of
+        target i of camera c1 in camera c2 start at off_arr[c1, c2, i].
     """
     num_cams = cpar.num_cams
 
     pairs = [(i1, i2) for i1 in range(num_cams - 1) for i2 in range(i1 + 1, num_cams)]
+    found = {}
 
     if len(pairs) <= 1:
         # Sequential for 2 cameras
         for i1, i2 in pairs:
-            _build_adjacency_for_pair(
-                i1,
-                i2,
-                n_arr,
-                p2_arr,
-                corr_arr,
-                dist_arr,
-                corrected,
-                frm,
-                vpar,
-                cpar,
-                calib,
+            found[i1, i2] = _build_adjacency_for_pair(
+                i1, i2, n_arr, corrected, frm, vpar, cpar, calib
             )
-        return
+        return _join_pairs(pairs, found, off_arr)
 
     # Multi-threaded: each camera pair is independent. Uses the shared,
     # process-wide pool (openptv2.thread_pool) instead of opening a fresh
@@ -416,41 +551,49 @@ def match_pairs(
     pool = get_executor()
     futures = {
         pool.submit(
-            _build_adjacency_for_pair,
-            i1,
-            i2,
-            n_arr,
-            p2_arr,
-            corr_arr,
-            dist_arr,
-            corrected,
-            frm,
-            vpar,
-            cpar,
-            calib,
+            _build_adjacency_for_pair, i1, i2, n_arr, corrected, frm, vpar, cpar, calib
         ): (i1, i2)
         for i1, i2 in pairs
     }
     try:
         for future in as_completed(futures):
-            future.result()  # propagate exceptions
+            found[futures[future]] = future.result()  # propagates exceptions
     except BaseException:
         # Unlike the removed `with ThreadPoolExecutor() as pool:`, this pool
         # is shared and outlives this call, so it won't wait for stragglers
         # on its own. Cancel what hasn't started and wait for what has,
-        # so nothing keeps writing into n_arr/p2_arr/corr_arr/dist_arr after
-        # we've raised (a caller retrying or reusing those buffers would
-        # otherwise race with them).
+        # so nothing keeps writing into n_arr after we've raised (a caller
+        # retrying or reusing it would otherwise race with them).
         for f in futures:
             f.cancel()
         wait(futures)
         raise
+    return _join_pairs(pairs, found, off_arr)
+
+
+def _join_pairs(pairs, found, off_arr):
+    """Put the candidates of each pair one after the other, in pair order, and
+    point off_arr at them."""
+    total = sum(len(found[pair][1]) for pair in pairs)
+    p2_arr = np.empty(total, dtype=np.int32)
+    corr_arr = np.empty(total, dtype=np.float64)
+    dist_arr = np.empty(total, dtype=np.float64)
+    base = 0
+    for i1, i2 in pairs:
+        off, p2, corr, dist = found[i1, i2]
+        m = len(p2)
+        p2_arr[base : base + m] = p2
+        corr_arr[base : base + m] = corr
+        dist_arr[base : base + m] = dist
+        off_arr[i1, i2, : len(off)] = off + base
+        base += m
+    return p2_arr, corr_arr, dist_arr
 
 
 # ---------------------------------------------------------------------------
 # Clique-finding — flat-array versions of the original C matching functions.
 #
-# All indexing like  p2_arr[c1, c2, i, j]  compiles to direct C pointer
+# All indexing like  p2_arr[off_arr[c1, c2, i] + j]  compiles to direct C pointer
 # arithmetic when this module is compiled via Cython.
 # ---------------------------------------------------------------------------
 
@@ -477,9 +620,10 @@ def match_pairs(
 def four_camera_matching(
     p1_arr: cython.int[:, :, :],
     n_arr: cython.int[:, :, :],
-    p2_arr: cython.int[:, :, :, :],
-    corr_arr: cython.double[:, :, :, :],
-    dist_arr: cython.double[:, :, :, :],
+    off_arr: cython.longlong[:, :, :],
+    p2_arr: cython.int[:],
+    corr_arr: cython.double[:],
+    dist_arr: cython.double[:],
     base_target_count: cython.int,
     accept_corr: cython.double,
     scratch_p: cython.int[:, :],
@@ -488,11 +632,11 @@ def four_camera_matching(
 ) -> cython.int:
     """Find consistent 4-camera correspondences (quadruplets).
 
-    Access is  p2_arr[c1, c2, i, j]  = direct C pointer dereference when
+    Access is  p2_arr[off_arr[c1, c2, i] + j]  = direct C pointer dereference when
     compiled, versus  lists[c1][c2][i].p2[j]  = 6 Python operations before.
 
     Args:
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr: flat adjacency arrays.
+        p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr: flat adjacency arrays.
         base_target_count: number of targets in camera 0.
         accept_corr: minimum acceptable correlation.
         scratch: output NTupel list.
@@ -511,15 +655,15 @@ def four_camera_matching(
         n_01_i: cython.int = n_arr[0, 1, i]
         n_02_i: cython.int = n_arr[0, 2, i]
         n_03_i: cython.int = n_arr[0, 3, i]
-        p2_01_i: cython.int[:] = p2_arr[0, 1, i]
-        c01_i: cython.double[:] = corr_arr[0, 1, i]
-        d01_i: cython.double[:] = dist_arr[0, 1, i]
-        p2_02_i: cython.int[:] = p2_arr[0, 2, i]
-        c02_i: cython.double[:] = corr_arr[0, 2, i]
-        d02_i: cython.double[:] = dist_arr[0, 2, i]
-        p2_03_i: cython.int[:] = p2_arr[0, 3, i]
-        c03_i: cython.double[:] = corr_arr[0, 3, i]
-        d03_i: cython.double[:] = dist_arr[0, 3, i]
+        p2_01_i: cython.int[:] = p2_arr[off_arr[0, 1, i] : off_arr[0, 1, i] + n_arr[0, 1, i]]
+        c01_i: cython.double[:] = corr_arr[off_arr[0, 1, i] : off_arr[0, 1, i] + n_arr[0, 1, i]]
+        d01_i: cython.double[:] = dist_arr[off_arr[0, 1, i] : off_arr[0, 1, i] + n_arr[0, 1, i]]
+        p2_02_i: cython.int[:] = p2_arr[off_arr[0, 2, i] : off_arr[0, 2, i] + n_arr[0, 2, i]]
+        c02_i: cython.double[:] = corr_arr[off_arr[0, 2, i] : off_arr[0, 2, i] + n_arr[0, 2, i]]
+        d02_i: cython.double[:] = dist_arr[off_arr[0, 2, i] : off_arr[0, 2, i] + n_arr[0, 2, i]]
+        p2_03_i: cython.int[:] = p2_arr[off_arr[0, 3, i] : off_arr[0, 3, i] + n_arr[0, 3, i]]
+        c03_i: cython.double[:] = corr_arr[off_arr[0, 3, i] : off_arr[0, 3, i] + n_arr[0, 3, i]]
+        d03_i: cython.double[:] = dist_arr[off_arr[0, 3, i] : off_arr[0, 3, i] + n_arr[0, 3, i]]
 
         for j in range(n_01_i):
             p2 = p2_01_i[j]
@@ -529,12 +673,12 @@ def four_camera_matching(
             # Rows depending only on p2 — hoisted out of the k/l loops
             n_12_p2: cython.int = n_arr[1, 2, p2]
             n_13_p2: cython.int = n_arr[1, 3, p2]
-            p2_12_p2: cython.int[:] = p2_arr[1, 2, p2]
-            c12_p2: cython.double[:] = corr_arr[1, 2, p2]
-            d12_p2: cython.double[:] = dist_arr[1, 2, p2]
-            p2_13_p2: cython.int[:] = p2_arr[1, 3, p2]
-            c13_p2: cython.double[:] = corr_arr[1, 3, p2]
-            d13_p2: cython.double[:] = dist_arr[1, 3, p2]
+            p2_12_p2: cython.int[:] = p2_arr[off_arr[1, 2, p2] : off_arr[1, 2, p2] + n_arr[1, 2, p2]]
+            c12_p2: cython.double[:] = corr_arr[off_arr[1, 2, p2] : off_arr[1, 2, p2] + n_arr[1, 2, p2]]
+            d12_p2: cython.double[:] = dist_arr[off_arr[1, 2, p2] : off_arr[1, 2, p2] + n_arr[1, 2, p2]]
+            p2_13_p2: cython.int[:] = p2_arr[off_arr[1, 3, p2] : off_arr[1, 3, p2] + n_arr[1, 3, p2]]
+            c13_p2: cython.double[:] = corr_arr[off_arr[1, 3, p2] : off_arr[1, 3, p2] + n_arr[1, 3, p2]]
+            d13_p2: cython.double[:] = dist_arr[off_arr[1, 3, p2] : off_arr[1, 3, p2] + n_arr[1, 3, p2]]
 
             for k in range(n_02_i):
                 p3 = p2_02_i[k]
@@ -543,22 +687,26 @@ def four_camera_matching(
 
                 # Rows depending only on p3 — hoisted out of the l loop
                 n_23_p3: cython.int = n_arr[2, 3, p3]
-                p2_23_p3: cython.int[:] = p2_arr[2, 3, p3]
-                c23_p3: cython.double[:] = corr_arr[2, 3, p3]
-                d23_p3: cython.double[:] = dist_arr[2, 3, p3]
+                p2_23_p3: cython.int[:] = p2_arr[off_arr[2, 3, p3] : off_arr[2, 3, p3] + n_arr[2, 3, p3]]
+                c23_p3: cython.double[:] = corr_arr[off_arr[2, 3, p3] : off_arr[2, 3, p3] + n_arr[2, 3, p3]]
+                d23_p3: cython.double[:] = dist_arr[off_arr[2, 3, p3] : off_arr[2, 3, p3] + n_arr[2, 3, p3]]
 
-                for target_idx in range(n_03_i):
-                    p4 = p2_03_i[target_idx]
-                    c03: cython.double = c03_i[target_idx]
-                    d03: cython.double = d03_i[target_idx]
+                # Whether p2 and p3 match each other doesn't depend on camera 4:
+                # ask before going over its candidates (liboptv 2b08c1b). A target
+                # is at most once in a candidate list, so the cliques and their
+                # order are the same as with this loop inside the camera-4 one.
+                for m in range(n_12_p2):
+                    p31 = p2_12_p2[m]
+                    if p3 != p31:
+                        continue
 
-                    corr_partial: cython.double = c01 + c02 + c03
-                    dist_partial: cython.double = d01 + d02 + d03
+                    for target_idx in range(n_03_i):
+                        p4 = p2_03_i[target_idx]
+                        c03: cython.double = c03_i[target_idx]
+                        d03: cython.double = d03_i[target_idx]
 
-                    for m in range(n_12_p2):
-                        p31 = p2_12_p2[m]
-                        if p3 != p31:
-                            continue
+                        corr_partial: cython.double = c01 + c02 + c03
+                        dist_partial: cython.double = d01 + d02 + d03
 
                         for n in range(n_13_p2):
                             p41 = p2_13_p2[n]
@@ -592,6 +740,7 @@ def four_camera_matching(
 def _four_camera_matching_fast_py(
     p1_arr,
     n_arr,
+    off_arr,
     p2_arr,
     corr_arr,
     dist_arr,
@@ -612,6 +761,7 @@ def _four_camera_matching_fast_py(
     :func:`four_camera_matching`.
     """
     n_arr_np = np.asarray(n_arr)
+    off_np = np.asarray(off_arr)
     p2_np = np.asarray(p2_arr)
     corr_np = np.asarray(corr_arr)
     dist_np = np.asarray(dist_arr)
@@ -620,18 +770,18 @@ def _four_camera_matching_fast_py(
     #   lookup12[p2] → {p3: m}   (cam1→cam2, where m is index into cands)
     #   lookup13[p2] → {p4: m}
     #   lookup23[p3] → {p4: o}
-    max_t = p2_np.shape[2]
+    max_t = n_arr_np.shape[2]
     lookup12 = [None] * max_t
     lookup13 = [None] * max_t
     lookup23 = [None] * max_t
 
     for p in range(max_t):
         n12 = int(n_arr_np[1, 2, p])
-        lookup12[p] = {int(p2_np[1, 2, p, m]): m for m in range(n12)}
+        lookup12[p] = {int(p2_np[off_np[1, 2, p] + m]): m for m in range(n12)}
         n13 = int(n_arr_np[1, 3, p])
-        lookup13[p] = {int(p2_np[1, 3, p, m]): m for m in range(n13)}
+        lookup13[p] = {int(p2_np[off_np[1, 3, p] + m]): m for m in range(n13)}
         n23 = int(n_arr_np[2, 3, p])
-        lookup23[p] = {int(p2_np[2, 3, p, o]): o for o in range(n23)}
+        lookup23[p] = {int(p2_np[off_np[2, 3, p] + o]): o for o in range(n23)}
 
     p1_np = np.asarray(p1_arr)
     matched = 0
@@ -644,31 +794,31 @@ def _four_camera_matching_fast_py(
         n03 = int(n_arr_np[0, 3, i])
 
         for j in range(n01):
-            p2 = int(p2_np[0, 1, i, j])
-            c01 = corr_np[0, 1, i, j]
-            d01 = dist_np[0, 1, i, j]
+            p2 = int(p2_np[off_np[0, 1, i] + j])
+            c01 = corr_np[off_np[0, 1, i] + j]
+            d01 = dist_np[off_np[0, 1, i] + j]
 
             lk12 = lookup12[p2]
             lk13 = lookup13[p2]
 
             for k in range(n02):
-                p3 = int(p2_np[0, 2, i, k])
-                c02 = corr_np[0, 2, i, k]
-                d02 = dist_np[0, 2, i, k]
+                p3 = int(p2_np[off_np[0, 2, i] + k])
+                c02 = corr_np[off_np[0, 2, i] + k]
+                d02 = dist_np[off_np[0, 2, i] + k]
 
                 m = lk12.get(p3)
                 if m is None:
                     continue
 
-                c12 = corr_np[1, 2, p2, m]
-                d12 = dist_np[1, 2, p2, m]
+                c12 = corr_np[off_np[1, 2, p2] + m]
+                d12 = dist_np[off_np[1, 2, p2] + m]
 
                 lk23 = lookup23[p3]
 
                 for target_idx in range(n03):
-                    p4 = int(p2_np[0, 3, i, target_idx])
-                    c03 = corr_np[0, 3, i, target_idx]
-                    d03 = dist_np[0, 3, i, target_idx]
+                    p4 = int(p2_np[off_np[0, 3, i] + target_idx])
+                    c03 = corr_np[off_np[0, 3, i] + target_idx]
+                    d03 = dist_np[off_np[0, 3, i] + target_idx]
 
                     n = lk13.get(p4)
                     if n is None:
@@ -678,10 +828,10 @@ def _four_camera_matching_fast_py(
                     if o is None:
                         continue
 
-                    c13 = corr_np[1, 3, p2, n]
-                    d13 = dist_np[1, 3, p2, n]
-                    c23 = corr_np[2, 3, p3, o]
-                    d23 = dist_np[2, 3, p3, o]
+                    c13 = corr_np[off_np[1, 3, p2] + n]
+                    d13 = dist_np[off_np[1, 3, p2] + n]
+                    c23 = corr_np[off_np[2, 3, p3] + o]
+                    d23 = dist_np[off_np[2, 3, p3] + o]
 
                     total_dist = d01 + d02 + d03 + d12 + d13 + d23
                     corr = (c01 + c02 + c03 + c12 + c13 + c23) / total_dist if total_dist != 0.0 else float("inf")
@@ -721,9 +871,10 @@ def _four_camera_matching_fast_py(
 def three_camera_matching(
     p1_arr: cython.int[:, :, :],
     n_arr: cython.int[:, :, :],
-    p2_arr: cython.int[:, :, :, :],
-    corr_arr: cython.double[:, :, :, :],
-    dist_arr: cython.double[:, :, :, :],
+    off_arr: cython.longlong[:, :, :],
+    p2_arr: cython.int[:],
+    corr_arr: cython.double[:],
+    dist_arr: cython.double[:],
     num_cams: cython.int,
     target_counts,
     accept_corr: cython.double,
@@ -746,9 +897,9 @@ def three_camera_matching(
 
                 # 1D views for (i1, i2, i) row
                 n_i1i2_i: cython.int = n_arr[i1, i2, i]
-                p2_i1i2_i: cython.int[:] = p2_arr[i1, i2, i]
-                c_i1i2_i: cython.double[:] = corr_arr[i1, i2, i]
-                d_i1i2_i: cython.double[:] = dist_arr[i1, i2, i]
+                p2_i1i2_i: cython.int[:] = p2_arr[off_arr[i1, i2, i] : off_arr[i1, i2, i] + n_arr[i1, i2, i]]
+                c_i1i2_i: cython.double[:] = corr_arr[off_arr[i1, i2, i] : off_arr[i1, i2, i] + n_arr[i1, i2, i]]
+                d_i1i2_i: cython.double[:] = dist_arr[off_arr[i1, i2, i] : off_arr[i1, i2, i] + n_arr[i1, i2, i]]
 
                 for j in range(n_i1i2_i):
                     p2 = p2_i1i2_i[j]
@@ -761,15 +912,15 @@ def three_camera_matching(
                     for i3 in range(i2 + 1, num_cams):
                         # 1D views for (i1, i3, i) row
                         n_i1i3_i: cython.int = n_arr[i1, i3, i]
-                        p2_i1i3_i: cython.int[:] = p2_arr[i1, i3, i]
-                        c_i1i3_i: cython.double[:] = corr_arr[i1, i3, i]
-                        d_i1i3_i: cython.double[:] = dist_arr[i1, i3, i]
+                        p2_i1i3_i: cython.int[:] = p2_arr[off_arr[i1, i3, i] : off_arr[i1, i3, i] + n_arr[i1, i3, i]]
+                        c_i1i3_i: cython.double[:] = corr_arr[off_arr[i1, i3, i] : off_arr[i1, i3, i] + n_arr[i1, i3, i]]
+                        d_i1i3_i: cython.double[:] = dist_arr[off_arr[i1, i3, i] : off_arr[i1, i3, i] + n_arr[i1, i3, i]]
 
                         # 1D views for (i2, i3, p2) row — invariant over k
                         n_i2i3_p2: cython.int = n_arr[i2, i3, p2]
-                        p2_i2i3_p2: cython.int[:] = p2_arr[i2, i3, p2]
-                        c_i2i3_p2: cython.double[:] = corr_arr[i2, i3, p2]
-                        d_i2i3_p2: cython.double[:] = dist_arr[i2, i3, p2]
+                        p2_i2i3_p2: cython.int[:] = p2_arr[off_arr[i2, i3, p2] : off_arr[i2, i3, p2] + n_arr[i2, i3, p2]]
+                        c_i2i3_p2: cython.double[:] = corr_arr[off_arr[i2, i3, p2] : off_arr[i2, i3, p2] + n_arr[i2, i3, p2]]
+                        d_i2i3_p2: cython.double[:] = dist_arr[off_arr[i2, i3, p2] : off_arr[i2, i3, p2] + n_arr[i2, i3, p2]]
 
                         for k in range(n_i1i3_i):
                             p3 = p2_i1i3_i[k]
@@ -820,9 +971,10 @@ def three_camera_matching(
 def consistent_pair_matching(
     p1_arr: cython.int[:, :, :],
     n_arr: cython.int[:, :, :],
-    p2_arr: cython.int[:, :, :, :],
-    corr_arr: cython.double[:, :, :, :],
-    dist_arr: cython.double[:, :, :, :],
+    off_arr: cython.longlong[:, :, :],
+    p2_arr: cython.int[:],
+    corr_arr: cython.double[:],
+    dist_arr: cython.double[:],
     num_cams: cython.int,
     target_counts,
     accept_corr: cython.double,
@@ -847,9 +999,9 @@ def consistent_pair_matching(
                     continue
 
                 # 1D view for (i1, i2, i) row — avoid 4D strided access
-                p2_row: cython.int[:] = p2_arr[i1, i2, i]
-                c_row: cython.double[:] = corr_arr[i1, i2, i]
-                d_row: cython.double[:] = dist_arr[i1, i2, i]
+                p2_row: cython.int[:] = p2_arr[off_arr[i1, i2, i] : off_arr[i1, i2, i] + n_arr[i1, i2, i]]
+                c_row: cython.double[:] = corr_arr[off_arr[i1, i2, i] : off_arr[i1, i2, i] + n_arr[i1, i2, i]]
+                d_row: cython.double[:] = dist_arr[off_arr[i1, i2, i] : off_arr[i1, i2, i] + n_arr[i1, i2, i]]
                 p2 = p2_row[0]
                 if p2 >= n_slots or tusage[i2, p2] > 0:
                     continue
@@ -1001,32 +1153,32 @@ def correct_frame(frm, calib, cpar, tol):
 # ---------------------------------------------------------------------------
 
 
-def _stage_four(p1_arr, n_arr, p2_arr, corr_arr, dist_arr, base_target_count, accept_corr, scratch_p, scratch_corr, scratch_size):
+def _stage_four(p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, base_target_count, accept_corr, scratch_p, scratch_corr, scratch_size):
     """Python-level entry of the 4-camera stage (the ``ccall`` functions cannot be passed around as objects)."""
     fcm = four_camera_matching if cython.compiled else _four_camera_matching_fast_py
     return fcm(
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr, base_target_count, accept_corr, scratch_p, scratch_corr, scratch_size
+        p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, base_target_count, accept_corr, scratch_p, scratch_corr, scratch_size
     )
 
 
 def _stage_three(
-    p1_arr, n_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
+    p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
     scratch_size, tusage,
 ):
     """Python-level entry of the 3-camera stage."""
     return three_camera_matching(
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
+        p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
         scratch_size, tusage,
     )
 
 
 def _stage_pair(
-    p1_arr, n_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
+    p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
     scratch_size, tusage,
 ):
     """Python-level entry of the 2-camera stage."""
     return consistent_pair_matching(
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
+        p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, num_cams, target_counts, accept_corr, scratch_p, scratch_corr,
         scratch_size, tusage,
     )
 
@@ -1180,7 +1332,7 @@ _saturation_warned = False
 
 
 def _warn_candidate_saturation(n_arr, calib, cpar):
-    """Warn once if epipolar candidate lists hit MAXCAND.
+    """Warn once if epipolar candidate lists reached the candidate limit.
 
     Saturation means some targets collect the maximum number of epipolar
     candidates, which makes the clique search combinatorially expensive and
@@ -1191,8 +1343,9 @@ def _warn_candidate_saturation(n_arr, calib, cpar):
     global _saturation_warned
     if _saturation_warned:
         return
+    limit = _candidate_limit if _candidate_limit is not None else MAXCAND
     n = np.asarray(n_arr)
-    saturated = int((n >= MAXCAND).sum())
+    saturated = int((n >= limit).sum())
     if saturated == 0:
         return
 
@@ -1206,8 +1359,9 @@ def _warn_candidate_saturation(n_arr, calib, cpar):
             folding.append(f"cam{cam + 1} (folds at r={r_fold:.2f} mm)")
 
     msg = (
-        f"{saturated} epipolar candidate lists hit MAXCAND={MAXCAND}; "
-        "correspondence matching will be slow and unreliable. This usually "
+        f"{saturated} epipolar candidate lists reached {limit} candidates"
+        + (" (the limit; the best by corr/dist are kept)" if _candidate_limit is not None else "")
+        + "; correspondence matching will be slow and unreliable. This usually "
         "indicates an over-fitted distortion model (.addpar)."
     )
     if folding:
@@ -1272,15 +1426,13 @@ def correspondences(frm, corrected, vpar, cpar, calib):
     tusage: cython.int[:, :] = np.zeros((num_cams, n_slots), dtype=np.int32)
 
     # Allocate flat adjacency arrays
-    p1_arr, n_arr, p2_arr, corr_arr, dist_arr = allocate_adjacency_arrays(
-        num_cams, frm.num_targets
-    )
+    p1_arr, n_arr, off_arr = allocate_adjacency_arrays(num_cams, frm.num_targets)
 
     match_counts = [0, 0, 0, 0]
 
     # Build adjacency
-    match_pairs(
-        p1_arr, n_arr, p2_arr, corr_arr, dist_arr, corrected, frm, vpar, cpar, calib
+    p2_arr, corr_arr, dist_arr = match_pairs(
+        p1_arr, n_arr, off_arr, corrected, frm, vpar, cpar, calib
     )
     _warn_candidate_saturation(n_arr, calib, cpar)
 
@@ -1289,7 +1441,7 @@ def correspondences(frm, corrected, vpar, cpar, calib):
         match0: cython.int
         match0, con0_p, con0_corr, con0_size = _run_matching_stage(
             _stage_four,
-            (p1_arr, n_arr, p2_arr, corr_arr, dist_arr, frm.num_targets[0], vpar.corrmin),
+            (p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, frm.num_targets[0], vpar.corrmin),
             (),
             con0_p,
             con0_corr,
@@ -1309,7 +1461,7 @@ def correspondences(frm, corrected, vpar, cpar, calib):
     if (num_cams == 4 and cpar.allCam_flag == 0) or num_cams == 3:
         match0, con0_p, con0_corr, con0_size = _run_matching_stage(
             _stage_three,
-            (p1_arr, n_arr, p2_arr, corr_arr, dist_arr, num_cams, frm.num_targets, vpar.corrmin),
+            (p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, num_cams, frm.num_targets, vpar.corrmin),
             (tusage,),
             con0_p,
             con0_corr,
@@ -1339,7 +1491,7 @@ def correspondences(frm, corrected, vpar, cpar, calib):
     if pairs_allowed(num_cams, cpar.allCam_flag, getattr(cpar, "pair_flag", 0)):
         match0, con0_p, con0_corr, con0_size = _run_matching_stage(
             _stage_pair,
-            (p1_arr, n_arr, p2_arr, corr_arr, dist_arr, num_cams, frm.num_targets, vpar.corrmin),
+            (p1_arr, n_arr, off_arr, p2_arr, corr_arr, dist_arr, num_cams, frm.num_targets, vpar.corrmin),
             (tusage,),
             con0_p,
             con0_corr,

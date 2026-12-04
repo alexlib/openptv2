@@ -12,8 +12,8 @@ def pool_edges(rows, cpar, cals, vpar, min_q=None):
                                  sumg=int(t[6]), tnr=-1) for i, t in enumerate(r)]
         frm.num_targets[c] = len(r)
     corrected = ac.correct_frame(frm, cals, cpar, 1e-5)
-    p1, n, p2, corr, dist = ac.allocate_adjacency_arrays(n_cams, frm.num_targets)
-    ac.match_pairs(p1, n, p2, corr, dist, corrected, frm, vpar, cpar, cals)
+    p1, n, off = ac.allocate_adjacency_arrays(n_cams, frm.num_targets)
+    p2, corr, dist = ac.match_pairs(p1, n, off, corrected, frm, vpar, cpar, cals)
     pnr = [np.array([c.pnr for c in corrected[cam]], np.int32) for cam in range(n_cams)]
     min_q = vpar.corrmin if min_q is None else min_q
     ca, cb, ia, ib, qq = [], [], [], [], []
@@ -25,7 +25,8 @@ def pool_edges(rows, cpar, cals, vpar, min_q=None):
             sat += int((nn >= ac.MAXCAND).sum())
             for k in range(int(nn.max()) if tc else 0):
                 ii = np.flatnonzero(nn > k)
-                s2 = np.asarray(p2[i1, i2, ii, k]); q = np.asarray(corr[i1, i2, ii, k]) / np.maximum(np.asarray(dist[i1, i2, ii, k]), 1e-12)
+                kk = np.asarray(off[i1, i2, ii]) + k
+                s2 = p2[kk]; q = corr[kk] / np.maximum(dist[kk], 1e-12)
                 ok = q > min_q
                 ii, s2, q = ii[ok], s2[ok], q[ok]
                 ca.append(np.full(len(ii), i1)); cb.append(np.full(len(ii), i2))

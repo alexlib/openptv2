@@ -367,3 +367,76 @@ def test_read_path_frame_prefers_store_linkage_over_unrelated_ascii_corresponden
     )
     assert path_buf[1].prev == 0
     assert path_buf[1].next_idx == -2
+
+
+# --------------------------------------------------------------------------
+# A frame that is missing from the store must not keep the data of the frame
+# that used its buffer slot before. Frame.read returned before it reset the
+# counts, so the slot kept that frame's particles and targets, and the tracker
+# wrote them back as this frame's (liboptv fixed the same in fd149d7).
+# --------------------------------------------------------------------------
+def _frame_store(tmp_path, frames, num_cams=4):
+    from openptv2.algorithms.tracking_frame_buf import FrameBuf
+
+    store = RunStore(tmp_path / "run.zarr", mode="w")
+    for f in frames:
+        store.write_correspondences(
+            f, np.full((3, 3), float(f)), np.tile(np.arange(3)[:, None], (1, num_cams))
+        )
+        for c in range(num_cams):
+            store.write_targets(
+                c, f, np.array([[i, 10 + i, 20 + i, 5, 2, 2, 100, i] for i in range(3)], float)
+            )
+    names = [f"cam{c + 1}" for c in range(num_cams)]
+    fb = FrameBuf(4, num_cams, 100, "res/rt_is", "res/ptv_is", "res/added", names, store=store)
+    return store, fb
+
+
+@pytest.mark.ci
+def test_missing_frame_does_not_keep_previous_frame(tmp_path):
+    store, fb = _frame_store(tmp_path, frames=(1, 2, 3, 4))
+    frm = fb.buf[0]
+    assert frm.read("res/rt_is", "", "", ["cam1"] * 4, 1, store=store)
+    assert frm.num_parts == 3
+
+    ok = frm.read("res/rt_is", "", "", ["cam1"] * 4, 5, store=store)  # never written
+
+    assert not ok
+    assert frm.num_parts == 0
+    assert list(frm.num_targets) == [0, 0, 0, 0]
+
+
+@pytest.mark.ci
+def test_missing_frame_is_not_written_with_previous_frame_data(tmp_path):
+    store, fb = _frame_store(tmp_path, frames=(1, 2, 3, 4))
+    for f in (1, 2, 3, 4):
+        fb.read_frame_at_end(f, read_links=False)
+        fb.fb_next()
+    fb.read_frame_at_end(5, read_links=False)  # the slot frame 1 was in
+    fb.fb_prev()  # bring that slot to the front, where the tracker writes from
+    assert fb.buf[0].num_parts == 0
+
+    fb.write_frame_from_start(5)
+
+    pos, _ = store.read_correspondences(5)
+    assert len(pos) == 0
+    assert not store.has_targets(0, 5)
+
+
+@pytest.mark.ci
+def test_frame_without_particles_reads_its_own_targets(tmp_path):
+    """Targets are read even when the frame has no correspondences, and those
+    that refer to particles the frame doesn't have are taken as unmatched."""
+    store, fb = _frame_store(tmp_path, frames=(1,))
+    for c in range(4):
+        store.write_targets(c, 5, np.array([[0, 7.0, 8.0, 5, 2, 2, 100, 2]], float))
+    frm = fb.buf[0]
+    frm.read("res/rt_is", "", "", ["cam1"] * 4, 1, store=store)
+
+    frm.read("res/rt_is", "", "", ["cam1"] * 4, 5, store=store)
+
+    assert frm.num_parts == 0
+    assert list(frm.num_targets) == [1, 1, 1, 1]
+    assert frm.targ_x[0][0] == 7.0
+    assert frm.targ_tnr[0][0] == -1
+    assert frm.targets[0][0].tnr == -1

@@ -624,18 +624,17 @@ def candsearch_in_pix_fast_nogil(
     if not (0.0 <= cent_x <= imx and 0.0 <= cent_y <= imy):
         return 0
 
-    j0 = num_targets // 2
-    dj = num_targets // 4
-    while dj > 1:
-        if targ_y[j0] < ymin:
-            j0 += dj
+    # first target that isn't before the window: an exact lower bound. The
+    # halving jump that was here, with a step back of 12, could stop up to
+    # log2(n) places past it and skip the window's first targets (liboptv 2115799).
+    j0 = 0
+    dj = num_targets
+    while j0 < dj:
+        j = j0 + (dj - j0) // 2
+        if targ_y[j] < ymin:
+            j0 = j + 1
         else:
-            j0 -= dj
-        dj //= 2
-
-    j0 -= 12
-    if j0 < 0:
-        j0 = 0
+            dj = j
 
     for j in range(j0, num_targets):
         ty = targ_y[j]
@@ -1023,18 +1022,17 @@ def _candsearch_in_pix_rest_nogil(
     if not (0.0 <= cent_x <= imx and 0.0 <= cent_y <= imy):
         return best
 
-    j0 = num_targets // 2
-    dj = num_targets // 4
-    while dj > 1:
-        if targ_y[j0] < ymin:
-            j0 += dj
+    # first target that isn't before the window: an exact lower bound. The
+    # halving jump that was here, with a step back of 12, could stop up to
+    # log2(n) places past it and skip the window's first targets (liboptv 2115799).
+    j0 = 0
+    dj = num_targets
+    while j0 < dj:
+        j = j0 + (dj - j0) // 2
+        if targ_y[j] < ymin:
+            j0 = j + 1
         else:
-            j0 -= dj
-        dj //= 2
-
-    j0 -= 12
-    if j0 < 0:
-        j0 = 0
+            dj = j
 
     for j in range(j0, num_targets):
         ty = targ_y[j]
