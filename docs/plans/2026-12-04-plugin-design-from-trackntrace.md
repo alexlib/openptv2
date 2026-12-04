@@ -145,6 +145,11 @@ candidate (built-in, entry point, local file) and asks; a plugin that fails
 to import gives one warning naming the file and the error, and the rest load
 (fixes problem 3). The dicts become a list of modules.
 
+**Done (discovery part)** (011b24d7): discovery imports each local file and
+entry point and offers it for the stages it implements (`plugin_stages`); a
+broken plugin warns and the rest load; entry-point plugins are listed. Name,
+description and `retired` as plugin attributes are still to do.
+
 ### 3. Each run records what produced it
 
 Every plugin run writes its name, the openptv2 version and its resolved
@@ -152,6 +157,11 @@ parameters (the validated `Params`, defaults filled in) into the run's store
 (`run.zarr` `meta`). `tracking_decision.py` already does this for one
 tracker. Then a result can always be traced to its settings, and "use the
 settings of that run" is one call, as TrackNTrace's saved options are.
+
+**Done** (504dc077): after each successful sequence or tracking run,
+`meta.attrs["plugin_runs"]` gets the stage, plugin, module, openptv2 version,
+time, duration and a copy of the parameters (`RunStore.read_plugin_runs()`).
+"Use the settings of that run" is still to do.
 
 ### 4. Preview with stage caching
 
