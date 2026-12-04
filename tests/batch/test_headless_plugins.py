@@ -19,7 +19,7 @@ for name in BUILTIN_SEQUENCE_PLUGINS:
     resolve_plugin_module(name, BUILTIN_SEQUENCE_PLUGINS)
 for name in BUILTIN_TRACKING_PLUGINS:
     resolve_plugin_module(name, BUILTIN_TRACKING_PLUGINS)
-import openptv2.gui.ptv
+import openptv2.pipeline.ptv
 import openptv2.batch.pyptv_batch
 import openptv2.batch.pyptv_batch_parallel
 bad = sorted({{m.split('.')[0] for m in sys.modules

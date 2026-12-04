@@ -102,7 +102,7 @@ def resolve_dynamic_params_path(track_cfg: dict[str, Any], yaml_dir: Path) -> Pa
 # ---------------------------------------------------------------------------
 
 
-def per_frame_link_rate(store, first: int, last: int) -> dict[int, float]:
+def per_frame_link_rate(store: Any, first: int, last: int) -> dict[int, float]:
     """Fraction of particles in frame k with a forward link, for k in
     [first, last), read from the run store (``res/run.zarr``). A ground-truth-free
     tracking-quality proxy: a real particle that failed to link is exactly what
@@ -134,7 +134,7 @@ def flag_low_quality_steps(
 
 
 def suggest_step_overrides(
-    store,
+    store: Any,
     flagged_steps: list[int],
     first: int,
     last: int,

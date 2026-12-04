@@ -10,10 +10,12 @@ used once. Nothing is invented: points are only relabelled.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 
-def _end_fits(frame, pos, groups, n_fit, deg, tail):
+def _end_fits(frame: Any, pos: Any, groups: Any, n_fit: Any, deg: Any, tail: Any) -> Any:
     """Batched polynomial fits of the last (tail) or first points of every piece.
 
     Returns coefficients (P, 3, deg+1) in powers of (frame - reference frame), the
@@ -42,7 +44,7 @@ def _end_fits(frame, pos, groups, n_fit, deg, tail):
     return coef, ref, sig
 
 
-def _poly(coef, dt):
+def _poly(coef: Any, dt: Any) -> Any:
     """coef (K, 3, deg+1), dt (K,) -> (K, 3) values."""
     powers = dt[:, None] ** np.arange(coef.shape[2])[None, :]
     return np.einsum("kcp,kp->kc", coef, powers)
@@ -108,7 +110,7 @@ def reconnect_pieces(
     used_start = np.zeros(len(pieces), bool)
     parent = np.arange(len(pieces))
 
-    def find(a):
+    def find(a: Any) -> Any:
         while parent[a] != a:
             parent[a] = parent[parent[a]]
             a = parent[a]

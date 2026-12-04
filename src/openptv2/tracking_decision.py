@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping, Union
+from typing import TYPE_CHECKING, Any, Mapping, Union, cast
 
 if TYPE_CHECKING:
     from openptv2.storage.run_store import RunStore
@@ -99,7 +99,7 @@ class TrackingDecision:
                 store.root["meta"].attrs["tracking_decision"] = payload
             return json_path
 
-        json_path = _resolve_json_path(store_or_path)
+        json_path = _resolve_json_path(cast("str | Path", store_or_path))
         json_path.parent.mkdir(parents=True, exist_ok=True)
         json_path.write_text(text, encoding="utf-8")
         return json_path
@@ -124,5 +124,5 @@ class TrackingDecision:
                 f"No {DECISION_FILENAME} or meta attribute found in RunStore at {store.store_path}"
             )
 
-        json_path = _resolve_json_path(store_or_path)
+        json_path = _resolve_json_path(cast("str | Path", store_or_path))
         return cls.from_json(json_path.read_text(encoding="utf-8"))

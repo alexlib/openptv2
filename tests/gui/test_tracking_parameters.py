@@ -24,7 +24,7 @@ def test_tracking_parameters_propagation():
 
     # Test parameter reading first
     from openptv2.gui.experiment import Experiment
-    from openptv2.gui.ptv import py_start_proc_c
+    from openptv2.pipeline.ptv import py_start_proc_c
 
     # Create experiment and load parameters
     experiment = Experiment()
@@ -98,7 +98,7 @@ def test_tracking_parameters_propagation():
 def test_tracking_parameters_missing_fail():
     """Test that missing tracking parameters cause explicit failure"""
 
-    from openptv2.gui.ptv import _populate_track_par
+    from openptv2.pipeline.ptv import _populate_track_par
 
     # Test with missing parameters
     incomplete_params = {
@@ -226,7 +226,7 @@ def test_parameter_propagation_with_corrupted_yaml():
 
         # Test that this causes proper failure
         from openptv2.gui.experiment import Experiment
-        from openptv2.gui.ptv import py_start_proc_c
+        from openptv2.pipeline.ptv import py_start_proc_c
 
         experiment = Experiment()
         experiment.populate_runs(temp_test_path)
@@ -248,7 +248,7 @@ def test_tracking_parameters_yaml_and_c_conversion():
     if not test_path.exists():
         pytest.skip(f"Test data not found: {test_path}")
     from openptv2.gui.experiment import Experiment
-    from openptv2.gui.ptv import py_start_proc_c
+    from openptv2.pipeline.ptv import py_start_proc_c
 
     experiment = Experiment()
     experiment.populate_runs(test_path)
@@ -278,7 +278,7 @@ def test_tracking_parameters_yaml_and_c_conversion():
 
 def test_tracking_parameters_missing_raises():
     """Test that missing tracking parameters raise ValueError."""
-    from openptv2.gui.ptv import _populate_track_par
+    from openptv2.pipeline.ptv import _populate_track_par
 
     incomplete_params = {"dvxmin": -1.0, "dvxmax": 1.0}
     with pytest.raises(ValueError, match="Missing required tracking parameters"):
@@ -313,7 +313,7 @@ def test_parameter_propagation_with_corrupted_yaml_unit():
         with open(yaml_file, "w") as f:
             f.write("\n".join(filtered_lines))
         from openptv2.gui.experiment import Experiment
-        from openptv2.gui.ptv import py_start_proc_c
+        from openptv2.pipeline.ptv import py_start_proc_c
 
         experiment = Experiment()
         experiment.populate_runs(temp_test_path)

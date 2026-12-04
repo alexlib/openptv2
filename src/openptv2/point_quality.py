@@ -23,7 +23,7 @@ _P_GHOST = {
 }
 
 
-def read_frame_arrays(store: Any, frame: int, n_cams: int | None = None):
+def read_frame_arrays(store: Any, frame: int, n_cams: int | None = None) -> Any:
     """(pos, cam_ids, target_rows_per_camera) of one frame, each array read once.
     ``target_rows_per_camera[c]`` is None when the store has no targets for camera c."""
     pos, cam_ids = store.read_correspondences(frame)
@@ -63,7 +63,9 @@ def rcm_from_arrays(
         )
         met = np.ascontiguousarray(pixel_to_metric_batch(xy, cpar), dtype=np.float64)
         flat = np.asarray(
-            correct_brown_affine_batch(met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she)
+            correct_brown_affine_batch(
+                met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she  # type: ignore[arg-type, unused-ignore]
+            )
         )
         targets[sel, cam, 0] = flat[:, 0] - cal.int_par.xh
         targets[sel, cam, 1] = flat[:, 1] - cal.int_par.yh
@@ -138,7 +140,7 @@ _BLOB_W = np.array([-1.71, 2.34, 2.5, 1.73, 0.57])
 
 
 def fit_scale(
-    pos: np.ndarray, rcm: np.ndarray, n_cams_seen: np.ndarray, centre=None
+    pos: np.ndarray, rcm: np.ndarray, n_cams_seen: np.ndarray, centre: Any=None
 ) -> tuple[np.ndarray, float, float]:
     """Typical rcm as a straight line in the distance from the volume centre,
     fitted on the medians of 4-camera points (robust to ghosts).

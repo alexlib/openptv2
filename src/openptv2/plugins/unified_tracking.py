@@ -216,7 +216,7 @@ class Tracking:
             return {}
         import statistics
         keys = per_window[0].keys()
-        agg = {}
+        agg: dict[str, Any] = {}
         for k in keys:
             vals = [w[k] for w in per_window if k in w and w[k] is not None]
             if not vals:
@@ -227,7 +227,7 @@ class Tracking:
             else:
                 agg[k] = statistics.median(vals)
         # regime drift flag
-        densities = [w.get("density") for w in per_window if w.get("density") is not None]
+        densities = [d for w in per_window if (d := w.get("density")) is not None]
         if densities and (max(densities) - min(densities)) > 0.5 * (sum(densities) / len(densities) + 1e-9):
             agg["regime_drift"] = True
         else:

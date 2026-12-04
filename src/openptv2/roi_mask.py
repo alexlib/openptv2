@@ -7,6 +7,7 @@ with no such file has no restriction -- the default is the full frame,
 """
 
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 from skimage.draw import polygon as sk_polygon
@@ -74,4 +75,4 @@ def apply_roi_mask(
     mask = _cached_rasterized_mask(i_cam, working_folder, img.shape[1], img.shape[0])
     if mask is None:
         return img
-    return subtract_mask(img, mask)
+    return cast(np.ndarray, subtract_mask(img, mask))

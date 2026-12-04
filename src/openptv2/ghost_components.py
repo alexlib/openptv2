@@ -9,12 +9,14 @@ problems instead of the whole cloud.
 
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Callable, Sequence
 
 import numpy as np
 
 
-def _union_find(n: int) -> tuple[list[int], callable]:
+def _union_find(
+    n: int,
+) -> tuple[list[int], Callable[[int, int], None], Callable[[int], int]]:
     parent = list(range(n))
 
     def find(x: int) -> int:

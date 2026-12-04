@@ -354,7 +354,7 @@ def _explain_score(info: TrackerInfo, stats: DatasetStats) -> list[str]:
     return lines
 
 
-def _suggest_params(info: TrackerInfo, stats: DatasetStats) -> dict[str, Any]:
+def _suggest_params(info: TrackerInfo | None, stats: DatasetStats) -> dict[str, Any]:
     """Suggest kinematic search bounds from this dataset's own displacement/
     acceleration statistics.
 

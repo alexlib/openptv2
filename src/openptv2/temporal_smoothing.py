@@ -8,7 +8,7 @@ smoothness (acceleration residual) and drops the rough ones. Cheap, no solver.
 
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Any, Sequence
 
 import numpy as np
 
@@ -74,7 +74,7 @@ def smooth_trajectories(
     return out
 
 
-def extract_trajectories(store, first, last, linkage_name="ptv_is"):
+def extract_trajectories(store: Any, first: Any, last: Any, linkage_name: str="ptv_is") -> Any:
     frames_data = {}
     for f in range(first, last + 1):
         try:
@@ -132,8 +132,8 @@ def extract_trajectories(store, first, last, linkage_name="ptv_is"):
     return trajs
 
 
-def trajectory_positions_from_store(store, traj, linkage_name="ptv_is"):
-    pts = []
+def trajectory_positions_from_store(store: Any, traj: Any, linkage_name: str="ptv_is") -> Any:
+    pts: list[Any] = []
     for f, idx in traj:
         try:
             _, _, pos = store.read_linkage(f, name=linkage_name)
@@ -157,7 +157,7 @@ def trajectory_score(pos: np.ndarray) -> float:
     return float(t) / (1.0 + resid)
 
 
-def trajectory_targets(store, traj, frame_camids):
+def trajectory_targets(store: Any, traj: Any, frame_camids: Any) -> Any:
     out = set()
     for f, idx in traj:
         cam_ids = frame_camids.get(f)
@@ -170,10 +170,10 @@ def trajectory_targets(store, traj, frame_camids):
     return out
 
 
-def trajectory_level_ghost_filter(store, first, last, residual_threshold=2.0, linkage_name="ptv_is", point_level=False):
+def trajectory_level_ghost_filter(store: Any, first: Any, last: Any, residual_threshold: float=2.0, linkage_name: str="ptv_is", point_level: bool=False) -> Any:
     # Pre-read per-frame data once.
-    frame_linkage = {}
-    frame_camids = {}
+    frame_linkage: dict[int, Any] = {}
+    frame_camids: dict[int, Any] = {}
     for f in range(first, last + 1):
         try:
             prev, nxt, pos = store.read_linkage(f, name=linkage_name)
@@ -188,8 +188,8 @@ def trajectory_level_ghost_filter(store, first, last, residual_threshold=2.0, li
 
     trajs = extract_trajectories(store, first, last, linkage_name)
 
-    def positions_of(traj):
-        pts = []
+    def positions_of(traj: Any) -> Any:
+        pts: list[Any] = []
         for f, idx in traj:
             ld = frame_linkage.get(f)
             if ld is None:
@@ -224,7 +224,7 @@ def trajectory_level_ghost_filter(store, first, last, residual_threshold=2.0, li
                      "vel_mean": vm, "vel_std": vs,
                      "ghost": (r > residual_threshold) or is_ghost_vel})
 
-    kept_targets = set()
+    kept_targets: set[Any] = set()
     keep_flags = [False] * len(info)
     order = sorted(range(len(info)), key=lambda i: info[i]["score"], reverse=True)
     n_ghost = n_conflict = 0
@@ -243,7 +243,7 @@ def trajectory_level_ghost_filter(store, first, last, residual_threshold=2.0, li
         kept_targets |= tgts
 
     # Unlink dropped trajectories (batch per frame).
-    to_unlink = {}
+    to_unlink: dict[Any, Any] = {}
     for i, inf in enumerate(info):
         if keep_flags[i]:
             continue
@@ -279,7 +279,7 @@ def trajectory_level_ghost_filter(store, first, last, residual_threshold=2.0, li
             traj = inf["traj"]
             pos = None
             # compute per-point residual from smooth fit
-            pts_pos = []
+            pts_pos: list[Any] = []
             for f, idx in traj:
                 ld = frame_linkage.get(f)
                 if ld is None:
@@ -319,7 +319,7 @@ def trajectory_level_ghost_filter(store, first, last, residual_threshold=2.0, li
             # unlink bad points (keep at least 2)
             if len(bad_frames) >= len(traj) - 2:
                 bad_frames = set()
-            to_drop_pts = {}
+            to_drop_pts: dict[Any, Any] = {}
             for j, (f, idx) in enumerate(traj):
                 if j in bad_frames:
                     to_drop_pts.setdefault(f, set()).add(idx)
@@ -352,7 +352,7 @@ def trajectory_level_ghost_filter(store, first, last, residual_threshold=2.0, li
     }
 
 
-def resolve_smoothing_config(track_cfg, regime):
+def resolve_smoothing_config(track_cfg: Any, regime: Any) -> Any:
     val = track_cfg.get("temporal_smoothing", "auto")
     if isinstance(val, str):
         v = val.strip().lower()

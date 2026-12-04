@@ -14,6 +14,8 @@ throw particles away, so evaluate the yield (or a constraint on it) together wit
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from scipy.stats import qmc
 
@@ -52,7 +54,7 @@ def saltelli_sample(
 
 
 def sobol_indices(
-    objective, bounds: list[tuple[float, float]], n_base: int = 256, seed: int | None = 0
+    objective: Any, bounds: list[tuple[float, float]], n_base: int = 256, seed: int | None = 0
 ) -> dict[str, np.ndarray]:
     """First-order and total-order Sobol sensitivity indices (Saltelli 2010).
 

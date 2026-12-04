@@ -641,10 +641,6 @@ class RunStore:
             return np.asarray(self.root["rcm"][_frame_key(frame)], dtype=np.float32)
         except KeyError:
             return None
-        try:
-            return np.asarray(self.root["quality"][_frame_key(frame)])
-        except KeyError:
-            return None
 
     def write_observations(self, frame: int, obs: np.ndarray) -> None:
         """Per-point, per-camera observation actually used to place the points of ``frame``.

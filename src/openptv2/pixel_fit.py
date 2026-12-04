@@ -16,7 +16,7 @@ misfit included), and the prior is weighted against it. The reported variance co
 from __future__ import annotations
 
 from collections import OrderedDict
-from typing import Callable
+from typing import Any, Callable
 
 import numpy as np
 from scipy.optimize import least_squares
@@ -69,11 +69,11 @@ def fit_window(
     hi = np.concatenate([np.tile([np.inf, np.inf, np.inf], k), [SIGMA_RANGE[1], np.inf, np.inf, np.inf]])
     npix = win.size
 
-    def model(q):
+    def model(q: Any) -> Any:
         return (_spots(xx, yy, q[:3 * k], q[3 * k]) + q[3 * k + 1] + q[3 * k + 2] * (xx - cx)
                 + q[3 * k + 3] * (yy - cy))
 
-    def resid(q, noise):
+    def resid(q: Any, noise: Any) -> Any:
         r = (model(q) - win).ravel()
         pr = np.empty(2 * k)
         pr[0::2] = (q[0:3 * k:3] - p0[0::3]) * noise / prior_px
@@ -117,8 +117,8 @@ class PixelFitter:
         self.min_var = float(min_var)
         self.min_prior_px = float(min_prior_px)  # floor of the prior sigma (the track prediction's error in the image)
         self.var_scale = float(var_scale)      # measured on the rendered case: the covariance is 2.6x too small (model misfit)
-        self._cache: OrderedDict[int, list] = OrderedDict()
-        self.stats = {"groups": 0, "fitted": 0, "failed": 0, "noise": []}
+        self._cache: OrderedDict[int, list[np.ndarray]] = OrderedDict()
+        self.stats: dict[str, Any] = {"groups": 0, "fitted": 0, "failed": 0, "noise": []}
 
     def _image(self, frame: int, cam: int) -> np.ndarray:
         if frame in self._cache:

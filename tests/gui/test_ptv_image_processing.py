@@ -5,8 +5,8 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from openptv2.gui.ptv import image_split, negative, simple_highpass
 from openptv2.parameters import ControlParams
+from openptv2.pipeline.ptv import image_split, negative, simple_highpass
 
 
 class TestImageSplit:
@@ -105,7 +105,7 @@ class TestSimpleHighpass:
         """Test basic highpass filtering with mocked preprocess_image to avoid segfaults"""
         img = np.random.randint(0, 255, (50, 50), dtype=np.uint8)
 
-        with patch("openptv2.gui.ptv.preprocess_image") as mock_preprocess:
+        with patch("openptv2.pipeline.ptv.preprocess_image") as mock_preprocess:
             # Mock the preprocessing to return a safe result
             expected_result = np.zeros((50, 50), dtype=np.uint8)
             mock_preprocess.return_value = expected_result
@@ -123,7 +123,7 @@ class TestSimpleHighpass:
         """Test that simple_highpass has the correct function signature"""
         img = np.random.randint(100, 150, (30, 30), dtype=np.uint8)
 
-        with patch("openptv2.gui.ptv.preprocess_image") as mock_preprocess:
+        with patch("openptv2.pipeline.ptv.preprocess_image") as mock_preprocess:
             mock_preprocess.return_value = np.zeros((30, 30), dtype=np.uint8)
 
             # Test function can be called with expected arguments
@@ -139,9 +139,9 @@ class TestSimpleHighpass:
         """Test that simple_highpass uses the expected constants"""
         img = np.zeros((20, 20), dtype=np.uint8)
 
-        with patch("openptv2.gui.ptv.preprocess_image") as mock_preprocess:
-            with patch("openptv2.gui.ptv.DEFAULT_NO_FILTER", 0):
-                with patch("openptv2.gui.ptv.DEFAULT_HIGHPASS_FILTER_SIZE", 7):
+        with patch("openptv2.pipeline.ptv.preprocess_image") as mock_preprocess:
+            with patch("openptv2.pipeline.ptv.DEFAULT_NO_FILTER", 0):
+                with patch("openptv2.pipeline.ptv.DEFAULT_HIGHPASS_FILTER_SIZE", 7):
                     mock_preprocess.return_value = np.zeros((20, 20), dtype=np.uint8)
 
                     simple_highpass(img, self.cpar)

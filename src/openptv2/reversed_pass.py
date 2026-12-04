@@ -29,34 +29,34 @@ class ReversedStore:
         return self._sum - int(frame)
 
     # -- correspondences and targets: read through, writes held ----------------
-    def read_correspondences(self, frame):
+    def read_correspondences(self, frame: Any) -> Any:
         held = self._corr.get(int(frame))
         return held if held is not None else self._inner.read_correspondences(self._m(frame))
 
-    def has_correspondences(self, frame):
+    def has_correspondences(self, frame: Any) -> Any:
         return int(frame) in self._corr or self._inner.has_correspondences(self._m(frame))
 
-    def write_correspondences(self, frame, pos_3d, cam_target_ids):
+    def write_correspondences(self, frame: Any, pos_3d: Any, cam_target_ids: Any) -> None:
         pos = np.asarray(pos_3d, dtype=np.float64).copy()
         ids = np.asarray(cam_target_ids, dtype=np.int32).copy()
         self._corr[int(frame)] = (pos, ids)
 
-    def read_targets(self, cam, frame):
+    def read_targets(self, cam: Any, frame: Any) -> Any:
         held = self._targets.get((int(cam), int(frame)))
         return held if held is not None else self._inner.read_targets(cam, self._m(frame))
 
-    def has_targets(self, cam, frame):
+    def has_targets(self, cam: Any, frame: Any) -> Any:
         return (int(cam), int(frame)) in self._targets or self._inner.has_targets(cam, self._m(frame))
 
-    def write_targets(self, cam, frame, targets):
+    def write_targets(self, cam: Any, frame: Any, targets: Any) -> None:
         self._targets[(int(cam), int(frame))] = targets
 
-    def read_rcm(self, frame):
+    def read_rcm(self, frame: Any) -> Any:
         return self._inner.read_rcm(self._m(frame))
 
     # -- linkage: memory only -----------------------------------------------------
-    def write_linkage(self, frame, prev_ids, next_ids, pos_3d, name="ptv_is", prio=None):
-        held = {
+    def write_linkage(self, frame: Any, prev_ids: Any, next_ids: Any, pos_3d: Any, name: str="ptv_is", prio: Any=None) -> None:
+        held: dict[str, Any] = {
             "prev": np.array(prev_ids, dtype=np.int32),
             "next": np.array(next_ids, dtype=np.int32),
             "pos": np.array(pos_3d, dtype=np.float64),
@@ -65,26 +65,26 @@ class ReversedStore:
             held["prio"] = np.array(prio, dtype=np.int32)
         self._link.setdefault(name, {})[int(frame)] = held
 
-    def read_linkage(self, frame, name="ptv_is"):
+    def read_linkage(self, frame: Any, name: str="ptv_is") -> Any:
         held = self._link.get(name, {}).get(int(frame))
         if held is None:
             raise KeyError(f"no linkage {name!r} for reversed frame {frame}")
         return held["prev"], held["next"], held["pos"]
 
-    def read_prio(self, frame, name="ptv_is"):
+    def read_prio(self, frame: Any, name: str="ptv_is") -> Any:
         held = self._link.get(name, {}).get(int(frame))
         return None if held is None else held.get("prio")
 
-    def has_linkage(self, frame, name="ptv_is"):
+    def has_linkage(self, frame: Any, name: str="ptv_is") -> Any:
         return int(frame) in self._link.get(name, {})
 
-    def clear_linkage(self, name="ptv_is"):
+    def clear_linkage(self, name: str="ptv_is") -> None:
         self._link.pop(name, None)
 
-    def deferred_linkage(self):
+    def deferred_linkage(self) -> Any:
         return nullcontext()
 
-    def __getattr__(self, item):        # mmlut cache and the like: the real store
+    def __getattr__(self, item: Any) -> Any:        # mmlut cache and the like: the real store
         return getattr(self._inner, item)
 
     def held_links(self, name: str = "ptv_is") -> dict[int, np.ndarray]:

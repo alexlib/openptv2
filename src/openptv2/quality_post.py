@@ -12,10 +12,12 @@ any order. All functions return masks or new arrays; nothing is mutated.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 
-def _sorted(trajid: np.ndarray, frame: np.ndarray):
+def _sorted(trajid: np.ndarray, frame: np.ndarray) -> Any:
     order = np.lexsort((frame, trajid))
     cuts = np.flatnonzero(np.diff(trajid[order])) + 1
     return order, np.split(np.arange(len(order)), cuts)
@@ -70,7 +72,7 @@ def drop_spikes(
     return keep
 
 
-def quality_weights(ghost: np.ndarray, power: float = 2.0, floor: float = 0.05):
+def quality_weights(ghost: np.ndarray, power: float = 2.0, floor: float = 0.05) -> Any:
     """Weight of a point in smoothing: ``(1 - ghost) ** power`` (floored)."""
     return np.maximum((1.0 - np.asarray(ghost, dtype=np.float64)) ** power, floor)
 
@@ -84,7 +86,7 @@ def weighted_savgol(
     window: int,
     order: int = 3,
     min_window: int = 5,
-):
+) -> Any:
     """Weighted local polynomial smoothing, one fit per point.
 
     Window = ``window`` points of the same trajectory, centred on the point and

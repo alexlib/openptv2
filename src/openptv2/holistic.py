@@ -75,7 +75,7 @@ def run_holistic(
     n_cams = len(cals)
     stats: dict = {"rounds": []}
 
-    def fresh(st):
+    def fresh(st: Any) -> Any:
         # the linker may write through another store object; linkage blocks are cached per object, so read the
         # store again after every relink (a stale linkage next to fresh correspondences breaks row alignment)
         path = getattr(st, "store_path", None)
@@ -202,7 +202,7 @@ def run_holistic(
     return stats
 
 
-def pixel_fitter_for(exp: Any):
+def pixel_fitter_for(exp: Any) -> Any:
     """A :class:`openptv2.pixel_fit.PixelFitter` reading the run's own images (relative to the working directory)."""
     from openptv2.gui.ptv import read_frame_images
     from openptv2.pixel_fit import PixelFitter
@@ -220,7 +220,9 @@ def _rewrite_linkage_positions(store: Any, frames: list[int], linkage_name: str)
     links, positions = [], []
     for f in frames:
         pos, _ids = store.read_correspondences(f)
-        prev, nxt, _old = read_linkage(linkage_name, f, store=store)
+        link = read_linkage(linkage_name, f, store=store)
+        assert link is not None
+        prev, nxt, _old = link
         links.append((np.asarray(prev), np.asarray(nxt)))
         positions.append(np.asarray(pos))
     store.write_linkage_many(frames, links, positions, name=linkage_name)
@@ -255,7 +257,7 @@ def write_trajectories_cache(store: Any, frames: list[int], n_cams: int, linkage
 
 def store_blob_centres(arr: dict, frame: int, cam: int) -> np.ndarray:
     """Blob centres (px) of ``frame`` and ``cam`` from :func:`openptv2.merge_post.arrays_from_store` output."""
-    return arr["blobs"][(int(frame), cam)][0]
+    return np.asarray(arr["blobs"][(int(frame), cam)][0])
 
 
 def run_holistic_experiment(
@@ -274,10 +276,10 @@ def run_holistic_experiment(
 
     cals, cpar, vpar = getattr(exp, "cals", None), getattr(exp, "cpar", None), getattr(exp, "vpar", None)
 
-    def relink():
+    def relink() -> Any:
         return track_store(store, frames, track_cfg, cals, cpar)
 
-    def first_link_forward():
+    def first_link_forward() -> Any:
         # the first link only has to give tracks for signatures and predictions: one direction is enough
         return track_store(store, frames, {**track_cfg, "direction": "forward", "run_backward": False,
                                            "bidirectional": False}, cals, cpar)
@@ -291,6 +293,7 @@ def run_holistic_experiment(
                      "holistic_observations": False, "holistic_relink": True}
         rounds = max(1, int(rounds))
 
+    assert cals is not None
     run_holistic(store, frames, cpar, list(cals), vpar, relink, rounds=rounds,
                  min_resid=float(track_cfg.get("holistic_min_resid", 0.25)),
                  partner_min_len=int(track_cfg.get("holistic_partner_min_len", 10)),

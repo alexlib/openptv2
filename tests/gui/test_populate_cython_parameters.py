@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from openptv2.gui.experiment import Experiment
-from openptv2.gui.ptv import (
+from openptv2.pipeline.ptv import (
     _populate_cpar,
     _populate_spar,
     _populate_tpar,

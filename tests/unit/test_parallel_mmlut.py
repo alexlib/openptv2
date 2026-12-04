@@ -17,7 +17,7 @@ from openptv2.algorithms.track_kernels_batch import (
     init_mmlut_data_nlay_fast,
 )
 from openptv2.gui.experiment import Experiment
-from openptv2.gui.ptv import py_start_proc_c
+from openptv2.pipeline.ptv import py_start_proc_c
 
 REPO_ROOT = Path(__file__).parent.parent.parent
 TEST_DATA = REPO_ROOT / "test_data" / "test_cavity"
