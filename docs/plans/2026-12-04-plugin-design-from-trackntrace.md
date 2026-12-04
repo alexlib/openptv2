@@ -181,6 +181,14 @@ columns) and the loader checks it after the run, warning on a mismatch, as
 TrackNTrace's `verifyOutParamDescription` does. Small, catches plugins that
 silently write nothing.
 
+**Done** (b6082429): a plugin class may declare `writes` (`"correspondences"`,
+`"targets"`, `"linkage"`, `"linkage:<name>"`, or `()`); the defaults are what
+the built-in plugins write for every frame (checked on test_cavity_small, no
+warning from the default sequence and the three kept trackers). After a
+successful run the frames of the run that lack a declared output are named in
+a warning. Output from an earlier run hides a plugin that writes nothing over
+it.
+
 ### 6. Tune once, apply to all, in the GUI
 
 `docs/multi-folder-runs.md` and `scripts/run_pipeline_multi.sh` cover
