@@ -147,8 +147,13 @@ to import gives one warning naming the file and the error, and the rest load
 
 **Done (discovery part)** (011b24d7): discovery imports each local file and
 entry point and offers it for the stages it implements (`plugin_stages`); a
-broken plugin warns and the rest load; entry-point plugins are listed. Name,
-description and `retired` as plugin attributes are still to do.
+broken plugin warns and the rest load; entry-point plugins are listed.
+**Done (GUI part)** (ff635ceb): the Tracking Parameters tracker field lists
+the kept trackers, then the custom tracking plugins with the first line of
+their `Tracking` docstring; a custom selection is shown and survives OK (it
+used to be replaced by two_phase). Still to do: the same descriptions in the
+sequence picker, and `retired`/aliases as plugin attributes instead of the
+loader's dicts.
 
 ### 3. Each run records what produced it
 
