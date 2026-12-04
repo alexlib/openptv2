@@ -35,7 +35,7 @@ def _single_frame_reference(small_dir, small_yaml, frame):
     """
     from openptv2.correspondences import correspondences
     from openptv2.gui.experiment import Experiment
-    from openptv2.gui.ptv import (
+    from openptv2.pipeline.ptv import (
         py_detection_proc_c,
         py_pre_processing_c,
         py_start_proc_c,

@@ -300,7 +300,7 @@ def confirm_link_tuples(
         sig_ref = float(np.median(allv)) if len(allv) else None
 
     def _sig(t, r):
-        if sig_ref is None or point_sigma[t] is None or r >= len(point_sigma[t]):
+        if point_sigma is None or sig_ref is None or point_sigma[t] is None or r >= len(point_sigma[t]):
             return sig_ref if sig_ref is not None else 0.0
         v = float(point_sigma[t][r])
         return v if np.isfinite(v) and v > 0 else sig_ref
@@ -385,7 +385,7 @@ def confirm_links(
         for i in np.flatnonzero((nxt >= 0) & (nxt < n_next)):
             links.append((t_of[k], int(i), t_of[k + 1], int(nxt[i])))
     _, severed = confirm_link_tuples(links, particles, tol, ends)
-    dirty = set()
+    dirty: set[Any] = set()
     for (t0, r0), (t1, r1) in severed:
         frames[ks[t0]][1][r0] = NEXT_NONE
         frames[ks[t1]][0][r1] = PREV_NONE
@@ -637,10 +637,10 @@ def prune_kinky_links(
             prv, nxt, xyz = r
             frames[k] = (prv.copy(), nxt.copy(), xyz)
 
-    def next_of(m: int):
+    def next_of(m: int) -> Any:
         return frames[m][1] if m in frames else None
 
-    def prev_of(m: int):
+    def prev_of(m: int) -> Any:
         return frames[m][0] if m in frames else None
 
     cos_thr = float(np.cos(np.radians(max_angle_deg))) if max_angle_deg > 0.0 else 0.0

@@ -1,7 +1,7 @@
 import numpy as np
 
 from openptv2.calibration import Calibration
-from openptv2.gui.ptv import clone_calibration
+from openptv2.pipeline.ptv import clone_calibration
 
 
 def test_clone_calibration_basic():

@@ -45,7 +45,7 @@ def test_highpass_size_is_honored(small_dir, small_yaml):
     as the high-pass kernel: proves the YAML parameter actually drives it.
     """
     from openptv2.gui.experiment import Experiment
-    from openptv2.gui.ptv import py_pre_processing_c
+    from openptv2.pipeline.ptv import py_pre_processing_c
 
     cwd0 = os.getcwd()
     os.chdir(small_dir)

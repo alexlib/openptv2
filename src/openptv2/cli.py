@@ -520,7 +520,9 @@ def main():
 
             from openptv2.storage import RunStore, find_existing_store
 
-            store = RunStore(find_existing_store(exp_path), mode="r")
+            store_path = find_existing_store(exp_path)
+            assert store_path is not None, f"no run store under {exp_path}"
+            store = RunStore(store_path, mode="r")
             rates = per_frame_link_rate(store, first, last)
             flagged = flag_low_quality_steps(rates, threshold=args.threshold)
 

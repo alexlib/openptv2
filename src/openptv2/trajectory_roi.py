@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -38,7 +39,7 @@ class TrajectoryROI:
         return cls(**kwargs)
 
     def to_json(self, path: Path | str) -> None:
-        payload = {"point_rule": "all_points_inside", "combine_rule": "and"}
+        payload: dict[str, Any] = {"point_rule": "all_points_inside", "combine_rule": "and"}
         for name in PLANES:
             polygon = getattr(self, name)
             payload[name] = polygon.tolist() if polygon is not None else None

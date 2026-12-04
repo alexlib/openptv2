@@ -6,7 +6,14 @@ import numpy as np
 import pytest
 
 from openptv2.calibration import Calibration
-from openptv2.gui.ptv import (
+from openptv2.parameters import (
+    ControlParams,
+    SequenceParams,
+    TargetParams,
+    TrackingParams,
+    VolumeParams,
+)
+from openptv2.pipeline.ptv import (
     _populate_cpar,
     _populate_spar,
     _populate_tpar,
@@ -14,13 +21,6 @@ from openptv2.gui.ptv import (
     _populate_vpar,
     _read_calibrations,
     py_start_proc_c,
-)
-from openptv2.parameters import (
-    ControlParams,
-    SequenceParams,
-    TargetParams,
-    TrackingParams,
-    VolumeParams,
 )
 
 
@@ -432,7 +432,7 @@ class TestReadCalibrations:
 class TestPyStartProcC:
     """Test py_start_proc_c function."""
 
-    @patch("openptv2.gui.ptv.ptv_calibration._read_calibrations")
+    @patch("openptv2.gui.ptv_calibration._read_calibrations")
     def test_py_start_proc_c_success(self, mock_read_cals):
         """Test successful parameter initialization."""
         # Mock calibrations
@@ -523,7 +523,7 @@ class TestPyStartProcC:
         assert spar.get_first() == 10000
         np.testing.assert_array_equal(tpar.get_grey_thresholds(), [9, 9, 9, 11])
 
-    @patch("openptv2.gui.ptv.ptv_calibration._read_calibrations")
+    @patch("openptv2.gui.ptv_calibration._read_calibrations")
     def test_py_start_proc_c_calibration_error(self, mock_read_cals):
         """Test error handling when calibration reading fails."""
         mock_read_cals.side_effect = IOError("Calibration files not found")

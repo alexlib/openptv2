@@ -105,7 +105,7 @@ class Sequence:
         if not isinstance(bg_section, dict):
             bg_section = {}
 
-        def _bg(key, legacy, default):
+        def _bg(key: Any, legacy: Any, default: Any) -> Any:
             if key in bg_section:
                 return bg_section[key]
             return bubble_cfg.get(legacy, default)
@@ -227,10 +227,10 @@ class Sequence:
                 )
 
     def _background_images(
-        self, pm, img_base_names, num_cams, first_frame, last_frame,
-        enabled, bg_frames, bg_stride, method, std_factor, polarity,
-        recompute,
-    ):
+        self, pm: Any, img_base_names: Any, num_cams: Any, first_frame: Any, last_frame: Any,
+        enabled: Any, bg_frames: Any, bg_stride: Any, method: Any, std_factor: Any, polarity: Any,
+        recompute: Any,
+    ) -> Any:
         """Estimate (or load cached) one static background frame per camera.
 
         Returns a list of float32 (H, W) backgrounds, or None when disabled

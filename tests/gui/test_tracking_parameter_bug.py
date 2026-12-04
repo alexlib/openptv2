@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from openptv2.gui.parameter_manager import ParameterManager
-from openptv2.gui.ptv import py_start_proc_c
+from openptv2.pipeline.ptv import py_start_proc_c
 
 
 class TestTrackingParameterBug:

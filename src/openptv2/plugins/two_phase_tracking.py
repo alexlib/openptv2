@@ -15,7 +15,7 @@ import warnings
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Sequence, cast
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -760,7 +760,7 @@ def compute_local_consensus_field(
         # flat index arrays (CSR) straight from the tree and the medians are
         # taken from sorted blocks (see _csr_median_and_mad).
         if _consensus_kernels.COMPILED:
-            _consensus_kernels.local_median_mad(
+            cast(Any, _consensus_kernels.local_median_mad)(
                 np.ascontiguousarray(positions, dtype=np.float64),
                 np.ascontiguousarray(velocities, dtype=np.float64),
                 np.ascontiguousarray(query_positions, dtype=np.float64),
@@ -817,17 +817,6 @@ def compute_local_consensus_field(
                 consensus_valid[ki] = True
         return consensus_v, consensus_disp, consensus_valid
 
-    med_idx = [ki for ki, nbrs in enumerate(nbrs_list) if len(nbrs) >= min_neighbors]
-    if med_idx:
-        sub = [nbrs_list[ki] for ki in med_idx]
-        med_v, mad = _neighbourhood_median_and_mad(sub, velocities)
-        for pos, ki in enumerate(med_idx):
-            consensus_v[ki] = med_v[pos]
-            consensus_disp[ki] = mad[pos]
-            consensus_valid[ki] = True
-
-    return consensus_v, consensus_disp, consensus_valid
-
 
 def _csr_neighbours(
     tree: cKDTree, query_positions: np.ndarray, radius: float
@@ -853,7 +842,7 @@ def _middle_mean(block: np.ndarray) -> np.ndarray:
     c = block.shape[1]
     lo, hi = (c - 1) // 2, c // 2
     part = np.partition(block, (lo, hi), axis=1)
-    return 0.5 * (np.take(part, lo, axis=1) + np.take(part, hi, axis=1))
+    return np.asarray(0.5 * (np.take(part, lo, axis=1) + np.take(part, hi, axis=1)))
 
 
 def _csr_median_and_mad(
@@ -930,11 +919,11 @@ def _nan_median(values: np.ndarray, axis: int) -> np.ndarray:
     """Median along an axis, ignoring the NaN padding."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        return np.nanmedian(values, axis=axis)
+        return np.asarray(np.nanmedian(values, axis=axis))
 
 
 def _neighbourhood_median_and_mad(
-    nbrs_list: list[list[int]],
+    nbrs_list: Sequence[Sequence[int] | np.ndarray],
     values: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Median and MAD of the neighbourhood of every point (vectorised)."""
@@ -1179,7 +1168,7 @@ def _match_two_phase_frame(
             )
             dt_s = np.maximum(dt_s, 1e-6)
             disp = (pts1[c_idx] - p_orig) / dt_s
-            delta_v = np.linalg.norm(disp - consensus_v[r_idx], axis=1)
+            delta_v = np.linalg.norm(disp - cast(np.ndarray, consensus_v)[r_idx], axis=1)
 
             if vfc_gate is not None and vfc_gate > 0:
                 bad_edges = delta_v > vfc_gate
@@ -1204,7 +1193,7 @@ def _match_two_phase_frame(
                         )
                         dt_s = np.maximum(dt_s, 1e-6)
                         disp = (pts1[c_idx] - p_orig) / dt_s
-                        delta_v = np.linalg.norm(disp - consensus_v[r_idx], axis=1)
+                        delta_v = np.linalg.norm(disp - cast(np.ndarray, consensus_v)[r_idx], axis=1)
 
             if vfc_weight > 0 and c_mask.any():
                 idx_in_row = np.flatnonzero(c_mask)
@@ -1404,14 +1393,14 @@ class TwoPhaseTracker:
         def _rev(x):
             return x[::-1] if x is not None else None
 
-        fwd_kw = dict(
+        fwd_kw: dict[str, Any] = dict(
             return_chains=False,
             frame_seen=frame_seen,
             frame_ghost=frame_ghost,
             frame_logb=frame_logb,
             frame_sigma=frame_sigma,
         )
-        bwd_kw = dict(
+        bwd_kw: dict[str, Any] = dict(
             return_chains=False,
             v_max_override=bwd_vmax,
             frame_seen=_rev(frame_seen),
@@ -2077,7 +2066,7 @@ def ghost_probabilities(frame_particles, rcm, n_seen, logb, q_model=DEFAULT_Q_MO
     scale = fit_scale(
         np.vstack(frame_particles), np.concatenate(rcm), np.concatenate(n_seen)
     )
-    spreads = [None] * len(frame_particles)
+    spreads: list[Any] = [None] * len(frame_particles)
     if q_model == "rcm_blob" and logb is not None:
         allb = np.vstack(logb)
         with np.errstate(all="ignore"):

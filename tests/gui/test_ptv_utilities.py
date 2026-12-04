@@ -10,7 +10,8 @@ import pytest
 from openptv2.calibration import Calibration
 from openptv2.correspondences import MatchedCoords
 from openptv2.gui.experiment import Experiment
-from openptv2.gui.ptv import (
+from openptv2.parameters import ControlParams
+from openptv2.pipeline.ptv import (
     _read_calibrations,
     py_determination_proc_c,
     py_pre_processing_c,
@@ -19,7 +20,6 @@ from openptv2.gui.ptv import (
     run_sequence_plugin,
     run_tracking_plugin,
 )
-from openptv2.parameters import ControlParams
 
 
 @pytest.fixture
@@ -174,7 +174,7 @@ class TestPyPreProcessingC:
         # Should return empty list for empty input
         assert len(result) == 0
 
-    @patch("openptv2.gui.ptv._populate_cpar")
+    @patch("openptv2.pipeline.ptv._populate_cpar")
     def test_py_pre_processing_c_invalid_params(self, mock_populate_cpar):
         """Test preprocessing with invalid parameters"""
         num_cams = 1
@@ -190,7 +190,7 @@ class TestPyPreProcessingC:
 class TestPyDeterminationProcC:
     """Test py_determination_proc_c function"""
 
-    @patch("openptv2.gui.ptv.point_positions")
+    @patch("openptv2.pipeline.ptv.point_positions")
     def test_py_determination_proc_c_basic(
         self, mock_point_positions, tmp_path, monkeypatch
     ):

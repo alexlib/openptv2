@@ -765,7 +765,7 @@ def pixel_to_flat(
     """Distortion-free metric image coordinates of a pixel in camera ``cal``."""
     mx, my = pixel_to_metric(pixel[0], pixel[1], cpar)
     a = cal.added_par
-    return dist_to_flat(
+    xf, yf = dist_to_flat(
         mx,
         my,
         cal.int_par.xh,
@@ -778,6 +778,7 @@ def pixel_to_flat(
         a.scx,
         a.she,
     )
+    return float(xf), float(yf)
 
 
 def sight_ray(
@@ -789,7 +790,7 @@ def sight_ray(
     pos, v = ray_tracing(
         xf,
         yf,
-        cal.ext_par.dm,  # type: ignore[arg-type]  # Cython memoryview
+        cal.ext_par.dm,  # type: ignore[arg-type, unused-ignore]  # Cython memoryview
         cal.ext_par.x0,
         cal.ext_par.y0,
         cal.ext_par.z0,

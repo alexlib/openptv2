@@ -122,8 +122,8 @@ def build_processing_experiment(
 ) -> ProcessingExperiment:
     """Load the YAML and construct the processing experiment for one run
     (or one frame chunk of a parallel run — each worker builds its own)."""
-    from openptv2.gui.experiment import Experiment
-    from openptv2.gui.ptv import py_start_proc_c
+    from openptv2.config import Experiment
+    from openptv2.pipeline.ptv import py_start_proc_c
 
     yaml_file = Path(yaml_file).resolve()
     exp_path = yaml_file.parent

@@ -34,29 +34,29 @@ from openptv2.loco import project_pixels
 _EXT_SIGMA = (0.5, 0.5, 0.5, 0.002, 0.002, 0.002)          # mm, rad
 
 
-def _ext_get(c):
+def _ext_get(c: Any) -> Any:
     return np.concatenate([c.get_pos(), c.get_angles()])
 
 
-def _ext_set(c, v):
+def _ext_set(c: Any, v: Any) -> None:
     c.set_pos(v[:3])
     c.set_angles(v[3:6])
 
 
-def _int_get(c, names):
+def _int_get(c: Any, names: Any) -> Any:
     return np.array([getattr(c.int_par, n) for n in names])
 
 
-def _int_set(c, v, names):
+def _int_set(c: Any, v: Any, names: Any) -> None:
     for n, x in zip(names, v):
         setattr(c.int_par, n, float(x))
 
 
-def _add_get(c, names):
+def _add_get(c: Any, names: Any) -> Any:
     return np.array([getattr(c.added_par, n) for n in names])
 
 
-def _add_set(c, v, names):
+def _add_set(c: Any, v: Any, names: Any) -> None:
     for n, x in zip(names, v):
         setattr(c.added_par, n, float(x))
 
@@ -280,11 +280,11 @@ def joint_self_calibrate(
         raise ValueError(f"free_multimedia takes 'd', 'n2', 'n3'; got {bad}")
     mm_sig = {"d": 0.5, "n2": 0.02, "n3": 0.02, **(mm_sigma or {})}
 
-    def _mm_get():
+    def _mm_get() -> Any:
         return np.array([float(np.atleast_1d(cpar.mm.d)[0]) if m == "d" else float(np.atleast_1d(cpar.mm.n2)[0]) if m == "n2"
                          else float(cpar.mm.n3) for m in mm_names])
 
-    def _mm_set(v):
+    def _mm_set(v: Any) -> None:
         for m, x in zip(mm_names, v):
             if m == "d":
                 cpar.mm.d[0] = float(x)
@@ -293,10 +293,10 @@ def joint_self_calibrate(
             else:
                 cpar.mm.n3 = float(x)
 
-    def _glass_get(cc):
+    def _glass_get(cc: Any) -> Any:
         return np.array([float(np.linalg.norm(cc.get_glass_vec()))])
 
-    def _glass_set(cc, v):
+    def _glass_set(cc: Any, v: Any) -> None:
         g = np.asarray(cc.get_glass_vec(), float)
         cc.set_glass_vec(g * float(v[0]) / np.linalg.norm(g))
 
@@ -305,7 +305,7 @@ def joint_self_calibrate(
     x_init = []
     off = 0
     for c in range(n_cams):
-        groups = []
+        groups: list[Any] = []
         if free_ext and c != hold_cam:
             groups.append((_ext_get, _ext_set, np.array(_EXT_SIGMA) * ext_sigma_scale))
         if free_pp:
@@ -342,14 +342,14 @@ def joint_self_calibrate(
     rows_of = [np.flatnonzero(valid[:, c]) for c in range(n_cams)]
     n_res_obs = 2 * sum(len(r) for r in rows_of)
 
-    def apply(x):
+    def apply(x: Any) -> None:
         for c in range(n_cams):
             for sl, _g, setf, _s in layout[c]:
                 setf(cur[c], x[sl])
         if mm_names:
             _mm_set(x[mm_cols])
 
-    def resid(x):
+    def resid(x: Any) -> Any:
         apply(x)
         pts = x[n_par:].reshape(n, 3)
         out = []
@@ -359,8 +359,10 @@ def joint_self_calibrate(
                 out.append((project_pixels(pts[r], cur[c], cpar) - obs_px[r, c]).ravel())
         out.append((x[:n_par] - x_cam0) / sig_all)
         if body_idx is not None:
+            assert body is not None
             out.append(((pts[body_idx] - body.xyz) / body_sigma_mm).ravel())
         if db_a is not None:
+            assert dumbbell is not None
             out.append((np.linalg.norm(pts[db_a] - pts[db_b], axis=1) - dumbbell.length_mm) / length_sigma_mm)
         return np.nan_to_num(np.concatenate(out), nan=1e3, posinf=1e3, neginf=-1e3)
 
@@ -387,6 +389,7 @@ def joint_self_calibrate(
                 ci.append(n_par + 3 * int(pt) + d)
                 row += 1
     if db_a is not None:
+        assert db_b is not None
         for a_, b_ in zip(db_a, db_b):
             for d in range(3):
                 ri.extend([row, row])
@@ -394,8 +397,9 @@ def joint_self_calibrate(
             row += 1
     sp = sparse.coo_matrix((np.ones(len(ri), np.int8), (ri, ci)), shape=(row, n_par + 3 * n)).tocsr()
 
-    def length_rms(x):
+    def length_rms(x: Any) -> Any:
         pts_ = x[n_par:].reshape(n, 3)
+        assert dumbbell is not None
         return float(np.sqrt(np.mean((np.linalg.norm(pts_[db_a] - pts_[db_b], axis=1) - dumbbell.length_mm) ** 2)))
 
     len0 = length_rms(x_start) if db_a is not None else None
@@ -410,7 +414,7 @@ def joint_self_calibrate(
     r1 = resid(sol.x)[:n_res_obs]
     apply(sol.x)
     names = ("ext", "pp", "radial", "decentering")
-    change = {}
+    change: dict[int, list[Any]] = {}
     for c in range(n_cams):
         for sl, _g, _s, _sg in layout[c]:
             change.setdefault(c + 1, []).append(np.round(sol.x[sl] - x_cam0[sl], 5).tolist())
@@ -419,6 +423,7 @@ def joint_self_calibrate(
     body_rms = None
     if body_idx is not None:
         pts_ = sol.x[n_par:].reshape(n, 3)
+        assert body is not None
         body_rms = float(np.sqrt(np.mean(np.sum((pts_[body_idx] - body.xyz) ** 2, axis=1))))
     return SelfCalResult(cur, float(np.sqrt(np.mean(r0**2))), float(np.sqrt(np.mean(r1**2))), n_tr, int(valid.sum()),
                          n_par, change, bool(sol.success), nfev_total, len0, len1, body_rms,

@@ -27,7 +27,7 @@ from openptv2.algorithms.parameters import MmNp
 
 
 def _unit(v: np.ndarray) -> np.ndarray:
-    return v / np.linalg.norm(v, axis=-1, keepdims=True)
+    return np.asarray(v / np.linalg.norm(v, axis=-1, keepdims=True))
 
 
 def _refract(u: np.ndarray, n: np.ndarray, eta: float) -> np.ndarray:
@@ -38,13 +38,13 @@ def _refract(u: np.ndarray, n: np.ndarray, eta: float) -> np.ndarray:
     cosi = np.abs(cosi)
     k = 1.0 - eta**2 * (1.0 - cosi**2)
     cost = np.sqrt(np.where(k >= 0, k, np.nan))
-    return eta * u + (eta * cosi - cost) * n
+    return np.asarray(eta * u + (eta * cosi - cost) * n)
 
 
 def _hit(origin: np.ndarray, u: np.ndarray, n: np.ndarray, p0: np.ndarray) -> np.ndarray:
     """Point where the rays (origin, u) meet the planes through ``p0`` with normal ``n`` (all (N, 3))."""
     t = np.sum((p0 - origin) * n, axis=1) / np.sum(u * n, axis=1)
-    return origin + t[:, None] * u
+    return np.asarray(origin + t[:, None] * u)
 
 
 def _tilted(normal: np.ndarray, tilt: tuple[float, float]) -> np.ndarray:
@@ -82,7 +82,7 @@ def air_direction(
     nb = np.broadcast_to(normal_back, (n_pts, 3))
     nf = np.broadcast_to(normal_front, (n_pts, 3))
 
-    def miss(u):
+    def miss(u: Any) -> Any:
         pa = _hit(cam, u, nb, a0)
         ug = _refract(u, nb, n_air / n_glass)
         pb = _hit(pa, ug, nf, b0)
@@ -98,7 +98,7 @@ def air_direction(
     x = np.zeros((n_pts, 2))
     h = 1e-7
 
-    def direction(x):
+    def direction(x: Any) -> Any:
         return _unit(u0 + x[:, :1] * e1 + x[:, 1:] * e2)
 
     for _ in range(n_iter):
@@ -115,7 +115,7 @@ def air_direction(
         det = a11 * a22 - a12**2
         det = np.where(np.abs(det) < 1e-30, np.nan, det)
         x = x + np.stack([(a22 * b1 - a12 * b2) / det, (a11 * b2 - a12 * b1) / det], axis=1)
-    return direction(x)
+    return np.asarray(direction(x))
 
 
 @dataclass
@@ -145,7 +145,7 @@ class TruthRig:
             float(np.atleast_1d(mm.d)[0]), [(0.0, 0.0)] * n, [(0.0, 0.0)] * n,
         )
 
-    def with_(self, **kw) -> "TruthRig":
+    def with_(self, **kw: Any) -> "TruthRig":
         """A copy with some fields replaced (``cals`` and the tilt lists are copied first)."""
         out = replace(self, cals=[copy.deepcopy(c) for c in self.cals], tilt_front=list(self.tilt_front),
                       tilt_back=list(self.tilt_back))
@@ -233,7 +233,7 @@ def _angles_for_matrix(target: np.ndarray, cal: Any) -> np.ndarray:
     for k in range(40):
         a0 = np.asarray(cal.get_angles(), float) if k == 0 else rng.uniform(-np.pi, np.pi, 3)
 
-        def resid(a):
+        def resid(a: Any) -> Any:
             trial.set_angles(a)
             return (trial.get_rotation_matrix() - target).ravel()
 
@@ -242,7 +242,8 @@ def _angles_for_matrix(target: np.ndarray, cal: Any) -> np.ndarray:
             best = sol
         if best.cost < 1e-24:
             break
-    return best.x
+    assert best is not None
+    return np.asarray(best.x)
 
 
 def transformed(rig: "TruthRig", rot: np.ndarray, shift: np.ndarray) -> "TruthRig":

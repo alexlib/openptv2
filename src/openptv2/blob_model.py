@@ -31,7 +31,7 @@ def brightness_shares(brightness: np.ndarray) -> np.ndarray:
     if np.all(np.isnan(a)):
         return np.full(len(a), 1.0 / len(a))
     a = np.where(np.isnan(a), np.nanmedian(a), a)
-    return a / a.sum()
+    return np.asarray(a / a.sum())
 
 
 def split_blob(
@@ -91,7 +91,7 @@ def triangulate_weighted(
     cam_index: list[int] | None = None,
     return_cov: bool = False,
     frozen_jacobian: bool = False,
-):
+) -> Any:
     """Weighted least-squares position (mm) of points from pixel observations, by Gauss-Newton on the
     reprojection error (maximum likelihood for pixel noise with variance ``var_px``).
 
@@ -239,7 +239,7 @@ def local_poly_predict(
     order: int = 2,
     min_points: int = 5,
     return_support: bool = False,
-):
+) -> Any:
     """Leave-one-out prediction of every point of a trajectory from its neighbours.
 
     A weighted local polynomial of degree ``order`` in time is fitted to the ``window`` nearest points of the
@@ -295,7 +295,7 @@ def solve_cluster(
     start_var_mm2: float | None = 0.04,
     max_step_mm: float = 0.5,
     return_info: bool = False,
-):
+) -> Any:
     """Joint damped Gauss-Newton (Levenberg-Marquardt) for the 3D positions of particles that share blobs.
 
     ``x0`` (m, 3) start positions. Observations, each with a pixel variance:
@@ -313,7 +313,7 @@ def solve_cluster(
     m = len(x)
     n_par = 3 * m
 
-    needed: dict[int, list[int]] = {}
+    needed: dict[int, Any] = {}
     for j, cam, _xy, _v in list(clean_obs) + list(prior_obs):
         needed.setdefault(cam, []).append(j)
     for members, _w, cam, _c, _v in shared_obs:
@@ -321,7 +321,7 @@ def solve_cluster(
     needed = {cam: np.unique(np.asarray(js, int)) for cam, js in needed.items()}
     table: dict = {}
 
-    def fill_table(xx, need_jac):
+    def fill_table(xx: Any, need_jac: Any) -> None:
         """Projection (and central-difference Jacobian) of every needed (particle, camera) in one batch per camera."""
         table.clear()
         for cam, js in needed.items():
@@ -342,10 +342,10 @@ def solve_cluster(
                 for i, j in enumerate(js):
                     table[(int(j), cam)] = (px[i], None)
 
-    def proj_and_jac(xx, j, cam):
+    def proj_and_jac(xx: Any, j: Any, cam: Any) -> Any:
         return table[(int(j), cam)]
 
-    def system(xx, need_jac=True):
+    def system(xx: Any, need_jac: bool=True) -> Any:
         fill_table(xx, need_jac)
         rows_j, rows_r, rows_w = [], [], []
         for j, cam, xy, var in list(clean_obs) + list(prior_obs):

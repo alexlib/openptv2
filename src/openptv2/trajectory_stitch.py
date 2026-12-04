@@ -19,8 +19,8 @@ from typing import Any
 import numpy as np
 
 
-def _read_frames(store, first, last, linkage_name):
-    out = {}
+def _read_frames(store: Any, first: Any, last: Any, linkage_name: Any) -> Any:
+    out: dict[int, Any] = {}
     for f in range(first, last + 1):
         try:
             prev, nxt, pos = store.read_linkage(f, name=linkage_name)
@@ -32,7 +32,7 @@ def _read_frames(store, first, last, linkage_name):
     return out
 
 
-def _extract(frames, first, last):
+def _extract(frames: Any, first: Any, last: Any) -> Any:
     """Return list of trajectories as list of (frame, slot)."""
     visited = set()
     trajs = []
@@ -100,7 +100,7 @@ def _extract(frames, first, last):
     return trajs
 
 
-def _pos(frames, f, slot):
+def _pos(frames: Any, f: Any, slot: Any) -> Any:
     fd = frames.get(f)
     if fd is None:
         return None
@@ -111,7 +111,7 @@ def _pos(frames, f, slot):
     return np.asarray(pos[slot]).ravel()[:3].astype(float)
 
 
-def _vel(frames, traj):
+def _vel(frames: Any, traj: Any) -> Any:
     if len(traj) < 2:
         return None
     p0 = _pos(frames, *traj[0])
@@ -185,11 +185,11 @@ def stitch_trajectories(
             # Smoothness check: merging must not create a kink. Compute the
             # combined trajectory residual; reject if too rough.
             combined = [p for p in ia["traj"]] + [p for p in ib["traj"]]
-            cpos = []
+            cpos_rows: list[Any] = []
             for (f, s) in combined:
                 pp = _pos(frames, f, s)
-                cpos.append(pp if pp is not None else [np.nan]*3)
-            cpos = np.asarray(cpos, float)
+                cpos_rows.append(pp if pp is not None else [np.nan]*3)
+            cpos = np.asarray(cpos_rows, float)
             if np.isnan(cpos).any():
                 continue
             cresid = float(np.sqrt(np.mean((cpos[2:] - 2*cpos[1:-1] + cpos[:-2])**2))) if len(cpos) >= 3 else 0.0
@@ -202,12 +202,12 @@ def stitch_trajectories(
 
     # greedy union
     parent = list(range(len(info)))
-    def find(x):
+    def find(x: Any) -> Any:
         while parent[x] != x:
             parent[x] = parent[parent[x]]
             x = parent[x]
         return x
-    def union(a, b):
+    def union(a: Any, b: Any) -> None:
         ra, rb = find(a), find(b)
         if ra != rb:
             parent[ra] = rb

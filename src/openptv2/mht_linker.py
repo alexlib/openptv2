@@ -43,7 +43,7 @@ def mht_relink(
             continue
 
         # Read frames in window.
-        frames = {}
+        frames: dict[int, Any] = {}
         for f in range(w_start, w_end + 1):
             try:
                 prev, nxt, pos = store.read_linkage(f, name=linkage_name)

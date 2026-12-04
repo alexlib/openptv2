@@ -278,8 +278,8 @@ def single_cam_correspondence(img_pts, flat_coords, cals):
 
 
 def match_frame_correspondences(
-    detections, cpar, cals, vpar, method="lsq", return_rcm: bool = False, shared_pass: float | None = None
-):
+    detections: Any, cpar: Any, cals: Any, vpar: Any, method: str="lsq", return_rcm: bool = False, shared_pass: float | None = None
+) -> Any:
     """Compute multi-camera stereo correspondences and triangulated 3D positions
     for a single frame.
 

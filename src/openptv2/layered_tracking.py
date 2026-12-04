@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -83,7 +83,7 @@ def peel_layers(
     frames: list[int],
     n_layers: int = 3,
     quantiles: list[float] | None = None,
-    score_fn=None,
+    score_fn: Any=None,
 ) -> list[dict[int, tuple[np.ndarray, np.ndarray]]]:
     """Split each frame's correspondences into ``n_layers`` quality tiers.
 
@@ -247,7 +247,7 @@ def prune_frame_correspondences(
     conflict = np.zeros(n, dtype=bool)
     for cam in range(n_cams):
         if isinstance(claimed_targets, dict):
-            claimed = claimed_targets.get(cam)
+            claimed: Any = claimed_targets.get(cam)
         else:
             claimed = claimed_targets[cam] if cam < len(claimed_targets) else None
         if not claimed:
@@ -266,7 +266,7 @@ def prune_frame_correspondences(
 def prune_claimed_correspondences(
     store: Any,
     frames: Sequence[int],
-    claimed_by_frame: dict[int, Sequence[set[int]] | dict[int, set[int]]],
+    claimed_by_frame: Mapping[int, Sequence[set[int]] | dict[int, set[int]]],
 ) -> dict[int, int]:
     """Prune correspondences in ``store`` referencing claimed 2D target IDs.
 
