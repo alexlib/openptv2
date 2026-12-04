@@ -21,6 +21,7 @@ import importlib
 import importlib.util
 import logging
 import sys
+import time
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -197,7 +198,10 @@ def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     from openptv2.gui import ptv as ptv_module
 
     plugin = module.Sequence(ptv=ptv_module, exp=exp)
+    started, t0 = _now(), time.perf_counter()
     plugin.do_sequence()
+    _record_plugin_run(exp, "sequence", name, name, module, started, t0)
+    _check_declared_outputs(exp, "sequence", name, module.Sequence)
 
 
 # The three kept trackers and the module that runs each (docs/trackers.md).
@@ -297,27 +301,276 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     from openptv2.gui import ptv as ptv_module
 
     plugin = module.Tracking(ptv=ptv_module, exp=exp)
+    started, t0 = _now(), time.perf_counter()
     plugin.do_tracking()
+    ran = name if setup.custom else setup.tracker
+    _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
+    _check_declared_outputs(exp, "tracking", ran, module.Tracking)
+
+
+def _existing_store(exp: Any) -> Any:
+    """The experiment's run store if it has one (never creates one), else None."""
+    store = getattr(exp, "_store", None)
+    if store is not None:
+        return store
+    from openptv2.gui.ptv import _resolve_exp_path
+    from openptv2.storage import RunStore, find_existing_store
+
+    path = find_existing_store(_resolve_exp_path(exp))
+    return RunStore(path, mode="a") if path is not None else None
+
+
+#: What a plugin of each stage writes to the run store for every frame of the
+#: run, unless its class declares ``writes`` (checked on test_cavity_small with
+#: the default sequence and the three kept trackers).
+DEFAULT_WRITES = {
+    "sequence": ("correspondences", "targets"),
+    "tracking": ("linkage",),
+}
+
+
+def declared_outputs(plugin_cls: Any, stage: str) -> tuple[str, ...]:
+    """What a plugin class writes to the run store for every frame of a run:
+    its ``writes`` attribute, else the stage's default (``DEFAULT_WRITES``).
+    Entries: ``"correspondences"``, ``"targets"`` (all cameras), ``"linkage"``
+    (``ptv_is``) or ``"linkage:<name>"``; ``()`` declares nothing to check."""
+    writes = getattr(plugin_cls, "writes", None)
+    return tuple(writes) if writes is not None else DEFAULT_WRITES[stage]
+
+
+def _run_frames(exp: Any) -> range | None:
+    """The frames of this run: the experiment's sequence parameters object
+    (a batch run of part of the frames sets it), else the YAML ``sequence``."""
+    first = last = None
+    spar = getattr(exp, "spar", None) or getattr(exp, "seq_par", None)
+    if spar is not None:
+        try:
+            first, last = spar.get_first(), spar.get_last()
+        except Exception:
+            first, last = getattr(spar, "first", None), getattr(spar, "last", None)
+    if first is None or last is None:
+        seq = _experiment_params(exp).get("sequence", {})
+        first, last = seq.get("first"), seq.get("last")
+    if first is None or last is None or int(last) < int(first):
+        return None
+    return range(int(first), int(last) + 1)
+
+
+def _frame_list(frames: list[int], show: int = 8) -> str:
+    text = ", ".join(str(f) for f in frames[:show])
+    return text + (f", ... ({len(frames) - show} more)" if len(frames) > show else "")
+
+
+def _check_declared_outputs(exp: Any, stage: str, plugin: str, plugin_cls: Any) -> None:
+    """After a successful run, warn if the store lacks what the plugin declares
+    it writes, for any frame of the run. An earlier run's output in the store
+    hides a plugin that writes nothing over it. Never fails the run."""
+    import warnings
+
+    try:
+        writes = declared_outputs(plugin_cls, stage)
+        store = _existing_store(exp) if writes else None
+        frames = _run_frames(exp)
+        if store is None or not hasattr(store, "has_correspondences") or not frames:
+            return
+        num_cams = int(_experiment_params(exp).get("ptv", {}).get("num_cams") or 0)
+        if num_cams <= 0:
+            num_cams = len(store.target_cameras())
+        for out in writes:
+            kind, _, name = str(out).partition(":")
+            if kind == "correspondences":
+                label, has = "correspondences", store.has_correspondences
+            elif kind == "targets":
+                label = f"targets of all {num_cams} cameras"
+
+                def has(f: int) -> bool:
+                    return all(store.has_targets(c, f) for c in range(num_cams))
+            elif kind == "linkage":
+                link = name or "ptv_is"
+                label = f"linkage {link!r}"
+
+                def has(f: int, link: str = link) -> bool:
+                    return bool(store.has_linkage(f, link))
+            else:
+                _log.warning("plugin %r declares an unknown output %r", plugin, out)
+                continue
+            missing = [f for f in frames if not has(f)]
+            if missing:
+                warnings.warn(
+                    f"plugin {plugin!r} ({stage}) declares it writes {label}, but the run store "
+                    f"has none for {len(missing)} of {len(frames)} frames ({_frame_list(missing)})",
+                    RuntimeWarning,
+                    stacklevel=3,
+                )
+    except Exception as exc:
+        _log.warning("could not check the outputs of plugin %r: %s", plugin, exc)
+
+
+def _now() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _json_default(obj: Any) -> Any:
+    """NumPy scalars and arrays as plain numbers and lists, anything else as text."""
+    if hasattr(obj, "tolist"):
+        return obj.tolist()
+    return str(obj)
+
+
+def _record_plugin_run(
+    exp: Any, stage: str, plugin: str, requested: str, module: Any, started: str, t0: float
+) -> None:
+    """Keep in the run store what produced its results: the plugin and the module
+    that ran, the openptv2 version, when, and the experiment's parameters at that
+    moment (a copy). Written only into a store that exists; a failure to write it
+    is logged and never fails the run, whose results are already written."""
+    import json
+
+    from openptv2.version import __version__
+
+    try:
+        store = _existing_store(exp)
+        record_run = getattr(store, "record_plugin_run", None)
+        if record_run is None:  # a wrapper store (reversed or chunked pass): its owner records
+            return
+        record = {
+            "stage": stage,
+            "plugin": plugin,
+            "module": getattr(module, "__name__", str(module)),
+            "openptv2_version": __version__,
+            "time": started,
+            "duration_s": round(time.perf_counter() - t0, 3),
+            "parameters": json.loads(json.dumps(_experiment_params(exp), default=_json_default)),
+        }
+        if requested != plugin:
+            record["requested"] = requested
+        # the YAML is the run's only source of truth: name it, with its content
+        # hash, and the frames actually run (a batch run of part of the frames
+        # changes only those, not the YAML's sequence section)
+        pm = getattr(exp, "pm", None) or getattr(getattr(exp, "exp1", None), "pm", None)
+        yaml_path = getattr(pm, "yaml_path", None)
+        if yaml_path is not None and Path(yaml_path).is_file():
+            import hashlib
+
+            record["yaml"] = str(yaml_path)
+            record["yaml_sha256"] = hashlib.sha256(Path(yaml_path).read_bytes()).hexdigest()
+        frames = _run_frames(exp)
+        if frames:
+            record["frames"] = [frames.start, frames.stop - 1]
+        record_run(record)
+    except Exception as exc:
+        _log.warning("could not record the %s run of plugin %r in the run store: %s", stage, plugin, exc)
+
+
+def _entry_points() -> list[Any]:
+    """The plugins installed as packages (``openptv2.plugins`` entry points)."""
+    from importlib.metadata import entry_points
+
+    return list(entry_points(group=ENTRY_POINT_GROUP))
+
+
+def plugin_stages(obj: Any) -> set[str]:
+    """The stages a plugin module implements, by the plugin contract
+    (``openptv2.plugins.base``): a ``Sequence`` class with ``do_sequence``,
+    a ``Tracking`` class with ``do_tracking``."""
+    stages = set()
+    seq = getattr(obj, "Sequence", None)
+    if isinstance(seq, type) and callable(getattr(seq, "do_sequence", None)):
+        stages.add("sequence")
+    trk = getattr(obj, "Tracking", None)
+    if isinstance(trk, type) and callable(getattr(trk, "do_tracking", None)):
+        stages.add("tracking")
+    return stages
+
+
+def _inspect_local(file_path: Path) -> ModuleType:
+    """Import an experiment-local plugin file to see what it is, under a
+    private name that is removed again: a file named like a standard module
+    (``json.py``) must not replace that module."""
+    mod_name = f"_openptv2_discovered_plugin_{file_path.stem}"
+    spec = importlib.util.spec_from_file_location(mod_name, file_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot import {file_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = module  # classes defined at import may look themselves up
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.modules.pop(mod_name, None)
+    return module
+
+
+def _warn_unloadable(what: str, exc: Exception) -> None:
+    import warnings
+
+    warnings.warn(
+        f"plugin {what} could not be loaded and is not offered: {type(exc).__name__}: {exc}",
+        RuntimeWarning,
+        stacklevel=3,
+    )
+
+
+def _scan_plugins(plugins_dir: Path | str | None) -> list[tuple[str, Any]]:
+    """(name, module) of every entry-point plugin and experiment-local file that
+    imports; those that don't are left out with a warning (``_warn_unloadable``)."""
+    found: list[tuple[str, Any]] = []
+    try:
+        eps = _entry_points()
+    except Exception as exc:  # broken package metadata must not stop the GUI
+        _warn_unloadable("entry points", exc)
+        eps = []
+    for ep in eps:
+        try:
+            found.append((ep.name, ep.load()))
+        except Exception as exc:
+            _warn_unloadable(f"entry point {ep.name!r}", exc)
+
+    if plugins_dir is not None:
+        plugins_dir = Path(plugins_dir)
+        if plugins_dir.exists() and plugins_dir.is_dir():
+            for entry in sorted(plugins_dir.iterdir()):
+                if entry.is_file() and entry.suffix == ".py":
+                    try:
+                        found.append((entry.stem, _inspect_local(entry)))
+                    except Exception as exc:
+                        _warn_unloadable(str(entry.name), exc)
+    return found
+
+
+def custom_tracking_plugins(plugins_dir: Path | str | None = None) -> dict[str, str]:
+    """The tracking plugins beyond the kept trackers (entry points and the
+    experiment-local ``plugins/`` folder), name -> the first line of their
+    ``Tracking`` class docstring ("" if none), sorted by name."""
+    found = {}
+    for name, obj in _scan_plugins(plugins_dir):
+        if "tracking" in plugin_stages(obj) and name not in TRACKER_MODULES and name != "default":
+            doc = (obj.Tracking.__doc__ or "").strip()
+            found[name] = doc.splitlines()[0].strip() if doc else ""
+    return dict(sorted(found.items()))
 
 
 def discover_available_plugins(plugins_dir: Path | str | None = None) -> dict:
-    """Return the ``plugins:`` YAML section shape: built-ins plus whatever
-    extra scripts sit in an experiment-local ``plugins/`` directory.
+    """Return the ``plugins:`` YAML section shape: built-ins, plugins installed
+    as packages (entry points), and the plugins in an experiment-local
+    ``plugins/`` directory.
+
+    Each entry point and local file is imported and offered for the stages it
+    implements (:func:`plugin_stages`), whatever its name; a file that is no
+    plugin (a helper module) is left out, and one that fails to import is left
+    out with a warning naming it and the error.
     """
     available_sequence = set(BUILTIN_SEQUENCE_PLUGINS)
     # "default" = the YAML's `track.tracker`; then the three kept trackers; then custom plugins.
     available_tracking = {"default", *TRACKER_MODULES}
 
-    if plugins_dir is not None:
-        plugins_dir = Path(plugins_dir)
-        if plugins_dir.exists() and plugins_dir.is_dir():
-            for entry in plugins_dir.iterdir():
-                if entry.is_file() and entry.suffix == ".py":
-                    name = entry.stem
-                    if "sequence" in name:
-                        available_sequence.add(name)
-                    if "track" in name:
-                        available_tracking.add(name)
+    for name, obj in _scan_plugins(plugins_dir):
+        stages = plugin_stages(obj)
+        if "sequence" in stages:
+            available_sequence.add(name)
+        if "tracking" in stages:
+            available_tracking.add(name)
 
     return {
         "available_tracking": sorted(available_tracking),

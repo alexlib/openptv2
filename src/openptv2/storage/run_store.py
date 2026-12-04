@@ -395,6 +395,23 @@ class RunStore:
         key = f"targets/cam_{cam}/{_frame_key(frame)}"
         return int(self.root[key].shape[0]) if key in self.root else 0
 
+    # -- plugin runs: what produced the results ------------------------------
+
+    def record_plugin_run(self, record: dict) -> None:
+        """Append one plugin run's record (plugin, version, parameters, ...) to
+        ``meta.attrs["plugin_runs"]``. It describes the data, it doesn't change
+        it, so the store's seal is left as it is."""
+        meta = _require_group(self.root, "meta")
+        runs = list(meta.attrs.get("plugin_runs", []))
+        runs.append(dict(record))
+        meta.attrs["plugin_runs"] = runs
+
+    def read_plugin_runs(self) -> list[dict]:
+        """The plugin run records, oldest first (empty if none)."""
+        if "meta" not in self.root:
+            return []
+        return [dict(r) for r in self.root["meta"].attrs.get("plugin_runs", [])]
+
     def target_cameras(self) -> list[int]:
         grp = self.root["targets"]
         return sorted(

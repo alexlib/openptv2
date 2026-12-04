@@ -41,6 +41,20 @@ class Tracking:
         ...
 ```
 
+### What the plugin writes, and the check after a run
+
+After `do_tracking()` returns, OpenPTV2 checks that the run store has what the plugin writes for every frame of the run, and warns, naming the plugin and the missing frames, if it doesn't. By default a tracking plugin writes the `ptv_is` linkage, and a sequence plugin (`Sequence.do_sequence()`) writes the correspondences and every camera's targets. A plugin that writes something else declares it on its class:
+
+```python
+class Tracking:
+    writes = ("linkage:my_links",)   # linkage under another name
+    # writes = ()                    # nothing in the run store: no check
+```
+
+Possible entries: `"correspondences"`, `"targets"`, `"linkage"` (`ptv_is`) and `"linkage:<name>"`. Output left in the store by an earlier run counts as present, so the check catches a plugin that writes nothing into a new store, or misses frames, not one that writes nothing over an earlier result.
+
+Each successful run also leaves a record in the store: the plugin, the openptv2 version, the time and a copy of the parameters (`RunStore.read_plugin_runs()`).
+
 ---
 
 ## 3. Adapting External Algorithms to OpenPTV2
@@ -162,6 +176,8 @@ class Tracking:
 
 ### Option A: Local Experiment File
 Place your plugin in `<experiment_folder>/plugins/my_custom_tracker.py`. OpenPTV2 will automatically discover it when loading the experiment!
+
+Discovery imports each `.py` file in that folder and offers it for the stages it implements: as a tracker if it has a `Tracking` class with `do_tracking`, as a sequence step if it has a `Sequence` class with `do_sequence`. The file name doesn't matter. A file without either class (a helper module) is not offered. A file that fails to import is not offered either, and a warning names it and the error, so a typo shows up when the experiment is opened rather than when the plugin runs. Plugins installed as packages through the `openptv2.plugins` entry-point group are discovered the same way.
 
 ### Option B: Built-in Registration
 Add your module path to `BUILTIN_TRACKING_PLUGINS` in `src/openptv2/plugins/loader.py`:
