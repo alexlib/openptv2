@@ -21,6 +21,7 @@ import importlib
 import importlib.util
 import logging
 import sys
+import time
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -197,7 +198,9 @@ def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     from openptv2.gui import ptv as ptv_module
 
     plugin = module.Sequence(ptv=ptv_module, exp=exp)
+    started, t0 = _now(), time.perf_counter()
     plugin.do_sequence()
+    _record_plugin_run(exp, "sequence", name, name, module, started, t0)
 
 
 # The three kept trackers and the module that runs each (docs/trackers.md).
@@ -297,7 +300,63 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     from openptv2.gui import ptv as ptv_module
 
     plugin = module.Tracking(ptv=ptv_module, exp=exp)
+    started, t0 = _now(), time.perf_counter()
     plugin.do_tracking()
+    ran = name if setup.custom else setup.tracker
+    _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
+
+
+def _now() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _json_default(obj: Any) -> Any:
+    """NumPy scalars and arrays as plain numbers and lists, anything else as text."""
+    if hasattr(obj, "tolist"):
+        return obj.tolist()
+    return str(obj)
+
+
+def _record_plugin_run(
+    exp: Any, stage: str, plugin: str, requested: str, module: Any, started: str, t0: float
+) -> None:
+    """Keep in the run store what produced its results: the plugin and the module
+    that ran, the openptv2 version, when, and the experiment's parameters at that
+    moment (a copy). Written only into a store that exists; a failure to write it
+    is logged and never fails the run, whose results are already written."""
+    import json
+
+    from openptv2.version import __version__
+
+    try:
+        store = getattr(exp, "_store", None)
+        if store is None:
+            from openptv2.gui.ptv import _resolve_exp_path
+            from openptv2.storage import RunStore, find_existing_store
+
+            path = find_existing_store(_resolve_exp_path(exp))
+            if path is None:
+                return
+            store = RunStore(path, mode="a")
+        record_run = getattr(store, "record_plugin_run", None)
+        if record_run is None:  # a wrapper store (reversed or chunked pass): its owner records
+            return
+        record = {
+            "stage": stage,
+            "plugin": plugin,
+            "module": getattr(module, "__name__", str(module)),
+            "openptv2_version": __version__,
+            "time": started,
+            "duration_s": round(time.perf_counter() - t0, 3),
+            "parameters": json.loads(json.dumps(_experiment_params(exp), default=_json_default)),
+        }
+        if requested != plugin:
+            record["requested"] = requested
+        record_run(record)
+    except Exception as exc:
+        _log.warning("could not record the %s run of plugin %r in the run store: %s", stage, plugin, exc)
 
 
 def _entry_points() -> list[Any]:
