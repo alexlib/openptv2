@@ -15,6 +15,13 @@ from functools import partial
 import cython
 import numpy as np
 
+if cython.compiled:
+    from cython.cimports.libc.math import fabs as c_fabs
+    from cython.cimports.libc.math import sqrt as c_sqrt
+else:
+    from math import fabs as c_fabs
+    from math import sqrt as c_sqrt
+
 from .epi import MAXCAND
 
 NMAX = 20240
@@ -289,6 +296,38 @@ def _build_adjacency_for_pair(
     dist_v: cython.double[:] = dist_np
     pos: cython.longlong = 0
 
+    # Typed views for the loop below: on plain arrays every element access
+    # went through Python, which made this search the slowest part of
+    # matching at high target counts.
+    src_n = np.empty(n1, dtype=np.float64)
+    src_nx = np.empty(n1, dtype=np.float64)
+    src_ny = np.empty(n1, dtype=np.float64)
+    src_sumg = np.empty(n1, dtype=np.float64)
+    for ii in range(n1):
+        if src_x[ii] == PT_UNUSED:  # skipped in the loop; its pnr may be no index
+            src_n[ii] = src_nx[ii] = src_ny[ii] = src_sumg[ii] = 0.0
+            continue
+        t1 = frm.targets[i1][src_pnr[ii]]
+        src_n[ii] = t1.n
+        src_nx[ii] = t1.nx
+        src_ny[ii] = t1.ny
+        src_sumg[ii] = t1.sumg
+    sx_v: cython.double[:] = src_x
+    sn_v: cython.double[:] = src_n
+    snx_v: cython.double[:] = src_nx
+    sny_v: cython.double[:] = src_ny
+    ssumg_v: cython.double[:] = src_sumg
+    dx_v: cython.double[:] = dst_x
+    dy_v: cython.double[:] = dst_y
+    tn_v: cython.double[:] = targ2_n
+    tnx_v: cython.double[:] = targ2_nx
+    tny_v: cython.double[:] = targ2_ny
+    tsumg_v: cython.double[:] = targ2_sumg
+    xmin_v: cython.double[:] = np.ascontiguousarray(xmin_all, dtype=np.float64)
+    ymin_v: cython.double[:] = np.ascontiguousarray(ymin_all, dtype=np.float64)
+    xmax_v: cython.double[:] = np.ascontiguousarray(xmax_all, dtype=np.float64)
+    ymax_v: cython.double[:] = np.ascontiguousarray(ymax_all, dtype=np.float64)
+
     i: cython.int
     j: cython.int
     lo: cython.int
@@ -296,13 +335,13 @@ def _build_adjacency_for_pair(
 
     for i in range(n1):
         off_v[i] = pos
-        if src_x[i] == PT_UNUSED:
+        if sx_v[i] == PT_UNUSED:
             continue
 
-        xa: cython.double = xmin_all[i]
-        ya: cython.double = ymin_all[i]
-        xb: cython.double = xmax_all[i]
-        yb: cython.double = ymax_all[i]
+        xa: cython.double = xmin_v[i]
+        ya: cython.double = ymin_v[i]
+        xb: cython.double = xmax_v[i]
+        yb: cython.double = ymax_v[i]
 
         # Compute slope before any swapping (mirrors find_candidate)
         if xa == xb:
@@ -319,37 +358,37 @@ def _build_adjacency_for_pair(
         if xb <= xmin_c or xa >= xmax_c or yb <= ymin_c or ya >= ymax_c:
             continue
 
-        sqrt_m2_1: cython.double = np.sqrt(m_line * m_line + 1.0)
+        sqrt_m2_1: cython.double = c_sqrt(m_line * m_line + 1.0)
 
         # Binary-search for x-range start (replaces manual bisection)
-        lo = _bisect_left(dst_x, n2, xa - eps)
+        lo = _bisect_left(dx_v, n2, xa - eps)
 
-        n_i: cython.double = frm.targets[i1][src_pnr[i]].n
-        nx_i: cython.double = frm.targets[i1][src_pnr[i]].nx
-        ny_i: cython.double = frm.targets[i1][src_pnr[i]].ny
-        sumg_i: cython.double = frm.targets[i1][src_pnr[i]].sumg
+        n_i: cython.double = sn_v[i]
+        nx_i: cython.double = snx_v[i]
+        ny_i: cython.double = sny_v[i]
+        sumg_i: cython.double = ssumg_v[i]
 
         count = 0
         for j in range(lo, n2):
-            xj: cython.double = dst_x[j]
+            xj: cython.double = dx_v[j]
             if xj > xb + eps:
                 break
 
-            yj: cython.double = dst_y[j]
+            yj: cython.double = dy_v[j]
             if yj <= ya - eps or yj >= yb + eps:
                 continue
             if xj <= xa - eps or xj >= xb + eps:
                 continue
 
-            d: cython.double = abs((yj - m_line * xj - b_line) / sqrt_m2_1)
+            d: cython.double = c_fabs((yj - m_line * xj - b_line) / sqrt_m2_1)
             if d >= eps:
                 continue
 
             # Quality ratios (same logic as _quality_ratio in epi.py)
-            n2_j: cython.double = targ2_n[j]
-            nx2_j: cython.double = targ2_nx[j]
-            ny2_j: cython.double = targ2_ny[j]
-            sumg2_j: cython.double = targ2_sumg[j]
+            n2_j: cython.double = tn_v[j]
+            nx2_j: cython.double = tnx_v[j]
+            ny2_j: cython.double = tny_v[j]
+            sumg2_j: cython.double = tsumg_v[j]
 
             qn: cython.double = (n_i / n2_j) if n_i < n2_j else (n2_j / n_i)
             qnx: cython.double = (nx_i / nx2_j) if nx_i < nx2_j else (nx2_j / nx_i)
