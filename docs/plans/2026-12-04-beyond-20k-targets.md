@@ -1,6 +1,8 @@
 # Going past 20,000 targets per camera: what stops us today
 
-Status: plan only, nothing implemented. Written 2026-12-04, from comparing
+Status (2026-12-04, branch `feat/beyond-20k-targets`): items 1, 2 and 4
+done; item 3 done for storage and speed, its candidate limit is an open
+decision (see there). Written 2026-12-04, from comparing
 openptv2 with liboptv's `feature/dynamic-max-targets` branch (0.4.0rc2,
 `../openptv/docs/dynamic_memory.md`), which removed its fixed limits and was
 measured up to 262,144 targets per camera.
@@ -31,6 +33,8 @@ ever reached.
 
 Check: a synthetic image with more than 10,000 blobs gives all of them.
 
+**Done** (f28e33a4): 40,000 spots give 40,000 targets (10,000 before).
+
 ## 2. Tracker frame buffers are sized from particle counts, not target counts
 
 `tracker._estimate_max_targets` sizes `Frame(num_cams, max_targets)` from the
@@ -42,6 +46,10 @@ target count is above 1.5 × the largest particle count.
 
 Fix: also take the largest target count per camera from the store, or let
 `Frame` grow (liboptv: `frame_ensure_capacity`).
+
+**Done** (704ce83c): the largest target count is taken too, from the array
+shapes (`RunStore.num_targets`). `Frame` still has fixed buffers sized once
+per run; particles added while tracking fit in the 1.5 margin.
 
 ## 3. Epipolar candidates: 200 per target, cut in scan order, fixed memory
 
@@ -66,15 +74,50 @@ Check: same cliques as now on the existing correspondence tests. At 20k, 50k
 and 142k simulated targets: memory, time, and the share of true particles
 found, compared with liboptv's table in `dynamic_memory.md`.
 
+**Done, storage and speed** (16e2615b, c8bea441, a67fac10), measured with
+`bench/limits/dense_matching.py` (random points, 4 cameras of
+test_data/tracking_synthetic, 0.1 px noise, 0.5 px band, macOS arm64); the
+matches are identical before and after in all 9 scenes tried:
+
+| Targets per camera | Time before | after | Memory growth before | after | Found |
+|---|---|---|---|---|---|
+| 4,000 | 0.36 s | 0.05 s | 104 MB | 13 MB | 0.994 |
+| 20,000 | 7.3 s | 0.41 s | 507 MB | 71 MB | 0.981 |
+| 40,000 | 30.2 s | 1.24 s | 1010 MB | 242 MB | 0.962 |
+
+- Candidates are stored as found (CSR: flat arrays plus an offset per
+  target).
+- The candidate search reads typed arrays: it went through Python for each
+  element and was nearly all of the time.
+- `four_camera_matching` checks cameras 2-3 before going over camera 4
+  (liboptv 2b08c1b); it matters with long candidate lists (6 px band: 2.27 ->
+  1.34 s at 1,500 targets).
+
+**Open: the candidate limit.** `MAXCAND` = 200 still cuts a list at the 200th
+candidate in x order. Choices: (a) no limit by default, with an optional
+best-`n` limit, as liboptv; (b) keep 200 but keep the best 200 by
+`corr/dist`; (c) leave it. (a) and (b) change results only for lists that
+reach 200, which the scenes above never do; (a) makes the run time
+unbounded on a badly over-wide band. Needs a decision.
+
+**Next for speed.** The candidate search scans every target in the x-range
+of an epipolar segment, so its cost grows with the square of the density
+(0.41 s at 20k, 1.24 s at 40k). A 2-D grid over each camera's targets would
+make it linear.
+
 ## 4. More than 80 link candidates per particle: first 80 kept, not best 80
 
 The compiled tracking kernels (`algorithms/track_kernels_corr.py`,
 `if inlist < POSI_K`) drop link candidates after the 80th, even if a later one
-is better. Only the best is used, so this changes a result only when there are
-more than 80. That takes wide search windows, which dense scenes tend to need.
-liboptv keeps the best 80.
+is better. This changes a result only when there are more than 80, which
+takes wide search windows, as dense scenes tend to need. The best entry is
+used, and openptv2's loser retry falls back on the rest of the list, so which
+80 are kept matters more here than in liboptv, which keeps the best 80.
 
 Fix: when the list is full, replace the worst entry if the new one is better.
+
+**Done** (21c42cae): one helper, `_register_link_candidate`, in all six
+places. Up to 80 candidates nothing changes.
 
 ## Order
 
