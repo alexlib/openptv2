@@ -199,3 +199,99 @@ def test_four_camera_matching_agrees_with_the_reference(seed):
     assert m1 == m2
     assert np.array_equal(p1, p2)
     assert np.allclose(c1, c2, rtol=1e-12)
+
+
+# --------------------------------------------------------------------------
+# 3b. Candidate limit: the best n by corr/dist, not the first n in x order
+# --------------------------------------------------------------------------
+SYN = "test_data/tracking_synthetic"
+
+
+@pytest.fixture
+def restore_candidate_limit():
+    from openptv2.algorithms import correspondences as C
+
+    old = C.get_candidate_limit()
+    yield C
+    C.set_candidate_limit(old)
+
+
+def _wide_band_scene(n=600, eps0=0.4, seed=0):
+    """Random points seen by the 4 cameras of tracking_synthetic, with a wide
+    epipolar band: tens of candidates per target."""
+    from openptv2.algorithms.calibration import Calibration
+    from openptv2.algorithms.correspondences import correct_frame
+    from openptv2.algorithms.imgcoord import img_coord
+    from openptv2.algorithms.parameters import ControlPar, VolumePar
+    from openptv2.algorithms.tracking_frame_buf import Frame
+    from openptv2.algorithms.trafo import metric_to_pixel
+
+    cpar = ControlPar.from_yaml(f"{SYN}/parameters_Run1.yaml")
+    vpar = VolumePar.from_yaml(f"{SYN}/parameters_Run1.yaml")
+    vpar.eps0 = eps0
+    cals = [
+        Calibration.from_file(f"{SYN}/cal/cam{c + 1}.tif.ori", f"{SYN}/cal/cam{c + 1}.tif.addpar")
+        for c in range(4)
+    ]
+    rng = np.random.default_rng(seed)
+    pts = np.column_stack(
+        [rng.uniform(-40, 40, n), rng.uniform(-30, 30, n), rng.uniform(-20, 20, n)]
+    )
+    frm = Frame(4, n)
+    for cam in range(4):
+        proj = sorted(
+            ((p, *metric_to_pixel(*img_coord(pts[p], cals[cam], cpar.mm), cpar)) for p in range(n)),
+            key=lambda t: t[2],
+        )
+        frm.num_targets[cam] = n
+        for pnr, (_, x, y) in enumerate(proj):
+            t = frm.targets[cam][pnr]
+            t.pnr, t.x, t.y = pnr, x, y
+            t.n, t.nx, t.ny = int(rng.integers(20, 40)), 6, 6  # sizes differ: corr differs
+            t.sumg = int(rng.integers(500, 3000))
+    corrected = correct_frame(frm, cals, cpar, 0.0001)
+    return frm, corrected, vpar, cpar, cals
+
+
+def _candidate_lists(C, scene):
+    frm, corrected, vpar, cpar, cals = scene
+    p1, n, off = C.allocate_adjacency_arrays(4, frm.num_targets)
+    p2, corr, dist = C.match_pairs(p1, n, off, corrected, frm, vpar, cpar, cals)
+    lists = {}
+    for c1 in range(3):
+        for c2 in range(c1 + 1, 4):
+            for i in range(frm.num_targets[c1]):
+                o, k = int(off[c1, c2, i]), int(n[c1, c2, i])
+                lists[c1, c2, i] = (p2[o : o + k].tolist(), corr[o : o + k], dist[o : o + k])
+    return lists
+
+
+def test_candidate_limit_keeps_the_best_by_quality(restore_candidate_limit):
+    C = restore_candidate_limit
+    scene = _wide_band_scene()
+    C.set_candidate_limit(None)
+    full = _candidate_lists(C, scene)
+    limit = 5
+    C.set_candidate_limit(limit)
+    kept = _candidate_lists(C, scene)
+
+    long_lists = 0
+    for key, (p2, corr, dist) in full.items():
+        q = corr / dist
+        if len(p2) > limit:
+            long_lists += 1
+            best = sorted(np.argsort(-q, kind="stable")[:limit])  # best n, in x order
+            assert kept[key][0] == [p2[b] for b in best], key
+        else:
+            assert kept[key][0] == p2, key  # short lists are untouched
+    assert long_lists > 50  # the scene does test the limit
+
+
+def test_candidate_limit_default_and_bounds(restore_candidate_limit):
+    C = restore_candidate_limit
+    assert C.get_candidate_limit() == 200
+    C.set_candidate_limit(None)
+    assert C.get_candidate_limit() is None
+    # one candidate left would be taken for an unambiguous pair
+    with pytest.raises(ValueError):
+        C.set_candidate_limit(1)

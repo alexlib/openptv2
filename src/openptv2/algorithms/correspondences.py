@@ -25,6 +25,49 @@ else:
 from .epi import MAXCAND
 
 NMAX = 20240
+
+#: Epipolar candidates kept per target and camera pair (see set_candidate_limit).
+_candidate_limit = MAXCAND
+
+
+def set_candidate_limit(n):
+    """Keep at most ``n`` epipolar candidates per target and camera pair: the
+    best ``n`` by corr/dist (closeness to the epipolar line and similarity of
+    size and brightness). ``None`` keeps all. Default 200 (``MAXCAND``).
+
+    Until 2026-12 the list was cut at the 200th candidate in x order, whatever
+    its quality, so the true partner could be the one dropped.
+
+    ``n`` is at least 2: a target left with one candidate would be taken for an
+    unambiguous match by the pair stage. A low limit loses particles (liboptv
+    measured 0.802 of the particles found with 50, against 0.911 with 200 or no
+    limit, 142,000 targets per camera, 1 px band).
+
+    Why not ``None`` by default: the 4-camera search costs about the product
+    of the list lengths, so without a limit an over-wide band can make a frame
+    take hours, and liboptv found no particle more without the limit than with
+    the best 200. Reconsider no limit when the warning that lists reached the
+    limit is common on well-calibrated data, and a sample of frames run with
+    ``set_candidate_limit(None)`` finds clearly more particles: then the true
+    partner is ranked low by corr/dist (e.g. a systematic calibration error puts
+    it farther from the line than the ghosts), and the ranking, not the limit,
+    is the problem to look at next. See
+    docs/plans/2026-12-04-beyond-20k-targets.md, item 3.
+    """
+    global _candidate_limit
+    if n is not None:
+        n = int(n)
+        if n < 2:
+            raise ValueError(
+                f"candidate limit must be at least 2 or None, got {n}: a target left "
+                "with one candidate would be taken for an unambiguous match"
+            )
+    _candidate_limit = n
+
+
+def get_candidate_limit():
+    """The epipolar candidate limit in use (None: no limit)."""
+    return _candidate_limit
 #: Initial rows of the candidate buffer per camera. The buffer holds every candidate match a stage finds before the
 #: best ones are taken; with a wide epipolar band (criteria.eps0) and dense seeding a frame can need far more rows
 #: than this, so a stage that fills it is run again on a buffer twice as large (see ``_run_matching_stage``).
@@ -177,6 +220,16 @@ def allocate_adjacency_arrays(num_cams: cython.int, target_counts):
 # ---------------------------------------------------------------------------
 
 
+@cython.cfunc
+@cython.inline
+@cython.exceptval(check=False)
+def _cand_quality(corr: cython.double, dist: cython.double) -> cython.double:
+    """corr/dist, the order in which candidates are kept; on the line is best."""
+    if dist > 0.0:
+        return corr / dist
+    return 1e308
+
+
 def _build_adjacency_for_pair(
     i1: cython.int,
     i2: cython.int,
@@ -286,6 +339,7 @@ def _build_adjacency_for_pair(
     csumg: cython.double = vpar.csumg
 
     # Candidates of this pair, as found; they grow by doubling
+    lim: cython.longlong = -1 if _candidate_limit is None else _candidate_limit
     cap: cython.longlong = max(16, 4 * n1)
     p2_np = np.empty(cap, dtype=np.int32)
     corr_np = np.empty(cap, dtype=np.float64)
@@ -332,9 +386,17 @@ def _build_adjacency_for_pair(
     j: cython.int
     lo: cython.int
     count: cython.int
+    start: cython.longlong
+    worst: cython.longlong
+    k: cython.longlong
+    q: cython.double
+    q_worst: cython.double
+    over: cython.bint
 
     for i in range(n1):
         off_v[i] = pos
+        start = pos
+        over = False
         if sx_v[i] == PT_UNUSED:
             continue
 
@@ -398,10 +460,24 @@ def _build_adjacency_for_pair(
             if qn < cn or qnx < cnx or qny < cny or qsumg <= csumg:
                 continue
 
-            if count >= MAXCAND:
-                break
-
             corr: cython.double = (4.0 * qsumg + 2.0 * qn + qnx + qny) * (sumg_i + sumg2_j)
+            if lim >= 0 and count >= lim:
+                # Full: this one replaces the worst kept one if it is better
+                # by corr/dist (lower distance to the line wins); ties keep
+                # the earlier one. See set_candidate_limit.
+                over = True
+                worst = start
+                q_worst = _cand_quality(corr_v[start], dist_v[start])
+                for k in range(start + 1, start + count):
+                    q = _cand_quality(corr_v[k], dist_v[k])
+                    if q < q_worst:
+                        q_worst = q
+                        worst = k
+                if _cand_quality(corr, d) > q_worst:
+                    p2_v[worst] = j
+                    corr_v[worst] = corr
+                    dist_v[worst] = d
+                continue
             if pos == cap:
                 cap *= 2
                 p2_np = np.concatenate([p2_np, np.empty_like(p2_np)])
@@ -416,6 +492,12 @@ def _build_adjacency_for_pair(
             pos += 1
             count += 1
 
+        if over:
+            # back to x order, the order the matchers visit candidates in
+            order = np.argsort(p2_np[start:pos], kind="stable")
+            p2_np[start:pos] = p2_np[start:pos][order]
+            corr_np[start:pos] = corr_np[start:pos][order]
+            dist_np[start:pos] = dist_np[start:pos][order]
         n_arr[i1, i2, i] = count
 
     return off_np, p2_np[:pos], corr_np[:pos], dist_np[:pos]
@@ -1250,7 +1332,7 @@ _saturation_warned = False
 
 
 def _warn_candidate_saturation(n_arr, calib, cpar):
-    """Warn once if epipolar candidate lists hit MAXCAND.
+    """Warn once if epipolar candidate lists reached the candidate limit.
 
     Saturation means some targets collect the maximum number of epipolar
     candidates, which makes the clique search combinatorially expensive and
@@ -1261,8 +1343,9 @@ def _warn_candidate_saturation(n_arr, calib, cpar):
     global _saturation_warned
     if _saturation_warned:
         return
+    limit = _candidate_limit if _candidate_limit is not None else MAXCAND
     n = np.asarray(n_arr)
-    saturated = int((n >= MAXCAND).sum())
+    saturated = int((n >= limit).sum())
     if saturated == 0:
         return
 
@@ -1276,8 +1359,9 @@ def _warn_candidate_saturation(n_arr, calib, cpar):
             folding.append(f"cam{cam + 1} (folds at r={r_fold:.2f} mm)")
 
     msg = (
-        f"{saturated} epipolar candidate lists hit MAXCAND={MAXCAND}; "
-        "correspondence matching will be slow and unreliable. This usually "
+        f"{saturated} epipolar candidate lists reached {limit} candidates"
+        + (" (the limit; the best by corr/dist are kept)" if _candidate_limit is not None else "")
+        + "; correspondence matching will be slow and unreliable. This usually "
         "indicates an over-fitted distortion model (.addpar)."
     )
     if folding:

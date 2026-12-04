@@ -1,8 +1,8 @@
 # Going past 20,000 targets per camera: what stops us today
 
-Status (2026-12-04, branch `feat/beyond-20k-targets`): items 1, 2 and 4
-done; item 3 done for storage and speed, its candidate limit is an open
-decision (see there). Written 2026-12-04, from comparing
+Status (2026-12-04, branch `feat/beyond-20k-targets`): items 1-4 done; the
+candidate limit of item 3 is the best 200 by quality, with a note on when to
+reconsider no limit. Written 2026-12-04, from comparing
 openptv2 with liboptv's `feature/dynamic-max-targets` branch (0.4.0rc2,
 `../openptv/docs/dynamic_memory.md`), which removed its fixed limits and was
 measured up to 262,144 targets per camera.
@@ -93,12 +93,50 @@ matches are identical before and after in all 9 scenes tried:
   (liboptv 2b08c1b); it matters with long candidate lists (6 px band: 2.27 ->
   1.34 s at 1,500 targets).
 
-**Open: the candidate limit.** `MAXCAND` = 200 still cuts a list at the 200th
-candidate in x order. Choices: (a) no limit by default, with an optional
-best-`n` limit, as liboptv; (b) keep 200 but keep the best 200 by
-`corr/dist`; (c) leave it. (a) and (b) change results only for lists that
-reach 200, which the scenes above never do; (a) makes the run time
-unbounded on a badly over-wide band. Needs a decision.
+**Decided: (b), the best 200 by quality** (2026-12-04). `MAXCAND` = 200
+used to cut a list at the 200th candidate in x order, whatever its quality.
+Now the best 200 by `corr/dist` are kept, in x order;
+`openptv2.algorithms.correspondences.set_candidate_limit(n)` changes the
+number (at least 2), `None` removes the limit. Lists of fewer than 200 are
+untouched, so the scenes above give the same matches. On the 6 px band scene
+(1,500 targets, up to 65 candidates, perfect calibration) the limit hardly
+matters for accuracy: 0.999 of the particles are found with no limit and
+with the best 20, 10 or 5, and the run takes 1.42, 0.18, 0.07 and 0.06 s.
+
+Why not (a), no limit by default, as liboptv: it is never faster, as a limit
+can only remove work, and the 4-camera search costs about the product of the
+list lengths, so an over-wide band could make a frame take hours. It found no
+more particles in liboptv's measurement either (142,049 targets per camera,
+60 mm deep, 1 px band, limit keeping the best by quality):
+
+| Limit | Time | Particles found |
+|---|---|---|
+| none | 650 s | 0.911 |
+| best 200 | 623 s | 0.911 |
+| best 50 | 100 s | 0.802 |
+
+**When to reconsider (a).** The limit loses a particle only when its true
+partner has more than 200 candidates ahead of it in quality. That happens
+when `corr/dist` ranks badly, not because lists are long:
+
+- a systematic calibration error (or an imperfect refraction model) puts the
+  true partner farther from the epipolar line than ghosts that happen to lie
+  on it, so distance to the line no longer picks it out;
+- overlapping particle images in dense frames make sizes and brightness
+  unreliable, so the size/brightness part of `corr` doesn't either.
+
+Check it when both of these hold on real data:
+
+1. the warning that candidate lists reached the limit is common, on a setup
+   whose calibration is believed good and whose band is not wider than the
+   calibration error requires;
+2. a sample of frames run with `set_candidate_limit(None)` finds clearly
+   more particles (quadruplets, and tracks after tracking) than with the
+   default.
+
+If both hold, the next step is to look at the ranking (calibration, the
+weight of distance against size and brightness), with no limit as the
+stopgap, since it costs run time.
 
 **Next for speed.** The candidate search scans every target in the x-range
 of an epipolar segment, so its cost grows with the square of the density
