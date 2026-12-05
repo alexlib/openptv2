@@ -348,7 +348,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1594,6 +1594,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -4311,7 +4367,7 @@ In stereoscopic and tomographic multi-camera setups, camera optical axes typical
 </tr>
 </tbody>
 </table>
-<p>Select via GUI <strong>Plugins</strong> or <code>plugins.selected_tracking</code>. Custom plugins implement <code>BaseTrackingPlugin</code> (<code>docs/developer_guide/custom_tracking_plugins.md</code>).</p>
+<p>Select in the GUI's <strong>Tracking parameters</strong> (tracker picker) or with <code>track.tracker</code> / <code>plugins.selected_tracking</code>. Custom plugins implement <code>BaseTrackingPlugin</code> (<code>docs/developer_guide/custom_tracking_plugins.md</code>).</p>
 <hr />
 <h2 id="5-understanding-results-in-resrunzarr">5. Understanding Results in <code>res/run.zarr</code><a class="headerlink" href="#5-understanding-results-in-resrunzarr" title="Permanent link">&para;</a></h2>
 <h3 id="reading-linkage-trajectories">Reading Linkage &amp; Trajectories<a class="headerlink" href="#reading-linkage-trajectories" title="Permanent link">&para;</a></h3>
@@ -4346,10 +4402,12 @@ In stereoscopic and tomographic multi-camera setups, camera optical axes typical
 <li><strong>GUI tuning</strong>: <code>uv run pyptv &lt;exp&gt;</code> → Parameters → Tracking → OK (writes <code>parameters.yaml</code>)</li>
 <li><strong>Batch</strong>:
    <div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp_or_yaml&gt;<span class="w"> </span>&lt;first&gt;<span class="w"> </span>&lt;last&gt;<span class="w"> </span>--mode<span class="w"> </span>both
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># Benchmark without overwriting:</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>tracking<span class="w"> </span>--tracking-plugin<span class="w"> </span>two_phase<span class="w"> </span>--output<span class="w"> </span>bench_two_phase.zarr
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># Benchmark without overwriting res/run.zarr (writes output.store into the YAML):</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;/parameters_Run1.yaml<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>both<span class="w"> </span>--tracking-plugin<span class="w"> </span>two_phase<span class="w"> </span>--output<span class="w"> </span>bench_two_phase.zarr
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># or track another YAML from res/run.zarr's correspondences: give it input.store: res/run.zarr</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;/parameters_bench.yaml<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>tracking<span class="w"> </span>--tracking-plugin<span class="w"> </span>two_phase<span class="w"> </span>--output<span class="w"> </span>bench_two_phase.zarr
 </span></code></pre></div>
-   API: <code>from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="tracking", output="bench.zarr")</code> (<code>src/openptv2/batch/pyptv_batch.py:264</code>)</li>
+   API: <code>from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="both", output="bench.zarr")</code></li>
 </ol>
 <hr />
 <h2 id="6b-per-step-parameters-for-transient-or-periodic-flows-opt-in">6b. Per-step parameters for transient or periodic flows (opt-in)<a class="headerlink" href="#6b-per-step-parameters-for-transient-or-periodic-flows-opt-in" title="Permanent link">&para;</a></h2>

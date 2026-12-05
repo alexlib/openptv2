@@ -348,7 +348,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1602,6 +1602,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../zarr-hdf5-storage/" class="md-nav__link">
         
   
@@ -1988,6 +2044,45 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Run a batch">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#command-line-values-are-written-into-the-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Command-line values are written into the YAML
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stores-shared-by-several-yamls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Stores shared by several YAMLs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-run-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The run log
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3653,8 +3748,8 @@ section) or an experiment directory:</p>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>openptv2-batch<span class="w"> </span>/data/exp1/parameters_Run1.yaml<span class="w"> </span><span class="m">10001</span><span class="w"> </span><span class="m">10004</span><span class="w">  </span><span class="c1"># explicit range</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>openptv2-batch<span class="w"> </span>/data/exp1<span class="w"> </span>--mode<span class="w"> </span>both<span class="w">                     </span><span class="c1"># dir; both=seq+track</span>
 </span></code></pre></div>
-<p><code>--mode {both,sequence,tracking}</code> selects the steps; <code>--track3d</code> uses 3D segment
-tracking. Output (<code>ptv_is.*</code>, <code>rt_is.*</code>, <code>added.*</code>) is written to the
+<p><code>--mode {both,sequence,tracking}</code> selects the steps; <code>--track3d</code> is the same as
+<code>--tracker fast_3d</code>. Output (<code>ptv_is.*</code>, <code>rt_is.*</code>, <code>added.*</code>) is written to the
 experiment's <code>res/</code> directory. The run is verbose by default — per-frame
 correspondences and per-step tracking links/lost are printed to stdout.</p>
 <p>With no plugin flags, the runner uses the <code>plugins.selected_*</code> selection
@@ -3662,21 +3757,66 @@ saved in the experiment YAML by the GUI — the YAML alone fully describes
 the run, so a GUI-tuned splitter experiment needs nothing extra:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>openptv2-batch<span class="w"> </span>/data/exp1/parameters_Run1.yaml<span class="w"> </span><span class="m">1000001</span><span class="w"> </span><span class="m">1000002</span>
 </span></code></pre></div>
-<p><code>--sequence-plugin</code>/<code>--tracking-plugin</code> override that selection — for
+<p><code>--detection</code>/<code>--correspondence</code>/<code>--tracking-plugin</code> override that selection — for
 example, an image-splitter dataset that multiplexes four views onto one
-sensor:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>openptv2-batch<span class="w"> </span>/data/exp1/parameters_Run1.yaml<span class="w"> </span><span class="m">1000001</span><span class="w"> </span><span class="m">1000002</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>--sequence-plugin<span class="w"> </span>splitter_sequence<span class="w"> </span>--tracking-plugin<span class="w"> </span>splitter_tracking
+sensor (its YAML has <code>ptv.splitter: true</code>, so the standard sequence splits
+each frame):</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>openptv2-batch<span class="w"> </span>/data/exp1/parameters_Run1.yaml<span class="w"> </span><span class="m">1000001</span><span class="w"> </span><span class="m">1000002</span><span class="w"> </span>--tracker<span class="w"> </span>fast_3d
 </span></code></pre></div>
 <p>In splitter mode the multiplexed frame is split into per-camera views in
 memory (nothing intermediate is written to disk) and detection + stereo
 matching run in the same process — this also holds per worker in the
 parallel runner (<code>python -m openptv2.batch.pyptv_batch_parallel &lt;yaml&gt;
 &lt;first&gt; &lt;last&gt; &lt;n_processes&gt;</code>), which splits the frame range into chunks.</p>
+<h3 id="command-line-values-are-written-into-the-yaml">Command-line values are written into the YAML<a class="headerlink" href="#command-line-values-are-written-into-the-yaml" title="Permanent link">&para;</a></h3>
+<p>The YAML is the run's only source of truth. A command-line value that differs
+from the YAML — <code>--tracker</code>/<code>--tracking-plugin</code>, <code>--direction</code>,
+<code>--holistic-rounds</code>, <code>--shared-correction</code>, <code>--align-4cam</code>,
+<code>--detection</code>, <code>--correspondence</code>, <code>--output</code> (<code>output.store</code>; a bare name goes under
+<code>res/</code>), the frame range — is written into the YAML before the run, once, by
+the parent process (never by parallel workers). The GUI then opens the YAML as
+the run left it; a GUI that already had it open asks, before it next saves
+it, whether to overwrite the file or reload it. The GUI saves the YAML before
+every run, so a GUI run also follows the file. A YAML that would change but can't be written stops the run;
+run with a copy to keep a file as it is. <code>--mode</code>, <code>--workdir</code> and the number
+of processes are logged, not written.</p>
+<h3 id="stores-shared-by-several-yamls">Stores shared by several YAMLs<a class="headerlink" href="#stores-shared-by-several-yamls" title="Permanent link">&para;</a></h3>
+<p>Each YAML names its store in <code>output.store</code> (default <code>res/run.zarr</code>). Two
+YAMLs naming the same store share it: a run writes over a store whose last
+run followed another YAML with a warning naming that YAML, and the run log
+records it (<code>store_written_by</code>). To keep results apart, give each YAML its own
+store (<code>--output</code>).</p>
+<p>A tracking run (<code>--mode tracking</code>) needs the correspondences of every frame it
+tracks: a store that lacks some stops the run, naming the frames. To track
+several YAMLs from one store's correspondences, for example to compare
+trackers, give each of them <code>input: {store: res/run.zarr}</code>: its tracking run
+copies that store's targets and correspondences into its own store first,
+then tracks there; <code>res/run.zarr</code> is only read. A YAML with <code>input.store</code>
+runs no sequence step of its own.</p>
+<p>A sequence run removes the store's tracking results first (all linkage, the
+aligned positions, the trajectory cache), since they would point into the new
+correspondences; a tracking run removes its own earlier linkage first. What a
+run removed is printed and logged.</p>
+<h3 id="the-run-log">The run log<a class="headerlink" href="#the-run-log" title="Permanent link">&para;</a></h3>
+<p>Every run — batch, parallel batch, a GUI button, or a script calling the plugin
+loader — appends two JSON lines to <code>run_log.jsonl</code> in the YAML's folder: a
+<code>started</code> line before anything runs and a <code>finished</code> (or <code>failed</code>, with the
+error) line after, sharing one <code>run_id</code>. The started line holds the command,
+the YAML path and SHA-256 (before and after the command line's values were
+written, each changed key with its old and new value, and the previous YAML
+text when it changed), the output store, frames, steps, plugins, versions,
+and the SHA-256 of the calibration files (<code>.ori</code>, <code>.addpar</code>), background masks
+and ROI polygons the run reads (images: name pattern and count). The log sits
+outside the store, so it survives the store being overwritten; the store's own
+run records carry the same <code>run_id</code> and input hashes. A run whose started line
+can't be written does not run.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>tail<span class="w"> </span>-n<span class="w"> </span><span class="m">2</span><span class="w"> </span>/data/exp1/run_log.jsonl<span class="w"> </span><span class="p">|</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>json.tool<span class="w"> </span>--json-lines
+</span></code></pre></div>
 <p><code>default</code> and every other plugin name go through the same
 <code>openptv2.plugins</code> loader — see <code>src/openptv2/plugins/</code> for the built-ins
-(<code>splitter_sequence</code>/<code>splitter_tracking</code>, <code>contour_sequence</code>,
-<code>rembg_sequence</code>, <code>rembg_contour_sequence</code>) and how to add your own.</p>
+(detection, correspondence and tracking) and docs/tutorials/plugins.md for how
+to add your own. The old names <code>splitter_sequence</code>/<code>splitter_tracking</code> still
+run (the standard detection with <code>ptv.splitter: true</code>, and <code>fast_3d</code>).</p>
 <h2 id="free-threading-314t-measured-not-assumed">Free-threading (3.14t): measured, not assumed<a class="headerlink" href="#free-threading-314t-measured-not-assumed" title="Permanent link">&para;</a></h2>
 <p>The <code>test_cavity</code> demo (4 frames, sequence + tracking) on free-threaded
 3.14.3, compiled Cython + OpenMP:</p>
@@ -3726,22 +3866,21 @@ declare free-threading safety.</p>
 <code>/demo/test_cavity</code> (default pipeline) and <code>test_splitter</code> at
 <code>/demo/test_splitter</code> (exercises the built-in splitter plugins, proving
 plugin support ships in this image with no extra data):</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>docker<span class="w"> </span>build<span class="w"> </span>-f<span class="w"> </span>Dockerfile.cloud<span class="w"> </span>-t<span class="w"> </span>openptv2-cloud<span class="w"> </span>.
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="c1"># zero-data smoke test on the baked demo (default pipeline):</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>openptv2-cloud<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="s2">"cp -r /demo/test_cavity /tmp/c &amp;&amp; cd /tmp/c &amp;&amp; \</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="s2">   openptv2-batch parameters_Run1.yaml 10001 10004"</span>
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="c1"># zero-data smoke test of a non-default plugin (image-splitter dataset):</span>
-</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>openptv2-cloud<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">  </span><span class="s2">"cp -r /demo/test_splitter /tmp/s &amp;&amp; cd /tmp/s &amp;&amp; \</span>
-</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="s2">   openptv2-batch parameters_Run1.yaml 1000001 1000002 \</span>
-</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="s2">   --sequence-plugin splitter_sequence --tracking-plugin splitter_tracking"</span>
-</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>
-</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="c1"># your own data (mounted at /data):</span>
-</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">:/data"</span><span class="w"> </span>openptv2-cloud<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">  </span>openptv2-batch<span class="w"> </span>/data/&lt;exp&gt;/parameters_Run1.yaml<span class="w"> </span>&lt;first&gt;<span class="w"> </span>&lt;last&gt;
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>build<span class="w"> </span>-f<span class="w"> </span>Dockerfile.cloud<span class="w"> </span>-t<span class="w"> </span>openptv2-cloud<span class="w"> </span>.
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="c1"># zero-data smoke test on the baked demo (default pipeline):</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>openptv2-cloud<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="s2">"cp -r /demo/test_cavity /tmp/c &amp;&amp; cd /tmp/c &amp;&amp; \</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="s2">   openptv2-batch parameters_Run1.yaml 10001 10004"</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1"># zero-data smoke test of a non-default plugin (image-splitter dataset):</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>openptv2-cloud<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="s2">"cp -r /demo/test_splitter /tmp/s &amp;&amp; cd /tmp/s &amp;&amp; \</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="s2">   openptv2-batch parameters_Run1.yaml 1000001 1000002 --tracker fast_3d"</span>
+</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>
+</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="c1"># your own data (mounted at /data):</span>
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">:/data"</span><span class="w"> </span>openptv2-cloud<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">  </span>openptv2-batch<span class="w"> </span>/data/&lt;exp&gt;/parameters_Run1.yaml<span class="w"> </span>&lt;first&gt;<span class="w"> </span>&lt;last&gt;
 </span></code></pre></div>
 <p>The image leaves the GIL enabled by default. Add <code>-e PYTHON_GIL=0</code> to force it
 off (see the table above first).</p>

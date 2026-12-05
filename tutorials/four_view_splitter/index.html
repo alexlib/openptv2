@@ -348,7 +348,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1544,15 +1544,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#6-the-splitter-plugins" class="md-nav__link">
+  <a href="#6-the-splitter-plugins-retired" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6. The splitter plugins
+        6. The splitter plugins (retired)
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="6. The splitter plugins">
+    <nav class="md-nav" aria-label="6. The splitter plugins (retired)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1779,6 +1779,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3906,16 +3962,15 @@ orientation) and <code>cam_N.tif.addpar</code> (Brown distortion: k1,k2,k3,p1,p2
   calibration. Do not "fix" it by zeroing.</li>
 </ul>
 <hr />
-<h2 id="6-the-splitter-plugins">6. The splitter plugins<a class="headerlink" href="#6-the-splitter-plugins" title="Permanent link">&para;</a></h2>
-<p>Splitter behavior lives in two built-in plugins, shipped in
-<code>src/openptv2/plugins/</code>:</p>
+<h2 id="6-the-splitter-plugins-retired">6. The splitter plugins (retired)<a class="headerlink" href="#6-the-splitter-plugins-retired" title="Permanent link">&para;</a></h2>
+<p>Splitting needs no plugin: with <code>ptv.splitter: true</code> in the YAML (Main
+parameters → General → "Split images into 4?") the standard sequence
+(<code>default</code>) splits each frame in memory before detection. The old names still
+run, so older YAMLs and commands keep working:</p>
 <ul>
-<li><code>splitter_sequence.py</code> — detection + correspondence (the <code>Sequence</code> class,
-  <code>do_sequence()</code>). Selected as <code>sequence_plugin="ext_sequence_splitter"</code>
-  below — the legacy name is an alias, resolved by
-  <code>openptv2.plugins.loader.LEGACY_ALIASES</code>.</li>
-<li><code>splitter_tracking.py</code> — temporal tracking (the <code>Tracking</code> class,
-  <code>do_tracking()</code>). Selected as <code>tracking_plugin="ext_tracker_splitter"</code>.</li>
+<li><code>splitter_sequence</code> (and <code>ext_sequence_splitter</code>) is translated to the standard
+  detection, and a run stops with a message if <code>ptv.splitter</code> is off;</li>
+<li><code>splitter_tracking</code> (and <code>ext_tracker_splitter</code>) runs <code>fast_3d</code>, forward.</li>
 </ul>
 <p>You do not need to copy these into your experiment folder. If you need a
 one-off variant for a specific dataset, drop a <code>.py</code> file in an
@@ -3950,8 +4005,8 @@ routes views to quadrants.</p>
 <p>If you write your own plugin (built-in or experiment-local), import from
 <code>openptv2</code>, not the legacy <code>optv</code> C package — mixing them silently feeds
 openptv2-detected targets to optv's C structures and you get <strong>zero
-correspondences</strong>. The built-in <code>splitter_sequence.py</code> / <code>splitter_tracking.py</code>
-already do this; keep new plugin headers consistent:</p>
+correspondences</strong>. The built-in plugins already do this; keep new plugin
+headers consistent:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">openptv2.correspondences</span><span class="w"> </span><span class="kn">import</span> <span class="n">correspondences</span><span class="p">,</span> <span class="n">MatchedCoords</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">openptv2.tracker</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_naming</span><span class="p">,</span> <span class="n">Tracker</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">openptv2.orientation</span><span class="w"> </span><span class="kn">import</span> <span class="n">point_positions</span>

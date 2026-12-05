@@ -342,7 +342,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1585,6 +1585,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3631,8 +3687,10 @@ matches are identical before and after in all 9 scenes tried:</p>
 <p><strong>Decided: (b), the best 200 by quality</strong> (2026-12-04). <code>MAXCAND</code> = 200
 used to cut a list at the 200th candidate in x order, whatever its quality.
 Now the best 200 by <code>corr/dist</code> are kept, in x order;
-<code>openptv2.algorithms.correspondences.set_candidate_limit(n)</code> changes the
-number (at least 2), <code>None</code> removes the limit. Lists of fewer than 200 are
+the YAML key <code>criteria.candidate_limit</code> changes the number (at least 2;
+<code>null</code> removes the limit) and every run applies it;
+<code>openptv2.algorithms.correspondences.set_candidate_limit(n)</code> does the same
+for direct library use. Lists of fewer than 200 are
 untouched, so the scenes above give the same matches. On the 6 px band scene
 (1,500 targets, up to 65 candidates, perfect calibration) the limit hardly
 matters for accuracy: 0.999 of the particles are found with no limit and
@@ -3683,7 +3741,7 @@ when <code>corr/dist</code> ranks badly, not because lists are long:</p>
 <li>the warning that candidate lists reached the limit is common, on a setup
    whose calibration is believed good and whose band is not wider than the
    calibration error requires;</li>
-<li>a sample of frames run with <code>set_candidate_limit(None)</code> finds clearly
+<li>a sample of frames run with <code>criteria.candidate_limit: null</code> finds clearly
    more particles (quadruplets, and tracks after tracking) than with the
    default.</li>
 </ol>

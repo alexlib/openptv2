@@ -346,7 +346,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1591,6 +1591,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3950,7 +4006,7 @@
 <h2 id="5-registering-and-using-your-custom-tracker">5. Registering and Using Your Custom Tracker<a class="headerlink" href="#5-registering-and-using-your-custom-tracker" title="Permanent link">&para;</a></h2>
 <h3 id="option-a-local-experiment-file">Option A: Local Experiment File<a class="headerlink" href="#option-a-local-experiment-file" title="Permanent link">&para;</a></h3>
 <p>Place your plugin in <code>&lt;experiment_folder&gt;/plugins/my_custom_tracker.py</code>. OpenPTV2 will automatically discover it when loading the experiment!</p>
-<p>Discovery imports each <code>.py</code> file in that folder and offers it for the stages it implements: as a tracker if it has a <code>Tracking</code> class with <code>do_tracking</code>, as a sequence step if it has a <code>Sequence</code> class with <code>do_sequence</code>. The file name doesn't matter. A file without either class (a helper module) is not offered. A file that fails to import is not offered either, and a warning names it and the error, so a typo shows up when the experiment is opened rather than when the plugin runs. Plugins installed as packages through the <code>openptv2.plugins</code> entry-point group are discovered the same way.</p>
+<p>Discovery imports each <code>.py</code> file in that folder and offers it for the stages it implements: as a tracker if it has a <code>Tracking</code> class with <code>do_tracking</code>, as a detection or correspondence method if it has a <code>Detection</code> or <code>Correspondence</code> class (see <a href="../../tutorials/plugins/">plugins</a>); an old combined <code>Sequence</code> class is refused with a warning. The file name doesn't matter. A file without either class (a helper module) is not offered. A file that fails to import is not offered either, and a warning names it and the error, so a typo shows up when the experiment is opened rather than when the plugin runs. Plugins installed as packages through the <code>openptv2.plugins</code> entry-point group are discovered the same way.</p>
 <h3 id="option-b-built-in-registration">Option B: Built-in Registration<a class="headerlink" href="#option-b-built-in-registration" title="Permanent link">&para;</a></h3>
 <p>Add your module path to <code>BUILTIN_TRACKING_PLUGINS</code> in <code>src/openptv2/plugins/loader.py</code>:
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">BUILTIN_TRACKING_PLUGINS</span> <span class="o">=</span> <span class="p">{</span>
@@ -3965,24 +4021,46 @@
 </span></code></pre></div></p>
 <hr />
 <h2 id="6-gui-integration-parameter-persistence">6. GUI Integration &amp; Parameter Persistence<a class="headerlink" href="#6-gui-integration-parameter-persistence" title="Permanent link">&para;</a></h2>
-<p>Custom plugins integrate automatically into the OpenPTV2 GUI:
-* In the <strong>Plugins</strong> dialog (<code>Parameters -&gt; Plugins</code>), your custom plugin appears in the <strong>Tracking</strong> dropdown list.
-* In the <strong>Tracking Parameters</strong> dialog (<code>Parameters -&gt; Tracking</code>), custom plugins map to the <strong><code>Custom / Plugin Algorithm</code></strong> (<code>custom_plugin</code>) strategy preset, and the <strong>Active Selected Plugin</strong> label displays your plugin name.
-* Selections persist automatically to <code>parameters.yaml</code>:
-  <div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">plugins</span><span class="p">:</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">selected_tracking</span><span class="p">:</span><span class="w"> </span><span class="s">"my_custom_tracker"</span>
-</span></code></pre></div></p>
+<p>A custom tracker appears in <strong>Tracking parameters</strong>, in the tracker picker after
+the three kept trackers, as soon as its file is in the experiment's <code>plugins/</code>
+folder (or its package is installed). The first paragraph of its <code>Tracking</code>
+docstring is shown under the picker; a <code>label</code> attribute sets the picker text.</p>
+<p>Its own options get a form for free: declare them as a pydantic <code>Params</code> model
+on the class (default, <code>title</code>, <code>description</code>, bounds; <code>Literal[...]</code> for a
+dropdown). The dialog draws it below the search box, checks the bounds on OK,
+and saves the options into the YAML section named after the plugin (or
+<code>params_section</code>), writing only what the user changed or the YAML already had.
+Every run checks that section against the declaration before the plugin starts.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span><span class="p">,</span> <span class="n">Field</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">Tracking</span><span class="p">:</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">    </span><span class="sd">"""Nearest-neighbour linking with a Hungarian assignment."""</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="k">class</span><span class="w"> </span><span class="nc">Params</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>        <span class="n">radius</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Search radius [mm]"</span><span class="p">)</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>    <span class="o">...</span>
+</span></code></pre></div>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">plugins</span><span class="p">:</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">selected_tracking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_custom_tracker</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nt">track</span><span class="p">:</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">tracker</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_custom_tracker</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nt">my_custom_tracker</span><span class="p">:</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="nt">radius</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.5</span>
+</span></code></pre></div>
+<p>See docs/tutorials/plugins.md ("Declaring options") for the full set of
+declaration keys.</p>
 <h2 id="7-performance-frame-to-frame-assignment">7. Performance: Frame-to-Frame Assignment<a class="headerlink" href="#7-performance-frame-to-frame-assignment" title="Permanent link">&para;</a></h2>
 <p>Linking predictions to candidates is the inner loop of any tracker, and it is
 where a plugin's cost is decided. The MyPTV plugins delegate it to
 <code>openptv2.plugins._assignment.match_within_radius</code>, which is reusable by your
 own plugin:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">openptv2.plugins._assignment</span><span class="w"> </span><span class="kn">import</span> <span class="n">match_within_radius</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="c1"># radius may be a scalar or one value per prediction</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">match_within_radius</span><span class="p">(</span><span class="n">pred</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">radius</span><span class="p">)</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">):</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>    <span class="o">...</span>  <span class="c1"># every returned pair is within its radius</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">openptv2.plugins._assignment</span><span class="w"> </span><span class="kn">import</span> <span class="n">match_within_radius</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c1"># radius may be a scalar or one value per prediction</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">match_within_radius</span><span class="p">(</span><span class="n">pred</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">radius</span><span class="p">)</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">):</span>
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="o">...</span>  <span class="c1"># every returned pair is within its radius</span>
 </span></code></pre></div>
 <h3 id="why-not-a-dense-hungarian">Why not a dense Hungarian<a class="headerlink" href="#why-not-a-dense-hungarian" title="Permanent link">&para;</a></h3>
 <p>The direct formulation builds an <code>(n_pred, n_cand)</code> cost matrix with a big-M

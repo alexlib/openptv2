@@ -346,7 +346,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1591,6 +1591,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3688,7 +3744,7 @@
     A["1. Raw Image Detection&lt;br&gt;(hp_flag off)"] --&gt; B["2. Seed Verification&lt;br&gt;(4 manual points)"]
     B --&gt; C["3. Coarse Sortgrid Pass&lt;br&gt;(radius = 15 px)"]
     C --&gt; D["4. Coarse Exterior Resection&lt;br&gt;(cc, xh, yh)"]
-    D --&gt; E["5. Fine Sortgrid Pass&lt;br&gt;(radius = 5 px)"]
+    D --&gt; E["5. Fine Sortgrid Pass&lt;br&gt;(radius = 8-10 px)"]
     E --&gt; F["6. Flag Search &amp; Joint Bundle Adjust&lt;br&gt;(RMS &lt; 1.0 px, RCM &lt; 0.1 mm)"]</code></pre>
 <h3 id="step-1-detect-targets-on-raw-images">Step 1: Detect Targets on Raw Images<a class="headerlink" href="#step-1-detect-targets-on-raw-images" title="Permanent link">&para;</a></h3>
 <ul>
@@ -3707,7 +3763,7 @@
 <li><strong>The Solution</strong>: </li>
 <li>First, execute a <strong>coarse pass</strong> at $\text{radius} = 15\text{ px}$. This captures $70\text{--}80$ target points across the entire plate.</li>
 <li>Fit coarse exterior parameters (<code>cc</code>, <code>xh</code>, <code>yh</code>) to pull the camera pose into global alignment.</li>
-<li>Second, execute the <strong>fine pass</strong> at the target tight radius ($\text{radius} = 5\text{ px}$) to select the clean inlier set at subpixel precision.</li>
+<li>Second, execute the <strong>fine pass</strong> at the target radius ($\text{radius} = 8\text{--}10\text{ px}$, below half the dot spacing) to select the clean inlier set at subpixel precision. 5 px drops correct points: on <code>test_cavity</code> (dots 24-32 px apart) it kept 31 of the 43 points of camera 1.</li>
 </ul>
 <h3 id="step-4-existing-orientation-ori-reuse">Step 4: Existing Orientation (<code>.ori</code>) Reuse<a class="headerlink" href="#step-4-existing-orientation-ori-reuse" title="Permanent link">&para;</a></h3>
 <ul>
@@ -3758,7 +3814,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Sortgrid Radius</strong></td>
-<td style="text-align: left;">Coarse ($15\text{ px}$) $\rightarrow$ Fine ($5\text{ px}$)</td>
+<td style="text-align: left;">Coarse ($15\text{ px}$) $\rightarrow$ Fine ($8\text{--}10\text{ px}$)</td>
 </tr>
 <tr>
 <td style="text-align: left;"><strong>Outlier Rejection</strong></td>

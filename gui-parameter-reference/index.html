@@ -1,0 +1,5447 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Particle Tracking Velocimetry in 3D from several cameras. One pure-Python code base, compiled with Cython.">
+      
+      
+        <meta name="author" content="OpenPTV Community">
+      
+      
+      
+        <link rel="prev" href="../gui-parameters-guide/">
+      
+      
+        <link rel="next" href="../zarr-hdf5-storage/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>GUI Parameter Reference - OpenPTV2 Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#gui-parameter-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="OpenPTV2 Documentation" class="md-header__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenPTV2 Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              GUI Parameter Reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../course/" class="md-tabs__link">
+          
+  
+  
+  Course (the basics)
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../recipes/" class="md-tabs__link">
+          
+  
+  
+  Recipes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation & Setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../first_steps/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  First Steps
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../tutorials/getting_started_tutorial/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../gui-parameters-guide/" class="md-tabs__link">
+          
+  
+  
+  User Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../recipes/plate-calibration-two-rigs/" class="md-tabs__link">
+          
+  
+  
+  Calibration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../calibration-rms-vs-rcm/" class="md-tabs__link">
+          
+  
+  
+  Reference and research
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../benchmarking_guide/" class="md-tabs__link">
+          
+  
+  
+  Benchmarks
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Running Tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../developer_guide/building/" class="md-tabs__link">
+          
+  
+  
+  Developer Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../algorithms/tracking/" class="md-tabs__link">
+          
+  
+  
+  Algorithms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../decisions/ADR-001-cython-optimization-plan/" class="md-tabs__link">
+          
+  
+  
+  Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="OpenPTV2 Documentation" class="md-nav__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OpenPTV2 Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Course (the basics)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Course (the basics)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/01-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/02-your-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Your data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/03-cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Cameras and calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/04-detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Find the particles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/05-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Match across cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/06-track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Track in time
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/07-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Is the result good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/08-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Is the calibration good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/09-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Use the results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../course/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Recipes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What to do in your situation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/camera-set-changes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracks break when the set of cameras changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/water-cell-two-sides/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras on both sides of a water cell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/dense-seeding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dense seeding, merged blobs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/accuracy-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Noisy velocities, jumps in the tracks (costs time)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/many-runs-and-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Many runs with one calibration, and servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/calibration-known-target/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One rig, a target with known 3D points
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/dumbbell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell, fix or check the scale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation & Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../first_steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First Steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/getting_started_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your First Tracking (GUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/cavity_flow_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lid-Driven Cavity Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../aorta_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aorta Flow (cloud-native)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/four_view_splitter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4-View Image Splitter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sequence & Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/parameters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/vfc_getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started with the Spatial Consensus (VFC)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#main-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Main parameters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Main parameters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#general" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        General
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#refractive-indices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Refractive Indices
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#particle-recognition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Particle recognition
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sequence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sequence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#observation-volume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observation Volume
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#criteria-for-correspondences" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Criteria for correspondences
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#detection-methods-main-parameters-sequence-detection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Detection methods (Main parameters → Sequence → Detection)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Detection methods (Main parameters → Sequence → Detection)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#standard-threshold-and-size-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standard: threshold and size limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bubbles-local-contrast-detection-glare-spots-merged" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bubbles: local-contrast detection, glare spots merged
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contour-mask-keep-only-the-largest-smooth-region" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contour mask: keep only the largest smooth region
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#remove-background-rembg-before-detection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remove background (rembg) before detection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#remove-background-rembg-record-mask-area" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Remove background (rembg), record mask area
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keep-the-particles-already-in-the-store" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the particles already in the store
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#correspondence-methods-main-parameters-sequence-correspondence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Correspondence methods (Main parameters → Sequence → Correspondence)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Correspondence methods (Main parameters → Sequence → Correspondence)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#standard-epipolar-matching-3d-positions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Standard: epipolar matching, 3D positions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tracking-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tracking parameters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tracking parameters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-far-a-particle-can-move-between-frames-all-trackers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How far a particle can move between frames (all trackers)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-phase-default-3d-candidates-image-cost-confirmation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two-phase (default: 3D candidates, image cost, confirmation)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#trackcorr-legacy-algorithm-2d-search-in-the-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trackcorr (legacy algorithm: 2D search in the images)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fast-3d-3d-points-only-fastest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fast 3D (3D points only, fastest)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#set-only-in-the-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set only in the YAML
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calibration-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calibration parameters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Calibration parameters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#images-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Images Data
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calibration-data-detection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calibration Data Detection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#manual-pre-orientation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manual pre-orientation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#calibration-orientation-param" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Calibration Orientation Param.
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#dumbbell-calibration-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dumbbell calibration parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#shaking-calibration-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shaking calibration parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../zarr-hdf5-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zarr & HDF5 Storage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Pipeline & Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracking_parameters_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Parameters (what to measure, how to set)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracking_advice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Advice (measure your data, get the values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracking_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Point Quality and Ghost Marks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracker-tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracker Engines & Parameters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which Tracker to Use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../two-phase-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The two_phase Tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../two-phase-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial Consensus & Cold-Start Bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lagrangian_turbulence_quality_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lagrangian Turbulence Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/batch_processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command-Line Batch Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cloud-batch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cloud-like Batch Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-folder-runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Folder Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tracking_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Visualization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/trackcorr_candidate_viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    trackcorr Candidate Viewer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/tracking_debug_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug Visualization (broken, GUI panel)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../browser-gui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop GUI in a Browser (Xpra, Docker)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Calibration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/plate-calibration-two-rigs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two Rigs with a Hand-Held Plate (recipe)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plate-calibration-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration How-To (reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plate-calibration-worked-example/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration, Worked Example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dual-rig-processing-chain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two-Rig Processing Chain (worked example)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration_best_practices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Best Practices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/particle_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Particle-Based Refinement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/dumbbell_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/warmup_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-Calibration (warmup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference and research
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference and research
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-rms-vs-rcm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reprojection RMS vs Ray Convergence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-bundle-adjustment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bundle Adjustment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracer-self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calibration-consistency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Consistency Check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../self-calibration-scale-bias/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration Scale Bias
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../self-calibration-cavity-synthetic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration on a Synthetic Cavity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../synthetic-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Synthetic Truth Rig
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ray-tracing-vs-radial-shift/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray Tracing vs Radial Shift
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../holistic-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Holistic Tracking (merged blobs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration (API and scripts)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../camera-subset-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera-Subset Alignment (opt-in)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Benchmarks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking & Tracker Selection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tracking-benchmark-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Engine Benchmark Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developer Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/cython_and_pure_python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cython & Pure Python Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/free_threading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Free-Threaded Python (no-GIL)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/custom_tracking_plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/pipeline-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipeline Migration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/documentation_workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation Workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/writing_course_pages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing Course Pages and Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer_guide/packaging_and_releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging & Releases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../HOW_TO_TEST_GUI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Testing Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../algorithms/tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../software_map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software Map (Trackers & Strategy)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../algorithms/correspondence-eps0-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correspondence eps0 Semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../algorithms/burgers_gap_relinking_case_study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Burgers Gap Relinking Case Study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/ADR-001-cython-optimization-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 Cython Optimization Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/ADR-002-pipeline-and-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Pipeline and Context
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="gui-parameter-reference">GUI parameter reference<a class="headerlink" href="#gui-parameter-reference" title="Permanent link">&para;</a></h1>
+<!-- Generated by scripts/gui_reference.py from the GUI's hover texts and the plugins' declarations. Do not edit by hand: change the text in the code and rerun the script. -->
+
+<p>Every field of the parameter dialogs, with the text the GUI shows when the mouse rests on it. How to choose between the methods and which fields matter for each: <a href="../gui-parameters-guide/">GUI parameters guide</a>.</p>
+<h2 id="main-parameters">Main parameters<a class="headerlink" href="#main-parameters" title="Permanent link">&para;</a></h2>
+<h3 id="general">General<a class="headerlink" href="#general" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Number of cameras</td>
+<td><code>num_cams</code></td>
+<td>How many cameras the rig has (1 to 4).</td>
+</tr>
+<tr>
+<td>Split images into 4?</td>
+<td><code>ptv.splitter</code></td>
+<td>One sensor records all four views (an image splitter): every frame is one image, cut into four views before detection. Uses the image name of camera 1 only. Calibration has its own switch (Calibration parameters).</td>
+</tr>
+<tr>
+<td>Splitter view order (TL,TR,BL,BR)</td>
+<td><code>ptv.splitter_order</code></td>
+<td>Which camera each quadrant is, in the order top-left, top-right, bottom-left, bottom-right. Calibration uses the same order.</td>
+</tr>
+<tr>
+<td>Accept only points seen from all cameras?</td>
+<td><code>ptv.allcam_flag</code></td>
+<td>Keep only points seen by every camera: fewest ghost points, but particles hidden in one camera are lost. Off for most experiments.</td>
+</tr>
+<tr>
+<td>Include pairs</td>
+<td><code>ptv.pair_flag</code></td>
+<td>Also accept points seen by only two cameras: more points, but more ghosts (two rays always nearly meet). Useful with 2-3 cameras or when particles are often hidden.</td>
+</tr>
+<tr>
+<td>3D from rays (lsq = nearest all rays)</td>
+<td><code>ptv.triangulation</code></td>
+<td>How a 3D point is computed from its camera rays. lsq: the point nearest to all rays (recommended; never worse than pairs in our tests, better with opposite cameras). pairs: the classic average of pairwise midpoints. weighted: pairs weighted by the angle between rays.</td>
+</tr>
+<tr>
+<td>Name of 1. image</td>
+<td><code>ptv.img_name</code></td>
+<td>Image of camera 1 shown after Start, used to check detection.</td>
+</tr>
+<tr>
+<td>Name of 2. image</td>
+<td><code>ptv.img_name</code></td>
+<td>Image of camera 2 shown after Start, used to check detection.</td>
+</tr>
+<tr>
+<td>Name of 3. image</td>
+<td><code>ptv.img_name</code></td>
+<td>Image of camera 3 shown after Start, used to check detection.</td>
+</tr>
+<tr>
+<td>Name of 4. image</td>
+<td><code>ptv.img_name</code></td>
+<td>Image of camera 4 shown after Start, used to check detection.</td>
+</tr>
+<tr>
+<td>Calibration data for 1. image</td>
+<td><code>ptv.img_cal</code></td>
+<td>Calibration of camera 1: the base name of its .ori and .addpar files.</td>
+</tr>
+<tr>
+<td>Calibration data for 2. image</td>
+<td><code>ptv.img_cal</code></td>
+<td>Calibration of camera 2: the base name of its .ori and .addpar files.</td>
+</tr>
+<tr>
+<td>Calibration data for 3. image</td>
+<td><code>ptv.img_cal</code></td>
+<td>Calibration of camera 3: the base name of its .ori and .addpar files.</td>
+</tr>
+<tr>
+<td>Calibration data for 4. image</td>
+<td><code>ptv.img_cal</code></td>
+<td>Calibration of camera 4: the base name of its .ori and .addpar files.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="refractive-indices">Refractive Indices<a class="headerlink" href="#refractive-indices" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Air (n)</td>
+<td><code>ptv.mmp_n1</code></td>
+<td>Refractive index where the cameras are (air: 1.0).</td>
+</tr>
+<tr>
+<td>Glass (n)</td>
+<td><code>ptv.mmp_n2</code></td>
+<td>Refractive index of the window (glass about 1.5, acrylic 1.49).</td>
+</tr>
+<tr>
+<td>Water (n)</td>
+<td><code>ptv.mmp_n3</code></td>
+<td>Refractive index of the fluid (water 1.33). Equal to air for no refraction.</td>
+</tr>
+<tr>
+<td>Glass thickness (mm)</td>
+<td><code>ptv.mmp_d</code></td>
+<td>Thickness of the window [mm].</td>
+</tr>
+</tbody>
+</table>
+<h3 id="particle-recognition">Particle recognition<a class="headerlink" href="#particle-recognition" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1st image (0-255)</td>
+<td><code>targ_rec.gvthres</code></td>
+<td>Grey threshold of camera 1: pixels brighter than this (after the high-pass) can belong to a particle. Set just above the background noise; check with Detection.</td>
+</tr>
+<tr>
+<td>2nd image (0-255)</td>
+<td><code>targ_rec.gvthres</code></td>
+<td>Grey threshold of camera 2 (see camera 1).</td>
+</tr>
+<tr>
+<td>3rd image (0-255)</td>
+<td><code>targ_rec.gvthres</code></td>
+<td>Grey threshold of camera 3 (see camera 1).</td>
+</tr>
+<tr>
+<td>4th image (0-255)</td>
+<td><code>targ_rec.gvthres</code></td>
+<td>Grey threshold of camera 4 (see camera 1).</td>
+</tr>
+<tr>
+<td>min npix (px)</td>
+<td><code>targ_rec.nnmin</code></td>
+<td>Smallest particle, in pixels: smaller blobs are noise and dropped.</td>
+</tr>
+<tr>
+<td>max npix (px)</td>
+<td><code>targ_rec.nnmax</code></td>
+<td>Largest particle, in pixels: larger blobs (reflections, bubbles) are dropped.</td>
+</tr>
+<tr>
+<td>min npix x (px)</td>
+<td><code>targ_rec.nxmin</code></td>
+<td>Smallest width of a particle [px].</td>
+</tr>
+<tr>
+<td>max npix x (px)</td>
+<td><code>targ_rec.nxmax</code></td>
+<td>Largest width of a particle [px].</td>
+</tr>
+<tr>
+<td>min npix y (px)</td>
+<td><code>targ_rec.nymin</code></td>
+<td>Smallest height of a particle [px].</td>
+</tr>
+<tr>
+<td>max npix y (px)</td>
+<td><code>targ_rec.nymax</code></td>
+<td>Largest height of a particle [px].</td>
+</tr>
+<tr>
+<td>Sum of grey (0-255 sum)</td>
+<td><code>targ_rec.sumg_min</code></td>
+<td>Smallest total brightness of a particle (sum of its grey values): drops faint noise blobs.</td>
+</tr>
+<tr>
+<td>Tolerable discont. (grey)</td>
+<td><code>targ_rec.disco</code></td>
+<td>How much the brightness may rise again inside one blob before it is split into two particles. Smaller: touching particles are split; larger: they stay one blob.</td>
+</tr>
+<tr>
+<td>Size of crosses (px)</td>
+<td><code>targ_rec.cr_sz</code></td>
+<td>Size of the crosses that mark detected particles [px].</td>
+</tr>
+<tr>
+<td>Subtract mask</td>
+<td><code>masking.mask_flag</code></td>
+<td>Subtract a fixed background image from every frame before detection (walls, reflections that never move).</td>
+</tr>
+<tr>
+<td>Base name for the mask</td>
+<td><code>masking.mask_base_name</code></td>
+<td>The background images, with %d for the camera number (e.g. img/background_%d.tif).</td>
+</tr>
+<tr>
+<td>High pass filter</td>
+<td><code>ptv.hp_flag</code></td>
+<td>Remove slow brightness changes (uneven light) before detection. On for most images; off if the background is already black.</td>
+</tr>
+<tr>
+<td>High pass filter size (px)</td>
+<td><code>ptv.highpass_size</code></td>
+<td>Side [px] of the box whose mean is subtracted by the high-pass filter. A few times the particle diameter: smaller removes the particles' own light, larger leaves uneven background. Default 25.</td>
+</tr>
+<tr>
+<td>Negative images?</td>
+<td><code>ptv.negative</code></td>
+<td>The particles are dark on a bright background: invert the images first.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sequence">Sequence<a class="headerlink" href="#sequence" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First sequence image</td>
+<td><code>sequence.first</code></td>
+<td>First frame to process.</td>
+</tr>
+<tr>
+<td>Last sequence image</td>
+<td><code>sequence.last</code></td>
+<td>Last frame to process. Try a few frames first, then the whole recording.</td>
+</tr>
+<tr>
+<td>Basename for 1. sequence</td>
+<td><code>sequence.base_name</code></td>
+<td>Image names of camera 1, with %d for the frame number (e.g. img/cam1.%d or img/cam1_%05d.tif).</td>
+</tr>
+<tr>
+<td>Basename for 2. sequence</td>
+<td><code>sequence.base_name</code></td>
+<td>Image names of camera 2 (see camera 1). Not used in splitter mode.</td>
+</tr>
+<tr>
+<td>Basename for 3. sequence</td>
+<td><code>sequence.base_name</code></td>
+<td>Image names of camera 3 (see camera 1). Not used in splitter mode.</td>
+</tr>
+<tr>
+<td>Basename for 4. sequence</td>
+<td><code>sequence.base_name</code></td>
+<td>Image names of camera 4 (see camera 1). Not used in splitter mode.</td>
+</tr>
+<tr>
+<td>Parallel Pre-processing</td>
+<td><code>ptv.parallel_preprocess</code></td>
+<td>Read and filter the images of the frames in parallel processes (faster on long recordings; same result).</td>
+</tr>
+<tr>
+<td>Number of workers (0 for auto)</td>
+<td><code>ptv.num_workers</code></td>
+<td>Processes for the parallel preprocessing; 0 = as many as the computer has.</td>
+</tr>
+<tr>
+<td>Results store (.zarr)</td>
+<td><code>output.store</code></td>
+<td>The Zarr store holding this run's results, relative to the YAML's folder. Give each parameter set its own, or runs overwrite each other. Default res/run.zarr.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="observation-volume">Observation Volume<a class="headerlink" href="#observation-volume" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Xmin (mm)</td>
+<td><code>criteria.X_lay</code></td>
+<td>Left end of the measured volume along x [mm].</td>
+</tr>
+<tr>
+<td>Xmax (mm)</td>
+<td><code>criteria.X_lay</code></td>
+<td>Right end of the measured volume along x [mm].</td>
+</tr>
+<tr>
+<td>Zmin (mm)</td>
+<td><code>criteria.Zmin_lay</code></td>
+<td>Nearest depth (z) of the volume at the left end [mm]. Matching searches only between the nearest and farthest depth: cover the lit volume with a small margin. Too large: more ghosts and slower; too small: particles near the edges are lost.</td>
+</tr>
+<tr>
+<td>Zmin (mm)</td>
+<td><code>criteria.Zmin_lay</code></td>
+<td>Nearest depth (z) of the volume at the right end [mm].</td>
+</tr>
+<tr>
+<td>Zmax (mm)</td>
+<td><code>criteria.Zmax_lay</code></td>
+<td>Farthest depth (z) of the volume at the left end [mm].</td>
+</tr>
+<tr>
+<td>Zmax (mm)</td>
+<td><code>criteria.Zmax_lay</code></td>
+<td>Farthest depth (z) of the volume at the right end [mm].</td>
+</tr>
+</tbody>
+</table>
+<h3 id="criteria-for-correspondences">Criteria for correspondences<a class="headerlink" href="#criteria-for-correspondences" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>min corr for ratio nx</td>
+<td><code>criteria.cnx</code></td>
+<td>Smallest ratio (0-1) of the particle widths in two cameras for a match. Near 0 accepts any; raise it to reject candidates whose size differs a lot.</td>
+</tr>
+<tr>
+<td>min corr for ratio ny</td>
+<td><code>criteria.cny</code></td>
+<td>Smallest ratio (0-1) of the particle heights in two cameras for a match.</td>
+</tr>
+<tr>
+<td>min corr for ratio npix</td>
+<td><code>criteria.cn</code></td>
+<td>Smallest ratio (0-1) of the particle sizes (pixels) in two cameras.</td>
+</tr>
+<tr>
+<td>sum of gv</td>
+<td><code>criteria.csumg</code></td>
+<td>Smallest ratio (0-1) of the particle brightness in two cameras.</td>
+</tr>
+<tr>
+<td>min for weighted correlation</td>
+<td><code>criteria.corrmin</code></td>
+<td>Smallest total match quality to accept a combination of cameras; raise it to drop weak matches (ghosts), lower it to keep more points.</td>
+</tr>
+<tr>
+<td>eps0, epipolar band (mm)</td>
+<td><code>criteria.eps0</code></td>
+<td>Half-width of the band around the epipolar line in which candidates are searched [mm on the sensor]. A few times the calibration's reprojection error: too small misses matches, too large makes ghosts.</td>
+</tr>
+<tr>
+<td>Epipolar candidates per dot (0 = all)</td>
+<td><code>criteria.candidate_limit</code></td>
+<td>How many candidates along the epipolar line are kept per dot and camera pair, the best first. Default 200; 0 keeps all (slower, more memory). Raise it only for very dense images.</td>
+</tr>
+<tr>
+<td>Shared-blob second pass (recover overlapping particles)</td>
+<td><code>ptv.shared_pass</code></td>
+<td>Second matching pass for particles that overlap in an image (one blob holds two). More points and longer tracks when 'Suggest from my data' (Tracking parameters) reports 10 % shared blobs or more; nothing changes on clean data. +10-30 % matching time.</td>
+</tr>
+<tr>
+<td>Light check on 3-cam points (drop ghosts)</td>
+<td><code>ptv.light_check</code></td>
+<td>Drop points seen by all cameras but one when the missing camera shows no light there (a ghost). Goes with the shared-blob pass; removes 8-10 % of the points on real recordings, some of them real.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="detection-methods-main-parameters-sequence-detection">Detection methods (Main parameters → Sequence → Detection)<a class="headerlink" href="#detection-methods-main-parameters-sequence-detection" title="Permanent link">&para;</a></h2>
+<h3 id="standard-threshold-and-size-limits">Standard: threshold and size limits<a class="headerlink" href="#standard-threshold-and-size-limits" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_detection: default</code>.</p>
+<p>Finds the particles in every camera image with the grey thresholds and size limits under Particle recognition. Splits each image into four views when the splitter is on (General).</p>
+<p>No options of its own.</p>
+<h3 id="bubbles-local-contrast-detection-glare-spots-merged">Bubbles: local-contrast detection, glare spots merged<a class="headerlink" href="#bubbles-local-contrast-detection-glare-spots-merged" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_detection: bubble</code>.</p>
+<p>For faint bubbles and glare points (helium-filled soap bubbles at large distance): finds pixels well above their local background and merges the glare spots of each bubble.</p>
+<p>Options, in the <code>bubble_detection:</code> section:</p>
+<p><em>Detection</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Background window [px]</td>
+<td><code>win</code></td>
+<td><code>25</code></td>
+<td>Side of the window the local background mean and spread are taken over. Allowed: &gt;= 3.</td>
+</tr>
+<tr>
+<td>Contrast threshold [local sigma]</td>
+<td><code>z_thresh</code></td>
+<td><code>7.0</code></td>
+<td>A pixel is part of a bubble when it is this many local standard deviations above the local background. Allowed: &gt; 0.</td>
+</tr>
+<tr>
+<td>Glare merge radius [px]</td>
+<td><code>merge_radius</code></td>
+<td><code>4</code></td>
+<td>Glare spots closer than this are merged into one bubble. Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Smallest blob [px]</td>
+<td><code>nnmin</code></td>
+<td><code>1</code></td>
+<td>Blobs with fewer pixels are dropped. Allowed: &gt;= 1.</td>
+</tr>
+<tr>
+<td>Largest blob [px]</td>
+<td><code>nnmax</code></td>
+<td><code>5000</code></td>
+<td>Blobs with more pixels are dropped. Allowed: &gt;= 1.</td>
+</tr>
+<tr>
+<td>Low-pass box [px] (1 = off)</td>
+<td><code>lowpass_dim</code></td>
+<td><code>1</code></td>
+<td>Box filter before detection; 3 suppresses single-pixel sensor noise and steadies the centres of small bubbles. Allowed: &gt;= 1.</td>
+</tr>
+<tr>
+<td>High-pass mode</td>
+<td><code>filter_hp</code></td>
+<td><code>0</code></td>
+<td>High-pass mode of the image preprocessing (0 = default). Allowed: &gt;= 0.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="contour-mask-keep-only-the-largest-smooth-region">Contour mask: keep only the largest smooth region<a class="headerlink" href="#contour-mask-keep-only-the-largest-smooth-region" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_detection: contour</code>.</p>
+<p>Detection plugin that masks each frame to its largest smooth contour before detection.</p>
+<p>No options of its own.</p>
+<h3 id="remove-background-rembg-before-detection">Remove background (rembg) before detection<a class="headerlink" href="#remove-background-rembg-before-detection" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_detection: rembg</code>.</p>
+<p>Removes the background of every image with the rembg neural network before the standard particle search. Needs openptv2[rembg].</p>
+<p>No options of its own.</p>
+<h3 id="remove-background-rembg-record-mask-area">Remove background (rembg), record mask area<a class="headerlink" href="#remove-background-rembg-record-mask-area" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_detection: rembg_contour</code>.</p>
+<p>Removes the background with rembg, records the mask area of each frame in res/mask_areas.csv, then searches them as the standard method does. Needs openptv2[rembg].</p>
+<p>No options of its own.</p>
+<h3 id="keep-the-particles-already-in-the-store">Keep the particles already in the store<a class="headerlink" href="#keep-the-particles-already-in-the-store" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_detection: existing</code>.</p>
+<p>Does not search the images: matching uses the particles already stored for these frames (from an earlier detection run, or written there by another program).</p>
+<p>No options of its own.</p>
+<h2 id="correspondence-methods-main-parameters-sequence-correspondence">Correspondence methods (Main parameters → Sequence → Correspondence)<a class="headerlink" href="#correspondence-methods-main-parameters-sequence-correspondence" title="Permanent link">&para;</a></h2>
+<h3 id="standard-epipolar-matching-3d-positions">Standard: epipolar matching, 3D positions<a class="headerlink" href="#standard-epipolar-matching-3d-positions" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_correspondence: default</code>.</p>
+<p>Matches the particles across cameras along epipolar lines (Criteria for correspondences), with the cameras of the .ori calibration, and computes their 3D positions.</p>
+<p>No options of its own.</p>
+<h2 id="tracking-parameters">Tracking parameters<a class="headerlink" href="#tracking-parameters" title="Permanent link">&para;</a></h2>
+<h3 id="how-far-a-particle-can-move-between-frames-all-trackers">How far a particle can move between frames (all trackers)<a class="headerlink" href="#how-far-a-particle-can-move-between-frames-all-trackers" title="Permanent link">&para;</a></h3>
+<p>In the <code>track:</code> section.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>x min [mm/frame]</td>
+<td><code>dvxmin</code></td>
+<td><code>-15.5</code></td>
+<td>Smallest displacement along x from one frame to the next (negative: moving towards -x). About 3 times the typical step (Suggest from my data measures it), or the largest real step: too small loses fast particles, too large adds candidates.</td>
+</tr>
+<tr>
+<td>x max [mm/frame]</td>
+<td><code>dvxmax</code></td>
+<td><code>15.5</code></td>
+<td>Largest displacement along x from one frame to the next (see min).</td>
+</tr>
+<tr>
+<td>y min [mm/frame]</td>
+<td><code>dvymin</code></td>
+<td><code>-15.5</code></td>
+<td>Smallest displacement along y from one frame to the next (negative: moving towards -y). About 3 times the typical step (Suggest from my data measures it), or the largest real step: too small loses fast particles, too large adds candidates.</td>
+</tr>
+<tr>
+<td>y max [mm/frame]</td>
+<td><code>dvymax</code></td>
+<td><code>15.5</code></td>
+<td>Largest displacement along y from one frame to the next (see min).</td>
+</tr>
+<tr>
+<td>z min [mm/frame]</td>
+<td><code>dvzmin</code></td>
+<td><code>-15.5</code></td>
+<td>Smallest displacement along z from one frame to the next (negative: moving towards -z). About 3 times the typical step (Suggest from my data measures it), or the largest real step: too small loses fast particles, too large adds candidates.</td>
+</tr>
+<tr>
+<td>z max [mm/frame]</td>
+<td><code>dvzmax</code></td>
+<td><code>15.5</code></td>
+<td>Largest displacement along z from one frame to the next (see min).</td>
+</tr>
+<tr>
+<td>Largest turn [gon]</td>
+<td><code>angle</code></td>
+<td><code>120.0</code></td>
+<td>Largest change of direction between two steps of a track, in gon (100 = right angle, 200 = reversing). Used by trackcorr, and by fast_3d with its limit switch on.</td>
+</tr>
+<tr>
+<td>Largest velocity change [mm/frame]</td>
+<td><code>dacc</code></td>
+<td><code>5.5</code></td>
+<td>Largest change of the displacement between two steps of a track. Used by trackcorr, and by fast_3d with its limit switch on. Too tight loses true links: take it loose, from a first run.</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>two_phase</strong>: Two-phase searches a sphere: its radius is the largest of the six displacement bounds, or its own 'Search radius' option if set. The largest turn and velocity change are not used (it confirms links with the next frames).</li>
+<li><strong>trackcorr</strong>: Trackcorr uses all eight: the box around the predicted position, the largest turn and the largest velocity change.</li>
+<li><strong>fast_3d</strong>: Fast 3D uses the six displacement bounds. The largest turn and velocity change count only with 'Limit by largest turn and velocity change' (its options, below).</li>
+</ul>
+<h3 id="two-phase-default-3d-candidates-image-cost-confirmation">Two-phase (default: 3D candidates, image cost, confirmation)<a class="headerlink" href="#two-phase-default-3d-candidates-image-cost-confirmation" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>track.tracker: two_phase</code>.</p>
+<p>Builds 3D candidates, scores each link by its 3D distance and by how well it projects onto the camera images, and confirms links with the next frames. Use it for real or noisy data: the most accurate and the fastest of the three. Set the search box; the defaults of its options are right for most data.</p>
+<p>Options, in the <code>track:</code> section:</p>
+<p><em>Linking</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Search radius [mm/frame]</td>
+<td><code>v_max</code></td>
+<td><code>0.0 (off)</code></td>
+<td>How far a particle may move between frames. 0: the largest of the six displacement bounds of the search box. Set it to search a sphere of another size than the box. Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Image cost weight</td>
+<td><code>leaf_weight</code></td>
+<td><code>1.0</code></td>
+<td>How much a link's score counts how well the 3D point projects onto the particles in the camera images (1) against its 3D distance alone (0). Keep 1 with a good calibration; lower it (0 to 0.5) when the calibration is poor (large reprojection error). Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Largest gap [steps]</td>
+<td><code>max_gap</code></td>
+<td><code>2</code></td>
+<td>A track may miss this many steps and continue on its prediction; then it ends. 1 = no bridging, 2 bridges one missing frame. Raise to 3 when particles often drop out for a frame or two (weak light, overlaps). Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Backward search radius (0 = the same)</td>
+<td><code>bwd_v_max</code></td>
+<td><code>0.0 (off)</code></td>
+<td>Search radius of the backward pass; a slightly wider one lets it reach fast particles the forward pass missed. Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Run both directions in parallel</td>
+<td><code>parallel_directions</code></td>
+<td><code>False</code></td>
+<td>Run the forward and backward passes in two processes: faster, the same result.</td>
+</tr>
+</tbody>
+</table>
+<p><em>Overlapping particles</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correct points in shared blobs</td>
+<td><code>shared_correction</code></td>
+<td><code>False</code></td>
+<td>Where two particles overlap in a camera image (one blob for two), re-estimate their points from their tracks and link again. Use it when 'Suggest from my data' reports 10 % shared blobs or more (dense seeding, large particles): velocity error -13 to -40 % on the benchmark. About 3-4 times the tracking time; below 8 % it changes nothing.</td>
+</tr>
+<tr>
+<td>Merged-blob rounds (0 = off)</td>
+<td><code>holistic_rounds</code></td>
+<td><code>0</code></td>
+<td>The full merged-blob loop: estimate each particle's own centre from its track, triangulate again and re-link, this many times. Slower than 'Correct points in shared blobs', which gives most of its gain; try 1-2 only for crowded data after that one. Allowed: &gt;= 0.</td>
+</tr>
+</tbody>
+</table>
+<p><em>Spatial consensus</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Use the neighbours' motion</td>
+<td><code>vfc_mode</code></td>
+<td><code>off</code></td>
+<td>Compare each link with how the particles around it move, to remove wrong links (ghosts) in smooth flows. Off for most data. Start with 'After linking'; add 'Before linking' with a gate when many tracks still jump between particles. Allowed: one of <code>off</code> (Off), <code>pre</code> (Before linking (drop candidates)), <code>post</code> (After linking (drop links)), <code>both</code> (Both).</td>
+</tr>
+<tr>
+<td>Neighbourhood radius [mm]</td>
+<td><code>vfc_radius</code></td>
+<td><code>10.0</code></td>
+<td>How far the neighbours are taken from. A few particle spacings: large enough for 3 or more neighbours, small enough that the flow is nearly the same across it. Allowed: &gt; 0.</td>
+</tr>
+<tr>
+<td>Fewest neighbours</td>
+<td><code>vfc_min_neighbors</code></td>
+<td><code>3</code></td>
+<td>A point with fewer neighbours is not checked. Allowed: &gt;= 1.</td>
+</tr>
+<tr>
+<td>Gate before linking [mm/frame] (0 = off)</td>
+<td><code>vfc_gate</code></td>
+<td><code>0.0 (off)</code></td>
+<td>Before linking, drop a candidate whose motion differs from its neighbours' by more than this. Use 6-8 times the noise of the 3D positions: a gate near the noise drops the right candidates too. Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Smallest tolerance after linking [mm/frame]</td>
+<td><code>vfc_post_min_tol</code></td>
+<td><code>0.5</code></td>
+<td>After linking, a link is dropped when its motion differs from its neighbours' by more than 3 times their spread, and never for less than this. Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Start velocities from neighbours</td>
+<td><code>vfc_bootstrap</code></td>
+<td><code>False</code></td>
+<td>Give the tracks that start in the first frame the velocity of their neighbourhood, so their first links are predicted too. Helps short recordings and fast flows.</td>
+</tr>
+<tr>
+<td>Fit the local velocity gradient</td>
+<td><code>vfc_affine</code></td>
+<td><code>False</code></td>
+<td>Compare with a fit of the neighbours' motion that includes rotation and shear (no volume change) instead of their median. Better in vortices and shear layers; needs 6 neighbours.</td>
+</tr>
+</tbody>
+</table>
+<p><em>Ghost points and confirmation</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ghost limit to start a track</td>
+<td><code>q_seed</code></td>
+<td><code>0.2 (off)</code></td>
+<td>A point more likely than this to be a ghost cannot start a trajectory. 0.2 normally; 0.15 if more than 45 % of the points are seen by only 3 cameras; 0.3 if fewer than 20 %. 0: off. Allowed: &gt;= 0, &lt;= 1.</td>
+</tr>
+<tr>
+<td>Track length before doubtful points</td>
+<td><code>q_young</code></td>
+<td><code>3</code></td>
+<td>A trajectory with fewer points than this cannot continue onto a doubtful point. 3 normally; 6 when accuracy matters more than the number of points. Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Ghost probability from</td>
+<td><code>q_model</code></td>
+<td><code>rcm_blob</code></td>
+<td>What tells a ghost from a real point. Leave out the brightness if the blobs have no usable brightness. Allowed: one of <code>rcm_blob</code> (ray distance, cameras and blob brightness), <code>rcm</code> (ray distance and cameras only).</td>
+</tr>
+<tr>
+<td>Confirmation tolerance [mm/frame]</td>
+<td><code>confirm_tol</code></td>
+<td><code>auto</code></td>
+<td>A link survives only if the next step continues within this change. auto: the tracker chooses (right for sparse, noisy data); 0.3 for dense or frame-skipped data; empty: no confirmation.</td>
+</tr>
+<tr>
+<td>Confirm track ends</td>
+<td><code>confirm_ends</code></td>
+<td><code>True</code></td>
+<td>A track may not end by stepping onto a stranger. The most valuable part of the confirmation: keep it on.</td>
+</tr>
+<tr>
+<td>Brightness change limit (0 = off)</td>
+<td><code>blob_gate</code></td>
+<td><code>0.0 (off)</code></td>
+<td>Refuse a link whose blob brightness changes by more than this (log units). 0.5 for frame-skipped or slow-camera data (steps of 0.2 mm or more); otherwise off. Allowed: &gt;= 0.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="trackcorr-legacy-algorithm-2d-search-in-the-images">Trackcorr (legacy algorithm: 2D search in the images)<a class="headerlink" href="#trackcorr-legacy-algorithm-2d-search-in-the-images" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>track.tracker: trackcorr</code>.</p>
+<p>The classic openptv algorithm: predicts each particle, projects the prediction into every camera and searches the 2D targets there. Use it to reproduce a result of the old OpenPTV; set the search box, the largest turn and the largest velocity change.</p>
+<p>Options, in the <code>track:</code> section:</p>
+<p><em>Linking</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Post-process</td>
+<td><code>postprocess</code></td>
+<td><code>True</code></td>
+<td>After linking, keep a link only if it is found from both ends (reciprocity) and bridge short gaps. Keep it on; switch off only to compare with raw links.</td>
+</tr>
+<tr>
+<td>Add particles</td>
+<td><code>flagNewParticles</code></td>
+<td><code>True</code></td>
+<td>Where a track's prediction finds unused detections in the images but no 3D point, add a new point there. Part of the legacy algorithm; keep on to reproduce old OpenPTV results.</td>
+</tr>
+</tbody>
+</table>
+<p><em>Corrective pass</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Corrective passes (0 = off)</td>
+<td><code>corrective_passes</code></td>
+<td><code>0</code></td>
+<td>After tracking, extend tracks into detections the sequence step left unused: each track end is predicted into the next frame and free blobs there are matched again. Longer tracks; 1 pass is usually enough. Needs the run store (not ASCII files). Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Release ghosts</td>
+<td><code>corrective_release_ghosts</code></td>
+<td><code>True</code></td>
+<td>Blobs used only by points no track accepted (mostly ghosts) count as free, so a track can take them.</td>
+</tr>
+<tr>
+<td>Extend track ends too</td>
+<td><code>corrective_forward</code></td>
+<td><code>True</code></td>
+<td>Extend tracks forward from where they end, not only backward from where they start.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="fast-3d-3d-points-only-fastest">Fast 3D (3D points only, fastest)<a class="headerlink" href="#fast-3d-3d-points-only-fastest" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>track.tracker: fast_3d</code>.</p>
+<p>Links the 3D points of consecutive frames only, without looking at the images. Use it for exact data (simulations, no noise, no overlapping particles), where it keeps every point. Set the search box; the turn and velocity change only count with 'Limit by ...'.</p>
+<p>Options, in the <code>track:</code> section:</p>
+<p><em>Linking</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Post-process</td>
+<td><code>postprocess</code></td>
+<td><code>True</code></td>
+<td>After linking, keep a link only if it is found from both ends (reciprocity) and bridge short gaps. Keep it on; switch off only to compare with raw links.</td>
+</tr>
+<tr>
+<td>Epipolar penalty (0 = off)</td>
+<td><code>epi_weight</code></td>
+<td><code>0.0</code></td>
+<td>Add a penalty for links whose points disagree with the camera images (the old 'hybrid' tracker: 1). Measured effect is tiny; keep 0. Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Limit by largest turn and velocity change</td>
+<td><code>accel_gate</code></td>
+<td><code>False</code></td>
+<td>Also refuse links beyond the largest turn and velocity change of the search box. Off: only the six displacement bounds limit the links. Switch on with a loose velocity change taken from a first run; a tight one loses true links.</td>
+</tr>
+</tbody>
+</table>
+<p><em>Corrective pass</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Corrective passes (0 = off)</td>
+<td><code>corrective_passes</code></td>
+<td><code>0</code></td>
+<td>After tracking, extend tracks into detections the sequence step left unused: each track end is predicted into the next frame and free blobs there are matched again. Longer tracks; 1 pass is usually enough. Needs the run store (not ASCII files). Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Release ghosts</td>
+<td><code>corrective_release_ghosts</code></td>
+<td><code>True</code></td>
+<td>Blobs used only by points no track accepted (mostly ghosts) count as free, so a track can take them.</td>
+</tr>
+<tr>
+<td>Extend track ends too</td>
+<td><code>corrective_forward</code></td>
+<td><code>True</code></td>
+<td>Extend tracks forward from where they end, not only backward from where they start.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="set-only-in-the-yaml">Set only in the YAML<a class="headerlink" href="#set-only-in-the-yaml" title="Permanent link">&para;</a></h2>
+<p>Expert settings without a field: there is no measured advice for choosing them. Everything else a run reads is in a dialog.</p>
+<table>
+<thead>
+<tr>
+<th>YAML key</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>track.cost_mode</code></td>
+<td>how a candidate's distance is measured (default projected)</td>
+</tr>
+<tr>
+<td><code>track.use_velocity</code></td>
+<td>predict with the track's velocity</td>
+</tr>
+<tr>
+<td><code>track.allow_shared</code></td>
+<td>let several tracks claim one point</td>
+</tr>
+<tr>
+<td><code>track.max_shared</code></td>
+<td>at most this many tracks on one point</td>
+</tr>
+<tr>
+<td><code>track.share_tol</code></td>
+<td>how much worse a shared claim may be</td>
+</tr>
+<tr>
+<td><code>track.max_group_size</code></td>
+<td>largest group solved exactly; larger ones greedily</td>
+</tr>
+<tr>
+<td><code>track.confirm_auto</code></td>
+<td>automatic tolerance = this times the median change (default 8)</td>
+</tr>
+<tr>
+<td><code>track.confirm_auto_max_neighbours</code></td>
+<td>use the automatic tolerance only up to this density</td>
+</tr>
+<tr>
+<td><code>track.confirm_auto_min_ratio</code></td>
+<td>use it only when noise dominates by at least this ratio</td>
+</tr>
+<tr>
+<td><code>track.confirm_auto_radius</code></td>
+<td>radius [mm] for the density above</td>
+</tr>
+<tr>
+<td><code>track.noise_aware_confirm</code></td>
+<td>loosen the confirmation where the 3D point is uncertain</td>
+</tr>
+<tr>
+<td><code>track.q_weight</code></td>
+<td>weight of the ghost probability in a link's score</td>
+</tr>
+<tr>
+<td><code>track.vfc_weight</code></td>
+<td>weight of the neighbours' motion in a link's score</td>
+</tr>
+<tr>
+<td><code>track.vfc_post_k</code></td>
+<td>outlier limit of the after-linking filter</td>
+</tr>
+<tr>
+<td><code>track.vfc_post_reject_cold_start</code></td>
+<td>also filter a track's first link</td>
+</tr>
+<tr>
+<td><code>track.vfc_affine_min_neighbors</code></td>
+<td>neighbours needed for the affine fit</td>
+</tr>
+<tr>
+<td><code>track.vfc_bootstrap_grid_size</code></td>
+<td>bootstrap: grid cell [mm]</td>
+</tr>
+<tr>
+<td><code>track.vfc_bootstrap_passes</code></td>
+<td>bootstrap: passes</td>
+</tr>
+<tr>
+<td><code>track.vfc_bootstrap_shift_ratio</code></td>
+<td>bootstrap: accepted shift ratio</td>
+</tr>
+<tr>
+<td><code>track.vfc_bootstrap_max_neighbors</code></td>
+<td>bootstrap: neighbours used</td>
+</tr>
+<tr>
+<td><code>track.corrective_radius_px</code></td>
+<td>how close [px] a free blob must be to a track's prediction (default 3)</td>
+</tr>
+<tr>
+<td><code>track.corrective_predictor</code></td>
+<td>poly or linear prediction</td>
+</tr>
+<tr>
+<td><code>track.corrective_allow_shared_targets</code></td>
+<td>allow two tracks to take one blob</td>
+</tr>
+<tr>
+<td><code>track.holistic_births</code></td>
+<td>create new points from unexplained blobs</td>
+</tr>
+<tr>
+<td><code>track.holistic_birth_bright</code></td>
+<td>brightness needed for a new point</td>
+</tr>
+<tr>
+<td><code>track.holistic_extend</code></td>
+<td>extend tracks between rounds</td>
+</tr>
+<tr>
+<td><code>track.holistic_first_forward</code></td>
+<td>first round forward only</td>
+</tr>
+<tr>
+<td><code>track.holistic_min_resid</code></td>
+<td>smallest image residual treated as unexplained</td>
+</tr>
+<tr>
+<td><code>track.holistic_observations</code></td>
+<td>keep per-camera observations</td>
+</tr>
+<tr>
+<td><code>track.holistic_partner_min_len</code></td>
+<td>shortest track used to split a blob</td>
+</tr>
+<tr>
+<td><code>track.holistic_pixel_fit</code></td>
+<td>fit the blob pixels, not only centres</td>
+</tr>
+<tr>
+<td><code>track.holistic_positions</code></td>
+<td>re-estimate 3D positions</td>
+</tr>
+<tr>
+<td><code>track.holistic_refine_rounds</code></td>
+<td>refinement rounds</td>
+</tr>
+<tr>
+<td><code>track.holistic_relink</code></td>
+<td>link again after each round</td>
+</tr>
+<tr>
+<td><code>track.holistic_shared_only</code></td>
+<td>treat shared blobs only</td>
+</tr>
+</tbody>
+</table>
+<h2 id="calibration-parameters">Calibration parameters<a class="headerlink" href="#calibration-parameters" title="Permanent link">&para;</a></h2>
+<p>Opened from the calibration window (<em>Edit calibration parameters</em>) or by right-clicking the run in the main window.</p>
+<h3 id="images-data">Images Data<a class="headerlink" href="#images-data" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calibration picture camera 1</td>
+<td><code>cal_ori.img_cal_name</code></td>
+<td>Image of the calibration target seen by camera 1 (e.g. cal/cam1.tif). Detection finds the target's dots in it.</td>
+</tr>
+<tr>
+<td>Calibration picture camera 2</td>
+<td><code>cal_ori.img_cal_name</code></td>
+<td>Image of the calibration target seen by camera 2.</td>
+</tr>
+<tr>
+<td>Calibration picture camera 3</td>
+<td><code>cal_ori.img_cal_name</code></td>
+<td>Image of the calibration target seen by camera 3.</td>
+</tr>
+<tr>
+<td>Calibration picture camera 4</td>
+<td><code>cal_ori.img_cal_name</code></td>
+<td>Image of the calibration target seen by camera 4.</td>
+</tr>
+<tr>
+<td>Orientation data picture camera 1</td>
+<td><code>cal_ori.img_ori</code></td>
+<td>The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy.</td>
+</tr>
+<tr>
+<td>Orientation data picture camera 2</td>
+<td><code>cal_ori.img_ori</code></td>
+<td>The calibration result of camera 2 (.ori, with its .addpar).</td>
+</tr>
+<tr>
+<td>Orientation data picture camera 3</td>
+<td><code>cal_ori.img_ori</code></td>
+<td>The calibration result of camera 3 (.ori, with its .addpar).</td>
+</tr>
+<tr>
+<td>Orientation data picture camera 4</td>
+<td><code>cal_ori.img_ori</code></td>
+<td>The calibration result of camera 4 (.ori, with its .addpar).</td>
+</tr>
+<tr>
+<td>File of Coordinates on plate</td>
+<td><code>cal_ori.fixp_name</code></td>
+<td>The calibration target's known points: one line per dot, 'id x y z' in mm. The ids are the numbers P1-P4 refer to (Manual pre-orientation).</td>
+</tr>
+<tr>
+<td>Split calibration image into 4?</td>
+<td><code>cal_ori.cal_splitter</code></td>
+<td>One sensor records all four views (an image splitter): the calibration image of camera 1 is cut into four views, in the view order of Main parameters. Separate from the splitter switch of Main parameters; turn on both for a splitter rig. Also in the calibration window.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="calibration-data-detection">Calibration Data Detection<a class="headerlink" href="#calibration-data-detection" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Image size horizontal</td>
+<td><code>ptv.imx</code></td>
+<td>Image width [px]. Shared with the whole run.</td>
+</tr>
+<tr>
+<td>Image size vertical</td>
+<td><code>ptv.imy</code></td>
+<td>Image height [px]. Shared with the whole run.</td>
+</tr>
+<tr>
+<td>Pixel size horizontal</td>
+<td><code>ptv.pix_x</code></td>
+<td>Pixel width on the sensor [mm] (e.g. 0.01 for 10 um pixels). From the camera's data sheet, times the binning. Shared with the whole run.</td>
+</tr>
+<tr>
+<td>Pixel size vertical</td>
+<td><code>ptv.pix_y</code></td>
+<td>Pixel height on the sensor [mm]. Shared with the whole run.</td>
+</tr>
+<tr>
+<td>Grey threshold, camera 1</td>
+<td><code>detect_plate.gvth_1</code></td>
+<td>Grey threshold for the target's dots in camera 1: pixels brighter than this can belong to a dot. Separate from the particle thresholds (Main parameters). Check with Detection in the calibration window.</td>
+</tr>
+<tr>
+<td>Grey threshold, camera 2</td>
+<td><code>detect_plate.gvth_2</code></td>
+<td>Grey threshold for the target's dots in camera 2.</td>
+</tr>
+<tr>
+<td>Grey threshold, camera 3</td>
+<td><code>detect_plate.gvth_3</code></td>
+<td>Grey threshold for the target's dots in camera 3.</td>
+</tr>
+<tr>
+<td>Grey threshold, camera 4</td>
+<td><code>detect_plate.gvth_4</code></td>
+<td>Grey threshold for the target's dots in camera 4.</td>
+</tr>
+<tr>
+<td>min npix (px)</td>
+<td><code>detect_plate.min_npix</code></td>
+<td>Smallest dot, in pixels: smaller blobs are noise and dropped.</td>
+</tr>
+<tr>
+<td>min npix in x (px)</td>
+<td><code>detect_plate.min_npix_x</code></td>
+<td>Smallest width of a dot [px].</td>
+</tr>
+<tr>
+<td>min npix in y (px)</td>
+<td><code>detect_plate.min_npix_y</code></td>
+<td>Smallest height of a dot [px].</td>
+</tr>
+<tr>
+<td>max npix (px)</td>
+<td><code>detect_plate.max_npix</code></td>
+<td>Largest dot, in pixels: larger blobs (reflections, the target's edge, labels) are dropped.</td>
+</tr>
+<tr>
+<td>max npix in x (px)</td>
+<td><code>detect_plate.max_npix_x</code></td>
+<td>Largest width of a dot [px].</td>
+</tr>
+<tr>
+<td>max npix in y (px)</td>
+<td><code>detect_plate.max_npix_y</code></td>
+<td>Largest height of a dot [px].</td>
+</tr>
+<tr>
+<td>Tolerable discont. (grey)</td>
+<td><code>detect_plate.tol_dis</code></td>
+<td>How much the brightness may rise again inside one blob before it is split into two dots. Dots on a target are well apart, so a large value is fine.</td>
+</tr>
+<tr>
+<td>Sum of grey (0-255 sum)</td>
+<td><code>detect_plate.sum_grey</code></td>
+<td>Smallest total brightness of a dot (sum of its grey values): drops faint specks.</td>
+</tr>
+<tr>
+<td>Size of crosses (px)</td>
+<td><code>detect_plate.size_cross</code></td>
+<td>Size of the crosses that mark detected dots [px].</td>
+</tr>
+<tr>
+<td>Sortgrid search radius (px)</td>
+<td><code>sortgrid.radius</code></td>
+<td>Calibration only (particle images have their own settings). How far [px] a detected dot of the target may be from the projected position of its known point to be matched to it. About 3 times the error of the current camera guess, and below half the distance between neighbouring dots (Sortgrid prints it per camera): 8-10 px for a converged calibration on the test targets, about 15 while the first guess is rough. Too large: a known point whose dot was missed takes a neighbour ('used twice'). Too small: points near the edges are dropped. 0 or missing: 10.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="manual-pre-orientation">Manual pre-orientation<a class="headerlink" href="#manual-pre-orientation" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Camera 1, P1</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 1: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 1, P2</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 1: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 1, P3</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 1: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 1, P4</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 1: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 2, P1</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 2: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 2, P2</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 2: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 2, P3</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 2: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 2, P4</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 2: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 3, P1</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 3: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 3, P2</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 3: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 3, P3</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 3: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 3, P4</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 3: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 4, P1</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 4: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 4, P2</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 4: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 4, P3</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 4: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+<tr>
+<td>Camera 4, P4</td>
+<td><code>man_ori.nr</code></td>
+<td>Camera 4: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="calibration-orientation-param">Calibration Orientation Param.<a class="headerlink" href="#calibration-orientation-param" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calibrate with different Z</td>
+<td><code>examine.Examine_Flag</code></td>
+<td>Multi-plane calibration, step 1: a flat target recorded at several known depths. With this on, Fine tuning also writes the matched points of the current plane (.crd: image, .fix: known 3D) next to the .ori file (cal/cam1.tif.crd ...). Copy them to each plane's name (multi_planes.plane_name + camera number, e.g. cal/plane1_cam1.tif.crd) for step 2.</td>
+</tr>
+<tr>
+<td>Combine preprocessed planes</td>
+<td><code>examine.Combine_Flag</code></td>
+<td>Multi-plane calibration, step 2: Fine tuning fits all the planes listed in the multi_planes section of the YAML together, as one 3D target, from the .crd/.fix files of step 1. The .ori names must contain cam1, cam2, ...</td>
+</tr>
+<tr>
+<td>Plane file names (comma separated)</td>
+<td><code>multi_planes.plane_name</code></td>
+<td>Multi-plane calibration: the file name of each plane without the camera number, comma separated (cal/plane1_cam, cal/plane2_cam). Each needs <name><camera>.tif.fix and .tif.crd. multi_planes.n_planes is the number of names.</td>
+</tr>
+<tr>
+<td>cc</td>
+<td><code>orient.cc</code></td>
+<td>Fit the focal length (camera constant). Needs a target that spans depth (a 3D target or several planes): from one flat plane the focal length trades off with the distance to it. Usually fitted together with xh and yh.</td>
+</tr>
+<tr>
+<td>xh</td>
+<td><code>orient.xh</code></td>
+<td>Fit the principal point in x (where the optical axis meets the sensor). With cc and yh.</td>
+</tr>
+<tr>
+<td>yh</td>
+<td><code>orient.yh</code></td>
+<td>Fit the principal point in y. With cc and xh.</td>
+</tr>
+<tr>
+<td>k1</td>
+<td><code>orient.k1</code></td>
+<td>Fit radial lens distortion, first term. The next step after cc, xh, yh when the residuals grow towards the image edges. Needs dots near the edges; from a single flat plane it can bend the edges wrongly.</td>
+</tr>
+<tr>
+<td>k2</td>
+<td><code>orient.k2</code></td>
+<td>Fit radial lens distortion, second term. Together with k1.</td>
+</tr>
+<tr>
+<td>k3</td>
+<td><code>orient.k3</code></td>
+<td>Fit radial lens distortion, third term. Only for strong distortion (wide-angle lenses) and many dots across the image.</td>
+</tr>
+<tr>
+<td>p1</td>
+<td><code>orient.p1</code></td>
+<td>Fit decentering distortion (lens not centred on the sensor). Last, with k3, only if the residuals keep a pattern.</td>
+</tr>
+<tr>
+<td>p2</td>
+<td><code>orient.p2</code></td>
+<td>Fit decentering distortion, second term. With p1.</td>
+</tr>
+<tr>
+<td>scale</td>
+<td><code>orient.scale</code></td>
+<td>Fit a horizontal pixel scale. For old analog cameras and frame grabbers; keep off for digital cameras (square pixels).</td>
+</tr>
+<tr>
+<td>shear</td>
+<td><code>orient.shear</code></td>
+<td>Fit a shear of the sensor axes. For old analog cameras; keep off for digital cameras.</td>
+</tr>
+<tr>
+<td>interf (fit glass-interface tilt)</td>
+<td><code>orient.interf</code></td>
+<td>Fit the tilt of the window between camera and fluid. Try it last, when a camera looks through a flat window or a splitter that may be tilted and its residuals stay high: on a real splitter rig it took one camera from 2.4 to 1.1 px.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dumbbell-calibration-parameters">Dumbbell calibration parameters<a class="headerlink" href="#dumbbell-calibration-parameters" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dumbbell epsilon (mm)</td>
+<td><code>dumbbell.dumbbell_eps</code></td>
+<td>Orientation from dumbbell: frames whose reconstructed dumbbell length differs from the true length by more than this [mm] are dropped. 0 keeps all.</td>
+</tr>
+<tr>
+<td>dumbbell scale (mm)</td>
+<td><code>dumbbell.dumbbell_scale</code></td>
+<td>Orientation from dumbbell: the true distance between the two balls [mm]. It sets the scale of the calibration; must be above 0.</td>
+</tr>
+<tr>
+<td>weight for dumbbell penalty</td>
+<td><code>dumbbell.dumbbell_penalty_weight</code></td>
+<td>Orientation from dumbbell: how much a wrong dumbbell length counts against the image residuals. Larger keeps the scale closer to the true length; 0 ignores the length (no scale).</td>
+</tr>
+<tr>
+<td>step size through sequence</td>
+<td><code>dumbbell.dumbbell_step</code></td>
+<td>Use every n-th frame. Used by the standalone dumbbell tool only; the calibration window uses every frame of the sequence range.</td>
+</tr>
+<tr>
+<td>fixed camera (0=auto)</td>
+<td><code>dumbbell.dumbbell_fixed_camera</code></td>
+<td>Orientation from dumbbell: the camera that stays as it is, the reference for the others. 0 = the camera that saw both balls in the most frames.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="shaking-calibration-parameters">Shaking calibration parameters<a class="headerlink" href="#shaking-calibration-parameters" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>shaking first frame</td>
+<td><code>shaking.shaking_first_frame</code></td>
+<td>First frame of the particles used by Tracer self-cal and Orientation with particles (after a sequence and tracking run).</td>
+</tr>
+<tr>
+<td>shaking last frame</td>
+<td><code>shaking.shaking_last_frame</code></td>
+<td>Last frame of the particles used by Tracer self-cal and Orientation with particles.</td>
+</tr>
+<tr>
+<td>shaking max num points</td>
+<td><code>shaking.shaking_max_num_points</code></td>
+<td>Tracer self-cal: at most this many reliable particles in the fit (0 = 400).</td>
+</tr>
+<tr>
+<td>shaking max num frames</td>
+<td><code>shaking.shaking_max_num_frames</code></td>
+<td>Tracer self-cal: at most this many frames, spread evenly over the range (20-50 keeps it fast on long recordings).</td>
+</tr>
+<tr>
+<td>match tolerance (px)</td>
+<td><code>shaking.shaking_tol_px</code></td>
+<td>Tracer self-cal: how close [px] a particle's projection must come to a detection to count as seen by that camera.</td>
+</tr>
+<tr>
+<td>held camera (0=auto, 1..N=cam)</td>
+<td><code>shaking.shaking_hold_cam</code></td>
+<td>Tracer self-cal: the camera that stays as it is. 0 = the camera with the fewest ghost points. The other cameras move to agree with it.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

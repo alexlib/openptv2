@@ -348,7 +348,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1551,6 +1551,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#declaring-options-a-gui-form-for-free" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Declaring options: a GUI form for free
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#where-to-put-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1702,6 +1713,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3648,50 +3715,92 @@ pipeline.</p>
 <hr />
 <h2 id="built-in-plugins">Built-in plugins<a class="headerlink" href="#built-in-plugins" title="Permanent link">&para;</a></h2>
 <p>Shipped in <code>src/openptv2/plugins/</code>:</p>
+<p>A run has three stages, and each is a plugin you can swap. Only the run store passes between them:</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Reads</th>
+<th>Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>detection</td>
+<td>the images</td>
+<td>particles (targets) per camera and frame</td>
+</tr>
+<tr>
+<td>correspondence</td>
+<td>the targets</td>
+<td>matched points, 3D positions, ray miss distances</td>
+</tr>
+<tr>
+<td>tracking</td>
+<td>the above</td>
+<td>trajectories (linkage)</td>
+</tr>
+</tbody>
+</table>
 <table>
 <thead>
 <tr>
 <th>Name</th>
-<th>Kind</th>
+<th>Stage</th>
 <th>What it does</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>default</code></td>
-<td>sequence + tracking</td>
-<td>The core pipeline. Always available, cannot be shadowed.</td>
+<td>detection</td>
+<td>Threshold and size limits. Splits four-view splitter images when <code>ptv.splitter</code> is on (see the <a href="../four_view_splitter/">4-view splitter tutorial</a>).</td>
 </tr>
 <tr>
-<td><code>splitter_sequence</code> / <code>splitter_tracking</code></td>
-<td>sequence + tracking</td>
-<td>Four-view image-splitter cameras: one physical sensor split into per-view images before detection. See the <a href="../four_view_splitter/">4-view splitter tutorial</a>.</td>
+<td><code>bubble</code></td>
+<td>detection</td>
+<td>Faint bubbles and glare points: local contrast, glare spots merged. Options in <code>bubble_detection:</code>.</td>
 </tr>
 <tr>
-<td><code>contour_sequence</code></td>
-<td>sequence</td>
-<td>Masks each frame to its largest smooth contour before detection.</td>
+<td><code>contour</code></td>
+<td>detection</td>
+<td>Masks each frame to its largest smooth contour first.</td>
 </tr>
 <tr>
-<td><code>rembg_sequence</code></td>
-<td>sequence</td>
-<td>Removes the background with <a href="https://github.com/danielgatis/rembg">rembg</a> before detection. Requires <code>pip install openptv2[rembg]</code>.</td>
+<td><code>rembg</code>, <code>rembg_contour</code></td>
+<td>detection</td>
+<td>Removes the background with <a href="https://github.com/danielgatis/rembg">rembg</a> first; <code>rembg_contour</code> also writes the mask area per frame to <code>res/mask_areas.csv</code>. Requires <code>openptv2[rembg]</code>.</td>
 </tr>
 <tr>
-<td><code>rembg_contour_sequence</code></td>
-<td>sequence</td>
-<td>Like <code>rembg_sequence</code>, but also tracks the mask area per frame and writes <code>res/mask_areas.csv</code>. Requires <code>openptv2[rembg]</code>.</td>
+<td><code>existing</code></td>
+<td>detection</td>
+<td>Detects nothing: match the particles already in the store.</td>
+</tr>
+<tr>
+<td><code>default</code></td>
+<td>correspondence</td>
+<td>Epipolar matching with the <code>.ori</code> cameras and triangulation (<code>ptv.triangulation</code>, <code>ptv.shared_pass</code>, <code>ptv.light_check</code>).</td>
+</tr>
+<tr>
+<td><code>two_phase</code>, <code>trackcorr</code>, <code>fast_3d</code></td>
+<td>tracking</td>
+<td>The three trackers (<a href="../../trackers/">trackers</a>); <code>default</code> means the YAML's <code>track.tracker</code>.</td>
 </tr>
 </tbody>
 </table>
+<p>Old YAMLs are translated: <code>plugins.selected_sequence</code> becomes <code>selected_detection</code> (all old
+sequence methods used the standard matching; <code>bubble_sequence</code> → <code>bubble</code>, and so on) and
+<code>pft_version.Existing_Target: 1</code> becomes <code>selected_detection: existing</code>. The next save writes the
+new keys. Since the other methods now go through the standard correspondence, they honour your
+triangulation, shared-blob pass, light check and trajectory region, which their own copies ignored.</p>
 <h2 id="selecting-a-plugin">Selecting a plugin<a class="headerlink" href="#selecting-a-plugin" title="Permanent link">&para;</a></h2>
 <p><strong>Batch / cloud</strong> (<code>openptv2-batch</code>): with no flags, the runner uses the
 <code>plugins.selected_*</code> selection saved in the YAML — a GUI-tuned experiment
 runs identically on a headless machine from the YAML alone:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>openptv2-batch<span class="w"> </span>parameters_Run1.yaml<span class="w"> </span><span class="m">1000001</span><span class="w"> </span><span class="m">1000002</span>
 </span></code></pre></div>
-<p>The <code>--sequence-plugin</code> / <code>--tracking-plugin</code> flags override the YAML
-selection when given. The same applies to the parallel runner
+<p>The <code>--detection</code> / <code>--correspondence</code> / <code>--tracking-plugin</code> flags override the YAML
+selection when given, and <code>--mode detect</code> or <code>--mode match</code> runs one stage alone. The same applies to the parallel runner
 (<code>openptv2.batch.pyptv_batch_parallel</code>), which processes frame chunks in
 worker processes: in splitter mode each worker splits the multiplexed image
 in memory, runs detection and stereo matching in the same process, and
@@ -3699,50 +3808,121 @@ writes only the target/<code>rt_is</code> files. See
 <a href="../batch_processing/">Command-Line Batch Processing</a> for the full CLI, and
 <a href="../../cloud-batch/">Cloud-like batch deployment</a> for the Docker image (which
 ships every built-in plugin — no extra data-folder setup needed).</p>
-<p><strong>GUI</strong> (<code>openptv2-gui</code>): open the experiment, then <strong>Plugins → Select
-plugin</strong>. The dialog always shows the full, current list — built-ins plus
-anything in the experiment's <code>plugins/</code> folder — rescanned fresh each time
-it opens, so a file you just dropped into <code>plugins/</code> shows up immediately.
-Your choice is saved into the experiment's YAML <code>plugins:</code> section the next
-time you save parameters.</p>
+<p><strong>GUI</strong> (<code>openptv2-gui</code>): each stage has one method picker, in the dialog
+where its other parameters are:</p>
+<ul>
+<li>the detection and correspondence methods: <strong>Main parameters → Sequence</strong> tab, at the top;</li>
+<li>the tracker: <strong>Tracking parameters</strong>, at the top.</li>
+</ul>
+<p>Under the picker, a few lines say what the chosen method does, and below them
+its own options appear (only the chosen method's). Every option has a tooltip;
+a value outside what the method accepts keeps the dialog open with a message
+naming the option (<a href="../../gui-parameters-guide/">GUI parameters guide</a> says
+which to choose). The list is the built-ins, then plugins installed as
+packages, then the files in the experiment's <code>plugins/</code> folder, rescanned each
+time the dialog opens. OK saves the choice and the options into the YAML; Run
+reads them from the YAML, exactly as a batch run does.</p>
 <p><strong>YAML</strong> (read by both GUI and batch): the <code>plugins:</code> section records the
 current selection —</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">plugins</span><span class="p">:</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">selected_sequence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">splitter_sequence</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">selected_tracking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">splitter_tracking</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">selected_detection</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bubble</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">selected_correspondence</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">default</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">selected_tracking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">two_phase</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nt">bubble_detection</span><span class="p">:</span><span class="w">       </span><span class="c1"># the options of the bubble detection</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">z_thresh</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5.0</span>
 </span></code></pre></div>
 <p>Only the selection is persisted: which plugins are <em>available</em> is a runtime
 fact (installed package + the experiment's <code>plugins/</code> dir), rediscovered by
 the GUI and batch runners on every start. Old YAMLs that still carry
-<code>available_sequence</code>/<code>available_tracking</code> lists load fine — the lists are
+<code>available_*</code> lists load fine — the lists are
 ignored and dropped on the next save.</p>
 <hr />
 <h2 id="writing-your-own-plugin">Writing your own plugin<a class="headerlink" href="#writing-your-own-plugin" title="Permanent link">&para;</a></h2>
-<p>A plugin module defines a <code>Sequence</code> class, a <code>Tracking</code> class, or both:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Sequence</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ptv</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">exp</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">ptv</span> <span class="o">=</span> <span class="n">ptv</span>  <span class="c1"># the openptv2.gui.ptv module, injected by the loader</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>            <span class="n">exp</span>  <span class="c1"># the active experiment (has .cpar, .spar, .vpar, .tpar, .cals, ...)</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>        <span class="p">)</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">do_sequence</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>  <span class="c1"># detect targets, write res/rt_is.&lt;frame&gt;</span>
+<p>A plugin module defines any of <code>Detection</code>, <code>Correspondence</code> and <code>Tracking</code>:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">Detection</span><span class="p">:</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">exp</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span> <span class="o">=</span> <span class="n">pipeline</span>  <span class="c1"># openptv2.pipeline.ptv, injected by the loader</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="n">exp</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">do_detection</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>        <span class="k">def</span><span class="w"> </span><span class="nf">find</span><span class="p">(</span><span class="n">stage</span><span class="p">,</span> <span class="n">frame</span><span class="p">,</span> <span class="n">images</span><span class="p">):</span>  <span class="c1"># images: one array per camera</span>
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span><span class="o">.</span><span class="n">find_particles</span><span class="p">(</span><span class="n">stage</span><span class="p">,</span> <span class="n">images</span><span class="p">)</span>  <span class="c1"># your detector here</span>
 </span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="k">class</span><span class="w"> </span><span class="nc">Tracking</span><span class="p">:</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ptv</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">exp</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">ptv</span> <span class="o">=</span> <span class="n">ptv</span>
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="n">exp</span>
-</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>
-</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">do_tracking</span><span class="p">(</span>
-</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>        <span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>  <span class="c1"># link targets across frames, write res/ptv_is.&lt;frame&gt;</span>
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span><span class="o">.</span><span class="n">detect_frames</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">exp</span><span class="p">,</span> <span class="n">find</span><span class="p">)</span>  <span class="c1"># reads the images, writes the targets</span>
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="k">class</span><span class="w"> </span><span class="nc">Correspondence</span><span class="p">:</span>
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">exp</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span> <span class="o">=</span> <span class="n">pipeline</span>
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="n">exp</span>
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">do_correspondence</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>        <span class="o">...</span>  <span class="c1"># read targets from the run store, write correspondences (any camera model)</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="k">class</span><span class="w"> </span><span class="nc">Tracking</span><span class="p">:</span>
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">pipeline</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">exp</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">pipeline</span> <span class="o">=</span> <span class="n">pipeline</span>
+</span><span id="__span-2-25"><a id="__codelineno-2-25" name="__codelineno-2-25" href="#__codelineno-2-25"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="n">exp</span>
+</span><span id="__span-2-26"><a id="__codelineno-2-26" name="__codelineno-2-26" href="#__codelineno-2-26"></a>
+</span><span id="__span-2-27"><a id="__codelineno-2-27" name="__codelineno-2-27" href="#__codelineno-2-27"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">do_tracking</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-2-28"><a id="__codelineno-2-28" name="__codelineno-2-28" href="#__codelineno-2-28"></a>        <span class="o">...</span>  <span class="c1"># link the points across frames, write the linkage</span>
 </span></code></pre></div>
-<p>Both classes are instantiated as <code>Cls(ptv=&lt;module&gt;, exp=&lt;experiment&gt;)</code> and
-called with no arguments — never construct <code>ptv</code> yourself. See
-<code>src/openptv2/plugins/default_sequence.py</code> and <code>default_tracking.py</code> for the
-minimal reference implementation, or <code>splitter_sequence.py</code> for a fuller
-example (masking, per-camera image splitting, error handling).</p>
+<p>A correspondence plugin is where a different calibration model goes: it gets the particles in
+pixels and nothing obliges it to use the <code>.ori</code> files. See
+<code>src/openptv2/plugins/default_detection.py</code> and <code>default_correspondence.py</code> for the minimal
+reference, <code>bubble_detection.py</code> for a detector with its own options.</p>
+<p>The old combined <code>Sequence</code> class is no longer run: split it into <code>Detection</code> and, only if it
+matched cameras its own way, <code>Correspondence</code>.</p>
+<h3 id="declaring-options-a-gui-form-for-free">Declaring options: a GUI form for free<a class="headerlink" href="#declaring-options-a-gui-form-for-free" title="Permanent link">&para;</a></h3>
+<p>A plugin's own options are declared once, as a pydantic model named <code>Params</code>
+on the class. The GUI draws a form from it, every run checks the YAML against
+it, and the plugin imports no GUI toolkit:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Literal</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span><span class="p">,</span> <span class="n">Field</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="k">class</span><span class="w"> </span><span class="nc">Tracking</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="sd">"""Links particles by nearest neighbour in 3D.</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="sd">    The first paragraph of the docstring is shown under the picker.</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="sd">    """</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">label</span> <span class="o">=</span> <span class="s2">"Nearest neighbour"</span>        <span class="c1"># optional: the picker text (default: the plugin's name)</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">params_section</span> <span class="o">=</span> <span class="s2">"my_linker"</span>       <span class="c1"># optional: the YAML section (default: the plugin's name)</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>    <span class="k">class</span><span class="w"> </span><span class="nc">Params</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>        <span class="n">radius</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Search radius [mm]"</span><span class="p">,</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>                              <span class="n">description</span><span class="o">=</span><span class="s2">"Largest distance to a candidate in the next frame."</span><span class="p">,</span>
+</span><span id="__span-3-18"><a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>                              <span class="n">json_schema_extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"group"</span><span class="p">:</span> <span class="s2">"Linking"</span><span class="p">})</span>
+</span><span id="__span-3-19"><a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>        <span class="n">mode</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"near"</span><span class="p">,</span> <span class="s2">"far"</span><span class="p">]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="s2">"near"</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Mode"</span><span class="p">,</span>
+</span><span id="__span-3-20"><a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>                                             <span class="n">json_schema_extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"choices"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"near"</span><span class="p">:</span> <span class="s2">"Nearest first"</span><span class="p">}})</span>
+</span><span id="__span-3-21"><a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>        <span class="n">gate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Gate (0 = off)"</span><span class="p">,</span>
+</span><span id="__span-3-22"><a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>                                   <span class="n">json_schema_extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"none_as"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">})</span>
+</span><span id="__span-3-23"><a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>
+</span><span id="__span-3-24"><a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ptv</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">exp</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+</span><span id="__span-3-25"><a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">ptv</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">exp</span> <span class="o">=</span> <span class="n">ptv</span><span class="p">,</span> <span class="n">exp</span>
+</span><span id="__span-3-26"><a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>
+</span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">do_tracking</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-3-28"><a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>        <span class="n">options</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">exp</span><span class="o">.</span><span class="n">pm</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"my_linker"</span><span class="p">,</span> <span class="p">{})</span>
+</span><span id="__span-3-29"><a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>        <span class="n">radius</span> <span class="o">=</span> <span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"radius"</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">)</span>
+</span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>        <span class="o">...</span>
+</span></code></pre></div>
+<ul>
+<li>Every option needs a default. <code>title</code> is the label, <code>description</code> the
+  tooltip, <code>ge</code>/<code>gt</code>/<code>le</code>/<code>lt</code> the bounds, <code>Literal[...]</code> a dropdown.</li>
+<li><code>json_schema_extra</code>: <code>group</code> gathers options (several groups become tabs),
+  <code>row</code> puts options on one line, <code>none_as</code> shows <code>None</code> as a value (saved
+  back as <code>None</code>), <code>choices</code> labels the dropdown values.</li>
+<li>The YAML keeps only what the user changed or what it already had: opening
+  the dialog and pressing OK adds no option.</li>
+<li>A run stops before the plugin starts if a value in its section breaks the
+  declaration, with a message naming the YAML, the key and the problem.</li>
+<li>A class that runs several names (<code>default_tracking.py</code> runs <code>trackcorr</code> and
+  <code>fast_3d</code>) declares <code>Params = {"trackcorr": ..., "fast_3d": ...}</code>.</li>
+</ul>
+<p>The design: <a href="../../plans/2026-12-05-method-pickers-and-generated-forms/">docs/plans/2026-12-05-method-pickers-and-generated-forms.md</a>.</p>
 <p>Plugins are deliberately <strong>pure Python, not Cython</strong> — they're I/O-and-glue
 code around the compiled <code>algorithms/</code> kernels, and users need to be able to
 read and drop in a <code>.py</code> file without a build step.</p>
@@ -3769,7 +3949,7 @@ experiment-local file — selecting <code>"default"</code> always runs the core
 pipeline.</p>
 <h3 id="failure-handling">Failure handling<a class="headerlink" href="#failure-handling" title="Permanent link">&para;</a></h3>
 <p>If a selected plugin can't be resolved (unknown name) or fails to import
-(e.g. <code>rembg_sequence</code> without the <code>rembg</code> extra installed), the loader
+(e.g. <code>rembg</code> without the <code>rembg</code> extra installed), the loader
 raises <code>openptv2.plugins.PluginError</code> (or the underlying <code>ImportError</code>).
 Batch propagates this as a non-zero exit; the GUI shows it in a dialog
 instead of crashing.</p>

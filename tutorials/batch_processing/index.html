@@ -348,7 +348,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../../zarr-hdf5-storage/" class="md-tabs__link">
+        <a href="../../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1594,6 +1594,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3719,19 +3775,19 @@
 <li><code>both</code> (Default): Full pipeline → <code>res/run.zarr</code> (targets, correspondences, linkage, trajectories)</li>
 <li><code>sequence</code>: Detection + correspondence only → <code>correspondences/</code> + <code>targets/</code></li>
 <li><code>tracking</code>: Tracking only → reads existing <code>correspondences/</code>/<code>targets/</code> → writes <code>linkage/</code> + <code>trajectories/</code>/<code>traj</code> via <code>seal</code></li>
-<li><code>--track3d</code>: 3D segment tracking.</li>
-<li><code>--sequence-plugin &lt;name&gt;</code> / <code>--tracking-plugin &lt;name&gt;</code>: Alternate strategy (<code>default</code>, <code>two_phase</code>, <code>hybrid_deltat_3d</code>, …). Example for splitter:
-  <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>test_data/test_splitter<span class="w"> </span><span class="m">1000001</span><span class="w"> </span><span class="m">1000002</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>--sequence-plugin<span class="w"> </span>splitter_sequence<span class="w"> </span>--tracking-plugin<span class="w"> </span>splitter_tracking
+<li><code>--track3d</code>: the same as <code>--tracker fast_3d</code>.</li>
+<li><code>--detection &lt;name&gt;</code> / <code>--correspondence &lt;name&gt;</code> / <code>--tracking-plugin &lt;name&gt;</code>: another method for a stage (<code>default</code>, <code>bubble</code>, <code>two_phase</code>, <code>fast_3d</code>, …); <code>--mode detect</code> or <code>--mode match</code> runs one of the first two alone. An old <code>--sequence-plugin</code> name is translated to its detection. A splitter dataset needs no plugin: its YAML has <code>ptv.splitter: true</code> and the standard detection splits each frame:
+  <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>test_data/test_splitter<span class="w"> </span><span class="m">1000001</span><span class="w"> </span><span class="m">1000002</span><span class="w"> </span>--tracker<span class="w"> </span>fast_3d
 </span></code></pre></div>
   See <a href="../plugins/">Plugins tutorial</a>.</li>
-<li><code>--output &lt;name&gt;</code> (<strong>New</strong>): Copy result to <code>res/&lt;name&gt;</code> without overwriting <code>res/run.zarr</code>. Example benchmark-safe runs:
-  <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>tracking<span class="w"> </span>--tracking-plugin<span class="w"> </span>default<span class="w"> </span>--output<span class="w"> </span>bench_default.zarr
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>tracking<span class="w"> </span>--tracking-plugin<span class="w"> </span>two_phase<span class="w"> </span>--output<span class="w"> </span>bench_two_phase.zarr
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1"># res/run.zarr preserved, outputs in bench_*.zarr</span>
+<li><code>--output &lt;name&gt;</code>: the store the run writes, saved in the YAML as <code>output.store</code>. A bare name goes under <code>res/</code> (<code>bench.zarr</code> → <code>res/bench.zarr</code>); a path is relative to the YAML's folder. A new store starts empty, so run both steps into it:
+  <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;/parameters_Run1.yaml<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>both<span class="w"> </span>--tracking-plugin<span class="w"> </span>two_phase<span class="w"> </span>--output<span class="w"> </span>bench_two_phase.zarr
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="c1"># res/run.zarr is left alone; the YAML now names res/bench_two_phase.zarr</span>
 </span></code></pre></div>
-  Python API: <code>main(yaml, 1, 50, mode="tracking", tracking_plugin="two_phase", output="bench.zarr")</code> (<code>src/openptv2/batch/pyptv_batch.py:264</code>).</li>
+  Python API: <code>main(yaml, 1, 50, mode="both", tracking_plugin="two_phase", output="bench.zarr")</code>.</li>
 </ul>
+<p>To track several YAMLs from one store's correspondences without running the sequence step again, give each YAML <code>input: {store: res/run.zarr}</code> and run <code>--mode tracking --output &lt;its own&gt;.zarr</code>: each tracking run copies the correspondences and targets into its own store first, and <code>res/run.zarr</code> is only read. A tracking run whose store (or input store) lacks the correspondences of some frames stops and names them.</p>
+<p><strong>Command-line values are written into the YAML.</strong> A value given on the command line that differs from the YAML — <code>--tracker</code>/<code>--tracking-plugin</code>, <code>--direction</code>, <code>--holistic-rounds</code>, <code>--shared-correction</code>, <code>--align-4cam</code>, <code>--sequence-plugin</code>, <code>--output</code>, the frame range — is written into the YAML before the run, so the file always describes the results it last produced. Each change is printed, and <code>run_log.jsonl</code> keeps the old and new values and the file's previous text. <code>--mode</code>, <code>--workdir</code> and the number of processes are only logged. To keep a YAML as it is, run with a copy of it.</p>
 <hr />
 <h2 id="guided-walkthrough-cavity-flow-dataset">Guided Walkthrough: Cavity Flow Dataset<a class="headerlink" href="#guided-walkthrough-cavity-flow-dataset" title="Permanent link">&para;</a></h2>
 <h3 id="1-identifying-the-frame-range">1. Identifying the Frame Range<a class="headerlink" href="#1-identifying-the-frame-range" title="Permanent link">&para;</a></h3>

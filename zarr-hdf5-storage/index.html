@@ -13,7 +13,7 @@
       
       
       
-        <link rel="prev" href="../tutorials/vfc_getting_started/">
+        <link rel="prev" href="../gui-parameter-reference/">
       
       
         <link rel="next" href="../tracking_guide/">
@@ -348,7 +348,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="./" class="md-tabs__link">
+        <a href="../gui-parameters-guide/" class="md-tabs__link">
           
   
   
@@ -1594,6 +1594,62 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -3860,9 +3916,13 @@ of ~3,200.</p>
 <hr />
 <h2 id="batch-processing-with-zarr">Batch Processing with Zarr<a class="headerlink" href="#batch-processing-with-zarr" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp_or_yaml&gt;<span class="w"> </span>&lt;first&gt;<span class="w"> </span>&lt;last&gt;<span class="w"> </span>--mode<span class="w"> </span>both
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>tracking<span class="w"> </span>--tracking-plugin<span class="w"> </span>two_phase<span class="w"> </span>--output<span class="w"> </span>bench_two_phase.zarr<span class="w">  </span><span class="c1"># preserves run.zarr</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>uv<span class="w"> </span>run<span class="w"> </span>openptv2-batch<span class="w"> </span>&lt;exp&gt;/parameters_Run1.yaml<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">50</span><span class="w"> </span>--mode<span class="w"> </span>both<span class="w"> </span>--tracking-plugin<span class="w"> </span>two_phase<span class="w"> </span>--output<span class="w"> </span>bench_two_phase.zarr<span class="w">  </span><span class="c1"># res/run.zarr left alone</span>
 </span></code></pre></div>
-<p>From Python: <code>from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="tracking", output="bench.zarr")</code> (<code>batch/pyptv_batch.py:264</code>)</p>
+<p><code>--output</code> is written into the YAML as <code>output.store</code>, the store the run writes.
+A YAML with <code>input.store: res/run.zarr</code> tracks (<code>--mode tracking</code>) from that
+store's correspondences: they are copied into its own store first, and
+<code>res/run.zarr</code> is only read.
+From Python: <code>from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="both", output="bench.zarr")</code></p>
 <hr />
 <h2 id="chunked-images-resimageszarr-optional">Chunked Images (<code>res/images.zarr</code>) — Optional<a class="headerlink" href="#chunked-images-resimageszarr-optional" title="Permanent link">&para;</a></h2>
 <p>When <code>res/images.zarr</code> exists (Zstd, ~1.2 GB vs 5 GB TIFF), batch reads frames from zarr chunks instead of <code>img/*.tif</code> — zero TIFF I/O, lower RAM. GUI falls back to <code>img/</code> if absent.</p>
