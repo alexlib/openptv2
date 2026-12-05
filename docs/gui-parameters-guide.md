@@ -24,6 +24,16 @@ from the command line:
 openptv preview parameters_Run1.yaml --frames 5     # --fresh reruns everything
 ```
 
+## The same in a notebook
+
+```bash
+uv run --extra viz marimo run src/openptv2/gui/parameters_nb.py -- --yaml path/to/parameters_Run1.yaml
+```
+
+The detection, correspondence and tracking methods with their options, the search box, *Preview*
+and *Save*, drawn from the same declarations and saved by the same rules as the dialogs. Main and
+Calibration parameters other than these stay in the dialogs or the YAML.
+
 ## Where a value comes from
 
 One rule, for the GUI and the batch command alike:

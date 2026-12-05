@@ -332,7 +332,7 @@ these settings for the other folders" would follow from 3. Lowest priority.
 | 3. Run records plugin, version, parameters | small | every tracking/sequence run's store has them; a test reads them back |
 | 4. Preview with stage caching — **done 2026-12-05** | medium-large | changing a tracking key re-runs tracking only (timed) |
 | 5. Declared outputs checked | small | a plugin that writes no linkage gets a warning |
-| 1c. marimo renderer of the same `Params` | medium | one notebook form per plugin, no extra declarations |
+| 1c. marimo renderer of the same `Params` — **done 2026-12-05** | medium | one notebook form per plugin, no extra declarations |
 
 Decisions needed before starting:
 

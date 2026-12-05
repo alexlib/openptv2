@@ -68,6 +68,7 @@ store, keyed by the hash of the YAML keys that stage reads (from the declaration
 tracking option reruns tracking only; a matching option reruns matching and tracking. Three stages
 make this finer than before. Check: timed on test_cavity_small.
 
-**Step 1c, marimo forms.** A renderer of `FieldSpec` into marimo widgets beside
+**Step 1c, marimo forms. Done 2026-12-05** (`gui/params_marimo.py`, `gui/parameters_nb.py`; the
+save rules moved to the toolkit-free `openptv2.choices`). A renderer of `FieldSpec` into marimo widgets beside
 `gui/params_form.py`; no new declarations. Check: one notebook that shows each method's options,
 writes the YAML with the same rules as the dialogs.

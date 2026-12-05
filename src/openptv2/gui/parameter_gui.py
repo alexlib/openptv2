@@ -1,4 +1,3 @@
-from types import SimpleNamespace
 
 from traits.api import (
     Bool,
@@ -25,21 +24,25 @@ from traitsui.api import (
     spring,
 )
 
+from openptv2.choices import (
+    STAGE_CHOICES,
+    apply_stage_choices,
+    apply_tracking_choices,
+    tracker_section,
+)
 from openptv2.config.parameter_models import (
     DEFAULT_SORTGRID_RADIUS,
     default,
     sortgrid_radius,
     splitter_warning,
 )
-from openptv2.plugins.params import shown_values, values_to_write
+from openptv2.plugins.params import shown_values
 from openptv2.tracking_setup import (
     DIRECTION_LABELS,
     DIRECTIONS,
     TRACKER_LIMITS_NOTES,
     TRACKERS,
     TrackingLimits,
-    TrackingSetup,
-    apply_tracking_setup,
     resolve_tracking_setup,
 )
 
@@ -417,12 +420,6 @@ class CalHandler(Handler):
             print("Calibration parameters saved successfully!")
 
 
-_SETUP_KEYS = ("postprocess", "holistic_rounds", "shared_correction", "epi_weight", "accel_gate")
-
-
-_STAGE_PICKERS = ("detection", "correspondence")
-
-
 def _plugins_dir(experiment):
     from pathlib import Path
 
@@ -467,13 +464,6 @@ def _wrap_keep_indent(line: str, width: int = 90) -> str:
     body = line.lstrip(" -")
     lead = line[: len(line) - len(body)]
     return textwrap.fill(body, width, initial_indent=lead, subsequent_indent=" " * len(lead))
-
-
-def _as_int(value, default: int = 0) -> int:
-    try:
-        return int(value or 0)
-    except (TypeError, ValueError):
-        return default
 
 
 def _show_problems(title: str, found: list[str]) -> None:
@@ -556,24 +546,13 @@ class Tracking_Params(HasTraits):
         self._show(chosen)
         self.observe(lambda event: self._show(event.new), "tracker")
 
-    def _shown_section(self, name: str) -> dict:
-        """What a tracker's options are read from: its YAML section; for the kept trackers the
-        ``track`` section with the tracker setup's reading of it (old spellings, nested keys)."""
-        m = self.methods[name]
-        if name in TRACKERS:
-            setup = resolve_tracking_setup(self._track, self._plugins, name=name)
-            declared = m.model.model_fields if m.model is not None else {}
-            return {**self._track, **{k: getattr(setup, k) for k in _SETUP_KEYS if k in declared}}
-        section = self.experiment.pm.parameters.get(m.section)
-        return dict(section) if isinstance(section, dict) else {}
-
     def form_for(self, name: str) -> ParamsForm:
         """The options form of a tracker, made once per dialog: switching trackers back and forth
         keeps what was typed."""
         if name not in self._forms:
             m = self.methods[name]
             self._forms[name] = ParamsForm(
-                m.model, shown_values(m.model, self._shown_section(name)), title=_short_title(m.label),
+                m.model, shown_values(m.model, tracker_section(self.experiment.pm.parameters, m)), title=_short_title(m.label),
                 empty_text="This tracker has no options of its own.",
             )
         return self._forms[name]
@@ -663,45 +642,11 @@ class Tracking_Params(HasTraits):
 
     def apply(self, parameters: dict) -> None:
         """Put the dialog's choices into ``parameters`` (a parameter file's content)."""
-        pm = SimpleNamespace(parameters=parameters)
-        if not isinstance(pm.parameters.get("track"), dict):
-            pm.parameters["track"] = {}
-        if not isinstance(pm.parameters.get("plugins"), dict):
-            pm.parameters["plugins"] = {}
-        track, plugins = pm.parameters["track"], pm.parameters["plugins"]
-        name = self.tracker
-        m = self.methods[name]
-        values = self.form_for(name).values()
-        kept = name in TRACKERS
-
-        # what the chosen tracker does not declare stays as the YAML has it
-        setup = TrackingSetup(
-            tracker=name,
-            direction=self.direction,
-            align_4cam=bool(self.align_4cam),
-            postprocess=bool(values.get("postprocess", track.get("postprocess", True))),
-            holistic_rounds=_as_int(values.get("holistic_rounds", track.get("holistic_rounds", 0))),
-            shared_correction=bool(values.get("shared_correction", track.get("shared_correction", False))),
-            epi_weight=float(values.get("epi_weight", 0.0)),
-            accel_gate=bool(values.get("accel_gate", False)),
-            custom=not kept,
+        m = self.methods[self.tracker]
+        apply_tracking_choices(
+            parameters, m, direction=self.direction, align_4cam=self.align_4cam, limits=self.limits.values(),
+            values=self.form_for(self.tracker).values(), shared_pass=self._shared_pass,
         )
-        updates = {**track, **self.limits.values()}  # every run needs the search box: always written
-        if kept:
-            updates.update(values_to_write(m.model, track, values))
-        t_dict, p_dict = apply_tracking_setup(setup, updates, plugins)
-        track.update(t_dict)
-        plugins.update(p_dict)
-        if self._shared_pass is not None:  # advised by "Suggest from my data"
-            if not isinstance(pm.parameters.get("ptv"), dict):
-                pm.parameters["ptv"] = {}
-            if bool(pm.parameters["ptv"].get("shared_pass", False)) != self._shared_pass:
-                pm.parameters["ptv"]["shared_pass"] = self._shared_pass
-        if not kept and m.model is not None:
-            if not isinstance(pm.parameters.get(m.section), dict):
-                pm.parameters[m.section] = {}
-            section = pm.parameters[m.section]
-            section.update(values_to_write(m.model, section, values))
 
     Tracking_Params_View = View(
         VGroup(  # one page, top to bottom (top-level groups would become tabs)
@@ -1188,7 +1133,7 @@ class Main_Params(HasTraits):
 
     def problems(self) -> list[str]:
         """What OK refuses, in the dialog and in the sequence method's options."""
-        found = [p for stage in _STAGE_PICKERS for p in getattr(self, f"{stage}_options").problems()]
+        found = [p for stage in STAGE_CHOICES for p in getattr(self, f"{stage}_options").problems()]
         if self.Candidate_Limit == 1 or self.Candidate_Limit < 0:
             found.append("Epipolar candidates per dot: 0 (all) or at least 2")
         if self.HighPass_Size < 1:
@@ -1221,7 +1166,7 @@ class Main_Params(HasTraits):
         self.stage_methods: dict = {}
         self._stage_forms: dict = {}
         self._stage_shown: dict = {}
-        for stage in _STAGE_PICKERS:
+        for stage in STAGE_CHOICES:
             methods = _methods(stage, self.experiment)
             self.stage_methods[stage] = methods
             self.add_trait(f"{stage}_method", Enum(*methods))
@@ -1255,24 +1200,12 @@ class Main_Params(HasTraits):
         setattr(self, f"{stage}_help", _wrapped(methods[name].description))
 
     def write_stage_methods(self) -> None:
-        """Put the chosen methods and their options into the parameters (saved with the rest): a
-        choice when it changed, an option when the YAML has it or it changed."""
-        params = self.experiment.pm.parameters
-        for stage in _STAGE_PICKERS:
+        """Put the chosen methods and their options into the parameters (saved with the rest)."""
+        chosen = {}
+        for stage in STAGE_CHOICES:
             name = getattr(self, f"{stage}_method")
-            if name != self._stage_shown[stage]:
-                if not isinstance(params.get("plugins"), dict):
-                    params["plugins"] = {}
-                params["plugins"]["selected_detection"] = self.detection_method
-                params["plugins"]["selected_correspondence"] = self.correspondence_method
-                params["plugins"].pop("selected_sequence", None)
-            m = self.stage_methods[stage][name]
-            if m.model is not None:
-                section = params.get(m.section)
-                section = section if isinstance(section, dict) else {}
-                changed = values_to_write(m.model, section, self.stage_form_for(stage, name).values())
-                if changed:
-                    params[m.section] = {**section, **changed}
+            chosen[stage] = (self.stage_methods[stage][name], self.stage_form_for(stage, name).values())
+        apply_stage_choices(self.experiment.pm.parameters, chosen, self._stage_shown)
 
 
 # -----------------------------------------------------------------------------
