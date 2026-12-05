@@ -79,6 +79,7 @@ class Setup:
     detect_prob: float = 0.88
     spurious: float = 0.05  # extra blobs that belong to no particle, as a share of the particles
     frames: int = 8
+    step_mm: float = 0.0  # typical step per frame; 0: new random particles every frame
     name: str = "rig"
 
 
@@ -111,6 +112,9 @@ class Geometry:
     disparity_px: float  # RMS reprojection residual of exact observations
     err3d_um: float  # RMS 3D error as measured
     shape_um: float  # RMS 3D error after the best affine map
+    nonrigid_um: float = 0.0  # ... after the best shift and rotation
+    nonsimilar_um: float = 0.0  # ... after the best shift, rotation and uniform scale
+    scale: float = 1.0  # uniform scale of the measured volume against the truth
 
 
 def geometry(truth: TruthRig, cals: list, setup: Setup, n: int = 3000) -> Geometry:
@@ -125,10 +129,10 @@ def geometry(truth: TruthRig, cals: list, setup: Setup, n: int = 3000) -> Geomet
     exact.cpar = cpar
     back = np.stack([exact.project_cam(c, found) for c in range(len(cals))], axis=1)
     disparity = float(np.sqrt(np.nanmean(np.sum((back - px) ** 2, axis=2))))
-    design = np.c_[found, np.ones(len(found))]
-    coef = np.linalg.lstsq(design, pts, rcond=None)[0]
-    return Geometry(disparity, 1e3 * float(np.sqrt(np.mean(np.sum((found - pts) ** 2, axis=1)))),
-                    1e3 * float(np.sqrt(np.mean(np.sum((design @ coef - pts) ** 2, axis=1)))))
+    from openptv2.vsc.frame import frame_error
+
+    split = frame_error(found, pts)
+    return Geometry(disparity, split.total, split.after_affine, split.after_rigid, split.after_similarity, split.scale)
 
 
 @dataclass
@@ -185,15 +189,61 @@ def make_case(setup: Setup, kind: str, target_px: float, seed: int = 3) -> Case:
     return Case(kind, target_px, truth, model)
 
 
+def flow(setup: Setup, seed: int) -> Any:
+    """A smooth steady velocity field over the box (a few random Fourier modes, divergence-free in
+    x-y), scaled so that the RMS step is ``setup.step_mm`` per frame."""
+    rng = np.random.default_rng(seed)
+    size = np.ptp(setup.box, axis=1)
+    modes = [(rng.normal(0, 1, 3) * 2 * np.pi / size, rng.uniform(0, 2 * np.pi), rng.normal(0, 1, 3)) for _ in range(4)]
+
+    def velocity(x: np.ndarray) -> np.ndarray:
+        v = np.zeros_like(x)
+        for k, phase, amp in modes:
+            s_ = np.sin(x @ k + phase)[:, None]
+            v += s_ * np.cross(k, amp)[None, :]  # k . v = 0 for each mode: divergence-free
+        return v
+
+    probe = volume_points(setup, 2000, seed=seed)
+    norm = np.sqrt(np.mean(np.sum(velocity(probe) ** 2, axis=1)))
+    return lambda x: velocity(x) * setup.step_mm / max(norm, 1e-12)
+
+
+def trajectories(setup: Setup, seed: int) -> list:
+    """Positions per frame of particles moved by :func:`flow`; a particle that leaves the box comes
+    back as a new one (new index) at a random place."""
+    rng = np.random.default_rng(seed)
+    move = flow(setup, seed)
+    pts = volume_points(setup, setup.particles, seed=seed)
+    ids = np.arange(setup.particles)
+    next_id = setup.particles
+    out = []
+    for _ in range(setup.frames):
+        out.append((ids.copy(), pts.copy()))
+        pts = pts + move(pts)
+        gone = ~((pts >= setup.box[:, 0]) & (pts <= setup.box[:, 1])).all(axis=1)
+        pts[gone] = rng.uniform(setup.box[:, 0], setup.box[:, 1], (int(gone.sum()), 3))
+        ids[gone] = np.arange(next_id, next_id + int(gone.sum()))
+        next_id += int(gone.sum())
+    return out
+
+
 def record(setup: Setup, truth: TruthRig, path: Path, seed: int = 1) -> dict:
-    """A run store of noisy blobs seen by ``truth``; returns ``{frame: true positions}``. A blob's
-    target number is its particle's index (negative: a spurious blob)."""
+    """A run store of noisy blobs seen by ``truth``; returns ``{frame: true positions}`` (indexed by
+    particle). A blob's target number is its particle's index (negative: a spurious blob)."""
     rng = np.random.default_rng(seed)
     store = RunStore(str(path), mode="a")
     positions = {}
+    moving = trajectories(setup, seed) if setup.step_mm > 0 else None
     for frame in range(1, setup.frames + 1):
-        pts = volume_points(setup, setup.particles, seed=1000 * seed + frame)
-        px = truth.observe(pts, setup.noise_px, rng)
+        if moving is not None:
+            ids, pts_now = moving[frame - 1]
+            pts = np.full((int(ids.max()) + 1, 3), np.nan)
+            pts[ids] = pts_now
+        else:
+            pts = volume_points(setup, setup.particles, seed=1000 * seed + frame)
+        px = np.full((len(pts), len(truth.cals), 2), np.nan)
+        alive = np.isfinite(pts[:, 0])
+        px[alive] = truth.observe(pts[alive], setup.noise_px, rng)
         seen = np.isfinite(px[:, :, 0]) & (rng.random((len(pts), len(truth.cals))) < setup.detect_prob)
         for c in range(len(truth.cals)):
             rows = np.flatnonzero(seen[:, c])
@@ -246,6 +296,24 @@ def baseline(setup: Setup, cals: list, path: Path, positions: dict, rounds: int,
     return cals, f"{taken} update(s)" + (f"; stopped: {note[:70]}" if note else "")
 
 
+def fixed_points(setup: Setup, cals: list, path: Path, positions: dict, rounds: int = 3) -> tuple[list, str]:
+    """Correction A: match, then fit each camera to fixed triangulated points (``vsc.correct``), repeated."""
+    from openptv2.calibration_consistency import collect_clean_points
+    from openptv2.vsc.correct import correct_with_fixed_points
+
+    notes = []
+    for _ in range(rounds):
+        match(setup, cals, path, positions)
+        clean = collect_clean_points(RunStore(str(path), mode="r"), list(positions), len(cals))
+        if len(clean["centre"]) < 100:
+            notes.append(f"only {len(clean['centre'])} clean points")
+            break
+        result = correct_with_fixed_points(cals, setup.rig.cpar, setup.vpar, clean["centre"])
+        cals = result.cals
+        notes.append(f"{result.rounds[0]:.3f}->{result.rounds[-1]:.3f} px")
+    return cals, "; ".join(notes)
+
+
 def evaluate(setup: Setup, case: Case, folder: Path, methods: dict) -> list[Score]:
     """Score the starting cameras and every method (name -> ``f(setup, cals, path, positions) -> (cals, note)``)."""
     path = folder / f"{case.kind}_{case.target_px:g}.zarr"
@@ -264,6 +332,7 @@ def evaluate(setup: Setup, case: Case, folder: Path, methods: dict) -> list[Scor
 BASELINES = {
     "selfcal": lambda s, c, p, t: baseline(s, c, p, t, rounds=3, forced=False),
     "selfcal forced": lambda s, c, p, t: baseline(s, c, p, t, rounds=3, forced=True),
+    "fixed points": fixed_points,
 }
 
 
@@ -272,14 +341,15 @@ def table(setup: Setup, results: list) -> str:
         f"## {setup.name}", "",
         f"{setup.particles} particles per frame, {setup.frames} frames, centre noise {setup.noise_px} px, "
         f"detection probability {setup.detect_prob}, {100 * setup.spurious:g} % spurious blobs.", "",
-        "| error | method | disparity px | 3D error um | shape error um | right matches | ghost share | time s | note |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| error | method | disparity px | 3D error um | without shift+rotation | without scale too | shape (non-linear) | scale - 1 | right matches | ghost share | time s | note |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for case, scores in results:
         for s in scores:
             g = s.geometry
             lines.append(f"| {case.kind} {case.target_px:g} px | {s.method} | {g.disparity_px:.3f} | {g.err3d_um:.1f} | "
-                         f"{g.shape_um:.1f} | {100 * s.recall:.1f} % | {100 * s.ghosts:.1f} % | {s.seconds:.0f} | {s.note} |")
+                         f"{g.nonrigid_um:.1f} | {g.nonsimilar_um:.1f} | {g.shape_um:.1f} | {1e6 * (g.scale - 1):+.0f}e-6 | "
+                         f"{100 * s.recall:.1f} % | {100 * s.ghosts:.1f} % | {s.seconds:.0f} | {s.note} |")
     return "\n".join(lines)
 
 
@@ -296,7 +366,7 @@ def run(setup: Setup, cases: dict | None = None, methods: dict | None = None, pr
                 chosen = {} if case.kind == "none" else (BASELINES if methods is None else methods)
                 results.append((case, evaluate(setup, case, Path(folder), chosen)))
             if progress:
-                print(table(setup, results[-1:]).split("|---|---|---|---|---|---|---|---|---|\n")[-1], flush=True)
+                print(table(setup, results[-1:]).split("|---|\n")[-1], flush=True)
     return table(setup, results)
 
 

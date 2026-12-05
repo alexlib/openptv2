@@ -51,3 +51,63 @@ def test_a_wrong_calibration_loses_matches(setup, tmp_path):
         wrong = b.match(setup, case.model, tmp_path / "blobs.zarr", positions)
     assert right["recall"] > 0.95
     assert wrong["recall"] < 0.5 * right["recall"]
+
+
+def test_a_frame_change_is_told_apart_from_a_change_of_shape():
+    from openptv2.vsc.frame import frame_error
+
+    rng = np.random.default_rng(0)
+    truth = rng.uniform(-30, 30, (500, 3))
+    angle = 0.01
+    rot = np.array([[np.cos(angle), -np.sin(angle), 0], [np.sin(angle), np.cos(angle), 0], [0, 0, 1]])
+    moved = 1.002 * truth @ rot.T + [0.5, -0.2, 0.1]
+    e = frame_error(moved, truth)
+    assert e.total > 400 and e.after_rigid > 30 and e.after_similarity < 1e-6 and e.scale == pytest.approx(1 / 1.002)
+    bent = truth + 0.05 * np.sin(truth / 10)
+    assert frame_error(bent, truth).after_affine > 10
+
+
+def test_fixing_the_cameras_with_fixed_points_keeps_the_volume(setup, tmp_path):
+    from openptv2.vsc.correct import correct_with_fixed_points
+
+    case = b.make_case(setup, "wedge", 0.5)
+    pts = b.volume_points(setup, 1500, seed=4)
+    observed = case.truth.observe(pts, 0.1, np.random.default_rng(1))
+    ok = np.isfinite(observed).all(axis=(1, 2))
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        fixed = correct_with_fixed_points(case.model, setup.rig.cpar, setup.vpar, observed[ok], rounds=3)
+        before = b.geometry(case.truth, case.model, setup, n=800)
+        after = b.geometry(case.truth, fixed.cals, setup, n=800)
+    assert after.disparity_px < 0.1 * before.disparity_px
+    assert after.err3d_um < 1.2 * before.err3d_um  # the volume stays where the starting cameras put it
+
+
+def test_the_candidates_contain_the_true_matches_and_the_filters_keep_them():
+    from openptv2.vsc.disparity import candidates, unambiguous
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=150, frames=1)
+    case = b.make_case(s, "drift", 1.0)
+    pts = b.volume_points(s, s.particles, seed=2)
+    px = case.truth.project(pts)
+    ok = np.isfinite(px).all(axis=(1, 2))
+    px = px[ok]
+    found = candidates([px[:, c] for c in range(4)], case.model, s.rig.cpar, s.vpar, band_px=3.0, box=s.box)
+    true = (found.targets == found.targets[:, :1]).all(axis=1)
+    assert true.sum() >= 0.95 * len(px)
+    keep = unambiguous(found)
+    assert true[keep].mean() > 0.95
+
+
+def test_blob_tracks_follow_a_moving_particle():
+    from openptv2.vsc.tracks2d import track_blobs
+
+    rng = np.random.default_rng(3)
+    start = rng.uniform(0, 500, (200, 2))
+    frames = [start + k * np.array([1.5, -0.7]) for k in range(6)]
+    labels = track_blobs(frames, radius_px=3.0)
+    # every track keeps its particle; two blobs closer than the step are ambiguous and their tracks end
+    for lab in labels[1:]:
+        assert np.mean(lab == labels[0]) > 0.97
+        assert len(set(lab[lab == labels[0]])) == int(np.sum(lab == labels[0]))
