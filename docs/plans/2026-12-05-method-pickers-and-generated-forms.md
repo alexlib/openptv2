@@ -169,4 +169,5 @@ Asked after a first GUI test: "so many parameters that even I do not know how to
   (off-screen). **docs/gui-parameter-reference.md** is generated from the hover texts
   (`scripts/gui_reference.py`); a test fails when it is out of date, and another when a Main
   parameters field has no tip or a declared option no description.
-- Not yet: Calibration parameters has no tips.
+- Calibration parameters has tips too (`CAL_TIPS`; keys the current code does not read say so), and shows
+  its splitter switch. The tracker, direction and sequence-method pickers have tips.

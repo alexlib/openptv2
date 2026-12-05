@@ -3,7 +3,7 @@
     uv run python scripts/gui_reference.py          # rewrite the file
     uv run python scripts/gui_reference.py --check  # exit 1 if it is out of date
 
-Sources: ``openptv2.gui.parameter_tips`` (Main parameters) and the ``Params`` declarations of
+Sources: ``openptv2.gui.parameter_tips`` (Main and Calibration parameters) and the ``Params`` declarations of
 the trackers, the sequence methods and ``TrackingLimits``. tests/gui/test_parameter_help.py
 fails when the file is out of date.
 """
@@ -50,9 +50,27 @@ def _model_table(model) -> list[str]:
     return lines
 
 
+def _dialog_tables(traits, tabs, tips, labels) -> list[str]:
+    lines: list[str] = []
+    for tab, names in tabs.items():
+        lines += [f"### {tab}", "", "| Field | YAML key | What it does, when to change it |", "|---|---|---|"]
+        for name in names:
+            key, text = tips[name]
+            label = labels.get(name) or (traits[name].label or name).rstrip(": ")
+            lines.append(f"| {_cell(label)} | `{key}` | {_cell(text)} |")
+        lines.append("")
+    return lines
+
+
 def render() -> str:
-    from openptv2.gui.parameter_gui import Main_Params
-    from openptv2.gui.parameter_tips import MAIN_TABS, MAIN_TIPS
+    from openptv2.gui.parameter_gui import Calib_Params, Main_Params
+    from openptv2.gui.parameter_tips import (
+        CAL_TABS,
+        CAL_TIPS,
+        MAIN_TABS,
+        MAIN_TIPS,
+        REF_LABELS,
+    )
     from openptv2.plugins.loader import sequence_methods, tracking_methods
     from openptv2.tracking_setup import TRACKER_LIMITS_NOTES, TrackingLimits
 
@@ -70,13 +88,7 @@ def render() -> str:
         "## Main parameters",
         "",
     ]
-    for tab, names in MAIN_TABS.items():
-        out += [f"### {tab}", "", "| Field | YAML key | What it does, when to change it |", "|---|---|---|"]
-        for name in names:
-            key, text = MAIN_TIPS[name]
-            label = (traits[name].label or name).rstrip(": ")
-            out.append(f"| {_cell(label)} | `{key}` | {_cell(text)} |")
-        out.append("")
+    out += _dialog_tables(traits, MAIN_TABS, MAIN_TIPS, REF_LABELS)
 
     out += ["## Sequence methods (Main parameters → Sequence → Method)", ""]
     for name, m in sequence_methods(None).items():
@@ -97,6 +109,10 @@ def render() -> str:
         out += [f"### {m.label}", "", f"Name in the YAML: `track.tracker: {name}`.", "", _cell(m.description), ""]
         if m.model is not None:
             out += [f"Options, in the `{m.section}:` section:", ""] + _model_table(m.model)
+
+    out += ["## Calibration parameters", "",
+            "Opened from the calibration window (*Edit calibration parameters*) or by right-clicking the run in the main window.", ""]
+    out += _dialog_tables(Calib_Params.class_traits(), CAL_TABS, CAL_TIPS, REF_LABELS)
     return "\n".join(out).rstrip() + "\n"
 
 

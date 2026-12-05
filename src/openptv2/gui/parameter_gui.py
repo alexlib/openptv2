@@ -36,7 +36,7 @@ from openptv2.tracking_setup import (
 )
 
 from .experiment import Experiment
-from .parameter_tips import tip
+from .parameter_tips import cal_tip, tip
 from .params_form import ParamsForm
 
 DEFAULT_STRING = "---"
@@ -671,14 +671,21 @@ class Tracking_Params(HasTraits):
         VGroup(  # one page, top to bottom (top-level groups would become tabs)
         VGroup(
             HGroup(
-                Item(name="tracker", label="Tracker:", editor=EnumEditor(name="object.tracker_labels")),
+                Item(name="tracker", label="Tracker:", editor=EnumEditor(name="object.tracker_labels"),
+                     tooltip=_wrapped("Which tracker links the 3D points of the frames into trajectories. "
+                                      "Two-phase for real or noisy data, Fast 3D for exact (simulated) data, "
+                                      "Trackcorr to reproduce the old OpenPTV. 'Suggest from my data' "
+                                      "chooses from your points. [YAML: track.tracker]")),
                 Item(name="suggest", show_label=False,
                      tooltip="Measure the points of the sequence step and choose the tracker and the "
                              "overlapping-particle options they call for (docs/trackers.md, 'Choosing')."),
             ),
             Item(name="tracker_help", style="readonly", show_label=False),
             Item(name="advice", style="readonly", show_label=False, visible_when="has_advice"),
-            Item(name="direction", label="Direction:", editor=EnumEditor(values=dict(DIRECTION_LABELS))),
+            Item(name="direction", label="Direction:", editor=EnumEditor(values=dict(DIRECTION_LABELS)),
+                 tooltip=_wrapped("Track forward in time only, or forward and then backward: the backward "
+                                  "pass finds track starts the forward pass missed. Forward + backward is "
+                                  "the default and gives better tracks. [YAML: track.direction]")),
             Item(name="align_4cam", label="Align 4-camera subsets",
                  tooltip="Align the points seen by 3 cameras onto those seen by all 4 before tracking "
                          "(fixes jumps from small calibration differences; all trackers)."),
@@ -890,7 +897,10 @@ class Main_Params(HasTraits):
 
     Group4 = Group(
         Group(
-            Item(name="sequence_method", label="Method:", editor=EnumEditor(name="object.sequence_labels")),
+            Item(name="sequence_method", label="Method:", editor=EnumEditor(name="object.sequence_labels"),
+                 tooltip=_wrapped("How the images of each frame become 2D particle positions and 3D points. "
+                                  "Standard for tracer particles (also with splitter cameras); the others "
+                                  "for bubbles or masked objects. [YAML: plugins.selected_sequence]")),
             Item(name="sequence_help", style="readonly", show_label=False),
             Group(
                 Item(name="sequence_options", style="custom", show_label=False, editor=InstanceEditor()),
@@ -1167,19 +1177,19 @@ class Calib_Params(HasTraits):
     mmp_n2 = Float
     mmp_n3 = Float
     mmp_d = Float
-    _cal_splitter = Bool(label="Split calibration image into 4?")
+    _cal_splitter = Bool(label="Split calibration image into 4?", tooltip=cal_tip("_cal_splitter"))
 
     # images data
-    cam_1 = Str(label="Calibration picture camera 1")
-    cam_2 = Str(label="Calibration picture camera 2")
-    cam_3 = Str(label="Calibration picture camera 3")
-    cam_4 = Str(label="Calibration picture camera 4")
-    ori_cam_1 = Str(label="Orientation data picture camera 1")
-    ori_cam_2 = Str(label="Orientation data picture camera 2")
-    ori_cam_3 = Str(label="Orientation data picture camera 3")
-    ori_cam_4 = Str(label="Orientation data picture camera 4")
+    cam_1 = Str(label="Calibration picture camera 1", tooltip=cal_tip("cam_1"))
+    cam_2 = Str(label="Calibration picture camera 2", tooltip=cal_tip("cam_2"))
+    cam_3 = Str(label="Calibration picture camera 3", tooltip=cal_tip("cam_3"))
+    cam_4 = Str(label="Calibration picture camera 4", tooltip=cal_tip("cam_4"))
+    ori_cam_1 = Str(label="Orientation data picture camera 1", tooltip=cal_tip("ori_cam_1"))
+    ori_cam_2 = Str(label="Orientation data picture camera 2", tooltip=cal_tip("ori_cam_2"))
+    ori_cam_3 = Str(label="Orientation data picture camera 3", tooltip=cal_tip("ori_cam_3"))
+    ori_cam_4 = Str(label="Orientation data picture camera 4", tooltip=cal_tip("ori_cam_4"))
 
-    fixp_name = Str(label="File of Coordinates on plate")
+    fixp_name = Str(label="File of Coordinates on plate", tooltip=cal_tip("fixp_name"))
     # tiff_head = Bool(True, label="TIFF-Header")
     # pair_head = Bool(True, label="Include pairs")
     # chfield = Enum("Frame", "Field odd", "Field even")
@@ -1202,6 +1212,7 @@ class Calib_Params(HasTraits):
     )
     Group1_3 = Group(
         Item(name="fixp_name"),
+        Item(name="_cal_splitter"),
         # Group(
         #     # Item(name="tiff_head"),
         #     # Item(name="pair_head", enabled_when="pair_enable_flag"),
@@ -1222,25 +1233,25 @@ class Calib_Params(HasTraits):
 
     # calibration data detection
 
-    h_image_size = Int(label="Image size horizontal")
-    v_image_size = Int(label="Image size vertical")
-    h_pixel_size = Float(label="Pixel size horizontal")
-    v_pixel_size = Float(label="Pixel size vertical")
+    h_image_size = Int(label="Image size horizontal", tooltip=cal_tip("h_image_size"))
+    v_image_size = Int(label="Image size vertical", tooltip=cal_tip("v_image_size"))
+    h_pixel_size = Float(label="Pixel size horizontal", tooltip=cal_tip("h_pixel_size"))
+    v_pixel_size = Float(label="Pixel size vertical", tooltip=cal_tip("v_pixel_size"))
 
-    grey_value_treshold_1 = Int(label="First Image")
-    grey_value_treshold_2 = Int(label="Second Image (0-255)")
-    grey_value_treshold_3 = Int(label="Third Image (0-255)")
-    grey_value_treshold_4 = Int(label="Forth Image (0-255)")
-    tolerable_discontinuity = Int(label="Tolerable discont. (grey)")
-    min_npix = Int(label="min npix (px)")
-    min_npix_x = Int(label="min npix in x (px)")
-    min_npix_y = Int(label="min npix in y (px)")
-    max_npix = Int(label="max npix (px)")
-    max_npix_x = Int(label="max npix in x (px)")
-    max_npix_y = Int(label="max npix in y (px)")
-    sum_of_grey = Int(label="Sum of grey (0-255 sum)")
-    size_of_crosses = Int(label="Size of crosses (px)")
-    sortgrid_radius = Int(5, label="Sortgrid search radius (px)")
+    grey_value_treshold_1 = Int(label="First Image", tooltip=cal_tip("grey_value_treshold_1"))
+    grey_value_treshold_2 = Int(label="Second Image (0-255)", tooltip=cal_tip("grey_value_treshold_2"))
+    grey_value_treshold_3 = Int(label="Third Image (0-255)", tooltip=cal_tip("grey_value_treshold_3"))
+    grey_value_treshold_4 = Int(label="Forth Image (0-255)", tooltip=cal_tip("grey_value_treshold_4"))
+    tolerable_discontinuity = Int(label="Tolerable discont. (grey)", tooltip=cal_tip("tolerable_discontinuity"))
+    min_npix = Int(label="min npix (px)", tooltip=cal_tip("min_npix"))
+    min_npix_x = Int(label="min npix in x (px)", tooltip=cal_tip("min_npix_x"))
+    min_npix_y = Int(label="min npix in y (px)", tooltip=cal_tip("min_npix_y"))
+    max_npix = Int(label="max npix (px)", tooltip=cal_tip("max_npix"))
+    max_npix_x = Int(label="max npix in x (px)", tooltip=cal_tip("max_npix_x"))
+    max_npix_y = Int(label="max npix in y (px)", tooltip=cal_tip("max_npix_y"))
+    sum_of_grey = Int(label="Sum of grey (0-255 sum)", tooltip=cal_tip("sum_of_grey"))
+    size_of_crosses = Int(label="Size of crosses (px)", tooltip=cal_tip("size_of_crosses"))
+    sortgrid_radius = Int(5, label="Sortgrid search radius (px)", tooltip=cal_tip("sortgrid_radius"))
 
     Group2_1 = Group(
         Item(name="h_image_size"),
@@ -1296,22 +1307,22 @@ class Calib_Params(HasTraits):
     )
 
     # manuel pre orientation
-    img_1_p1 = Int(label="P1")
-    img_1_p2 = Int(label="P2")
-    img_1_p3 = Int(label="P3")
-    img_1_p4 = Int(label="P4")
-    img_2_p1 = Int(label="P1")
-    img_2_p2 = Int(label="P2")
-    img_2_p3 = Int(label="P3")
-    img_2_p4 = Int(label="P4")
-    img_3_p1 = Int(label="P1")
-    img_3_p2 = Int(label="P2")
-    img_3_p3 = Int(label="P3")
-    img_3_p4 = Int(label="P4")
-    img_4_p1 = Int(label="P1")
-    img_4_p2 = Int(label="P2")
-    img_4_p3 = Int(label="P3")
-    img_4_p4 = Int(label="P4")
+    img_1_p1 = Int(label="P1", tooltip=cal_tip("img_1_p1"))
+    img_1_p2 = Int(label="P2", tooltip=cal_tip("img_1_p2"))
+    img_1_p3 = Int(label="P3", tooltip=cal_tip("img_1_p3"))
+    img_1_p4 = Int(label="P4", tooltip=cal_tip("img_1_p4"))
+    img_2_p1 = Int(label="P1", tooltip=cal_tip("img_2_p1"))
+    img_2_p2 = Int(label="P2", tooltip=cal_tip("img_2_p2"))
+    img_2_p3 = Int(label="P3", tooltip=cal_tip("img_2_p3"))
+    img_2_p4 = Int(label="P4", tooltip=cal_tip("img_2_p4"))
+    img_3_p1 = Int(label="P1", tooltip=cal_tip("img_3_p1"))
+    img_3_p2 = Int(label="P2", tooltip=cal_tip("img_3_p2"))
+    img_3_p3 = Int(label="P3", tooltip=cal_tip("img_3_p3"))
+    img_3_p4 = Int(label="P4", tooltip=cal_tip("img_3_p4"))
+    img_4_p1 = Int(label="P1", tooltip=cal_tip("img_4_p1"))
+    img_4_p2 = Int(label="P2", tooltip=cal_tip("img_4_p2"))
+    img_4_p3 = Int(label="P3", tooltip=cal_tip("img_4_p3"))
+    img_4_p4 = Int(label="P4", tooltip=cal_tip("img_4_p4"))
 
     Group3_1 = Group(
         Item(name="img_1_p1"),
@@ -1360,21 +1371,21 @@ class Calib_Params(HasTraits):
 
     # calibration orientation param.
 
-    Examine_Flag = Bool(False, label="Calibrate with different Z")
-    Combine_Flag = Bool(False, label="Combine preprocessed planes")
+    Examine_Flag = Bool(False, label="Calibrate with different Z", tooltip=cal_tip("Examine_Flag"))
+    Combine_Flag = Bool(False, label="Combine preprocessed planes", tooltip=cal_tip("Combine_Flag"))
 
-    point_number_of_orientation = Int(label="Point number of orientation")
-    cc = Bool(False, label="cc")
-    xh = Bool(False, label="xh")
-    yh = Bool(False, label="yh")
-    k1 = Bool(False, label="k1")
-    k2 = Bool(False, label="k2")
-    k3 = Bool(False, label="k3")
-    p1 = Bool(False, label="p1")
-    p2 = Bool(False, label="p2")
-    scale = Bool(False, label="scale")
-    shear = Bool(False, label="shear")
-    interf = Bool(False, label="interf (fit glass-interface tilt)")
+    point_number_of_orientation = Int(label="Point number of orientation", tooltip=cal_tip("point_number_of_orientation"))
+    cc = Bool(False, label="cc", tooltip=cal_tip("cc"))
+    xh = Bool(False, label="xh", tooltip=cal_tip("xh"))
+    yh = Bool(False, label="yh", tooltip=cal_tip("yh"))
+    k1 = Bool(False, label="k1", tooltip=cal_tip("k1"))
+    k2 = Bool(False, label="k2", tooltip=cal_tip("k2"))
+    k3 = Bool(False, label="k3", tooltip=cal_tip("k3"))
+    p1 = Bool(False, label="p1", tooltip=cal_tip("p1"))
+    p2 = Bool(False, label="p2", tooltip=cal_tip("p2"))
+    scale = Bool(False, label="scale", tooltip=cal_tip("scale"))
+    shear = Bool(False, label="shear", tooltip=cal_tip("shear"))
+    interf = Bool(False, label="interf (fit glass-interface tilt)", tooltip=cal_tip("interf"))
 
     Group4_0 = Group(
         Item(name="Examine_Flag"), Item(name="Combine_Flag"), show_border=True
@@ -1428,13 +1439,13 @@ class Calib_Params(HasTraits):
         label="Calibration Orientation Param.",
     )
 
-    dumbbell_eps = Float(label="dumbbell epsilon (mm)")
-    dumbbell_scale = Float(label="dumbbell scale (mm)")
-    dumbbell_gradient_descent = Float(label="dumbbell gradient descent factor")
-    dumbbell_penalty_weight = Float(label="weight for dumbbell penalty")
-    dumbbell_step = Int(label="step size through sequence")
-    dumbbell_niter = Int(label="number of iterations per click")
-    dumbbell_fixed_camera = Int(label="fixed camera (0=auto)")
+    dumbbell_eps = Float(label="dumbbell epsilon (mm)", tooltip=cal_tip("dumbbell_eps"))
+    dumbbell_scale = Float(label="dumbbell scale (mm)", tooltip=cal_tip("dumbbell_scale"))
+    dumbbell_gradient_descent = Float(label="dumbbell gradient descent factor", tooltip=cal_tip("dumbbell_gradient_descent"))
+    dumbbell_penalty_weight = Float(label="weight for dumbbell penalty", tooltip=cal_tip("dumbbell_penalty_weight"))
+    dumbbell_step = Int(label="step size through sequence", tooltip=cal_tip("dumbbell_step"))
+    dumbbell_niter = Int(label="number of iterations per click", tooltip=cal_tip("dumbbell_niter"))
+    dumbbell_fixed_camera = Int(label="fixed camera (0=auto)", tooltip=cal_tip("dumbbell_fixed_camera"))
 
     Group5 = HGroup(
         VGroup(
@@ -1451,12 +1462,12 @@ class Calib_Params(HasTraits):
         show_border=True,
     )
 
-    shaking_first_frame = Int(label="shaking first frame")
-    shaking_last_frame = Int(label="shaking last frame")
-    shaking_max_num_points = Int(label="shaking max num points")
-    shaking_max_num_frames = Int(label="shaking max num frames")
-    shaking_tol_px = Float(2.0, label="match tolerance (px)")
-    shaking_hold_cam = Int(0, label="held camera (0=auto, 1..N=cam)")
+    shaking_first_frame = Int(label="shaking first frame", tooltip=cal_tip("shaking_first_frame"))
+    shaking_last_frame = Int(label="shaking last frame", tooltip=cal_tip("shaking_last_frame"))
+    shaking_max_num_points = Int(label="shaking max num points", tooltip=cal_tip("shaking_max_num_points"))
+    shaking_max_num_frames = Int(label="shaking max num frames", tooltip=cal_tip("shaking_max_num_frames"))
+    shaking_tol_px = Float(2.0, label="match tolerance (px)", tooltip=cal_tip("shaking_tol_px"))
+    shaking_hold_cam = Int(0, label="held camera (0=auto, 1..N=cam)", tooltip=cal_tip("shaking_hold_cam"))
 
     Group6 = HGroup(
         VGroup(

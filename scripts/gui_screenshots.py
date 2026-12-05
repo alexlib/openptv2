@@ -43,7 +43,7 @@ def main(out: Path) -> None:
 
     from openptv2.config.experiment import Experiment
     from openptv2.config.parameter_manager import ParameterManager
-    from openptv2.gui.parameter_gui import Main_Params, Tracking_Params
+    from openptv2.gui.parameter_gui import Calib_Params, Main_Params, Tracking_Params
 
     out.mkdir(parents=True, exist_ok=True)
     y = _scratch()
@@ -105,6 +105,18 @@ def main(out: Path) -> None:
     select(ui, "Sequence")
     mp.sequence_method = "bubble_sequence"
     shot(ui, "main_sequence_bubble.png")
+    ui.dispose()
+
+    # Calibration parameters: the tabs
+    cp = Calib_Params(exp)
+    ui = cp.edit_traits(view="Calib_Params_View", kind="live")
+    for tab, name in (("Images Data", "cal_images.png"), ("Calibration Data Detection", "cal_detection.png"),
+                      ("Manual pre-orientation", "cal_manual.png"),
+                      ("Calibration Orientation Param.", "cal_orientation.png"),
+                      ("Dumbbell calibration parameters", "cal_dumbbell.png"),
+                      ("Shaking calibration parameters", "cal_shaking.png")):
+        select(ui, tab)
+        shot(ui, name)
     ui.dispose()
 
 

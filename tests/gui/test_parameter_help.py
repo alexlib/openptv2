@@ -17,12 +17,17 @@ import yaml
 
 pytest.importorskip("traitsui")
 
-from traitsui.api import Group, Item  # noqa: E402
+from traitsui.api import Group, Item, spring  # noqa: E402
 
 from openptv2.config.experiment import Experiment  # noqa: E402
 from openptv2.config.parameter_manager import ParameterManager  # noqa: E402
-from openptv2.gui.parameter_gui import Main_Params, TrackHandler, Tracking_Params  # noqa: E402
-from openptv2.gui.parameter_tips import MAIN_TABS, MAIN_TIPS  # noqa: E402
+from openptv2.gui.parameter_gui import (  # noqa: E402
+    Calib_Params,
+    Main_Params,
+    TrackHandler,
+    Tracking_Params,
+)
+from openptv2.gui.parameter_tips import CAL_TABS, CAL_TIPS, MAIN_TABS, MAIN_TIPS  # noqa: E402
 from openptv2.gui.params_form import ParamsForm  # noqa: E402
 from openptv2.plugins.loader import sequence_methods, tracking_methods  # noqa: E402
 from openptv2.plugins.params import field_specs  # noqa: E402
@@ -52,6 +57,44 @@ def test_every_field_of_main_parameters_has_a_tip():
     traits = Main_Params.class_traits()
     for name, (key, _text) in MAIN_TIPS.items():
         assert f"[YAML: {key}]" in " ".join(traits[name].tooltip.split()), name
+
+
+def test_every_field_of_calibration_parameters_has_a_tip():
+    view = Calib_Params.class_trait_view("Calib_Params_View")
+    shown = {n for n in _items(view.content) if n and n != spring.name}
+    assert shown == set(CAL_TIPS), f"no tip: {shown - set(CAL_TIPS)}; tip for a field not shown: {set(CAL_TIPS) - shown}"
+    assert [n for names in CAL_TABS.values() for n in names] == list(dict.fromkeys(
+        n for names in CAL_TABS.values() for n in names))
+    assert {n for names in CAL_TABS.values() for n in names} == set(CAL_TIPS)
+    traits = Calib_Params.class_traits()
+    for name, (key, _text) in CAL_TIPS.items():
+        assert f"[YAML: {key}]" in " ".join(traits[name].tooltip.split()), name
+
+
+def test_the_pickers_have_tips():
+    view = Tracking_Params.class_trait_view("Tracking_Params_View")
+
+    def items(group):
+        for part in group.content:
+            if isinstance(part, Item):
+                yield part
+            elif isinstance(part, Group):
+                yield from items(part)
+
+    tips = {i.name: i.tooltip for i in items(view.content)}
+    assert "track.tracker" in tips["tracker"] and "track.direction" in tips["direction"]
+    main = {i.name: i.tooltip for i in items(Main_Params.class_trait_view("Main_Params_View").content)}
+    assert "plugins.selected_sequence" in " ".join(main["sequence_method"].split())
+
+
+def test_the_calibration_splitter_switch_is_saved_from_the_dialog(tmp_path):
+    from openptv2.gui.parameter_gui import CalHandler
+
+    exp = _experiment(tmp_path)
+    dialog = Calib_Params(exp)
+    dialog._cal_splitter = True
+    CalHandler().closed(type("Info", (), {"object": dialog})(), True)
+    assert exp.pm.parameters["cal_ori"]["cal_splitter"] is True
 
 
 def _all_models():

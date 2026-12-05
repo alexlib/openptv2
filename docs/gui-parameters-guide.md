@@ -12,6 +12,8 @@ The numbers quoted here come from the benchmark and the real recordings in
 
 1. **Main parameters → General**: number of cameras, calibration files, refractive indices.
    Splitter cameras: tick *Split images into 4?* (see [Splitter cameras](#splitter-cameras)).
+   No calibration yet: calibrate first, in the calibration window
+   (see [Calibration parameters](#calibration-parameters)).
 2. **Main parameters → Particle recognition**: grey thresholds and particle size, checked on the
    images (*Detection* shows what is found). This decides more than any tracking option.
 3. **Main parameters → Observation Volume and Criteria**: the depth range of the lit volume and
@@ -159,6 +161,80 @@ particles, set *Use the neighbours' motion* to *After linking*: a link is droppe
 move like its neighbours. Add *Before linking* with a gate of 6 to 8 times the noise of the 3D
 positions; a gate near the noise drops the right candidates too. Details:
 [spatial consensus](two-phase-spatial-consensus.md).
+
+## Calibration parameters
+
+Opened with *Edit calibration parameters* in the calibration window, or by right-clicking the run
+in the main window. Each button of the calibration window reads one tab:
+
+| Button in the calibration window | Tab it reads |
+|---|---|
+| *Load images/parameters* | Images Data |
+| *Detection* | Calibration Data Detection (thresholds and dot sizes) |
+| *Manual orient.*, *Orient. with file*, *Raw orientation* | Manual pre-orientation (the ids of the 4 dots you click) |
+| *Sortgrid* | Calibration Data Detection → *Sortgrid search radius* |
+| *Fine tuning* | Calibration Orientation Param. (which camera terms to fit) |
+| *Orientation from dumbbell* | Dumbbell calibration parameters, frames from Main parameters → Sequence |
+| *Tracer self-cal*, *Orientation with particles* | Shaking calibration parameters |
+
+![Calibration parameters, Images Data](images/gui/cal_images.png)
+
+The point file of the target has one line per dot: `id x y z` in mm. *Split calibration image
+into 4?* is the calibration's splitter switch (see [Splitter cameras](#splitter-cameras)).
+
+![Calibration parameters, Calibration Data Detection](images/gui/cal_detection.png)
+
+The image and pixel sizes are shared with the whole run (`ptv:` section). The thresholds and dot
+sizes are separate from those for particles, because the target's dots are larger and brighter. Check them
+with *Detection*: every dot of the target crossed, nothing else. *Sortgrid search radius*: start at
+about 15 px while the camera position is still a rough guess, run *Fine tuning*, then *Sortgrid*
+again at 5 px for a clean set of points ([calibration best practices](calibration_best_practices.md)).
+
+![Calibration parameters, Manual pre-orientation](images/gui/cal_manual.png)
+
+P1 to P4 are the ids, from the point file, of the four dots you click in each camera in *Manual
+orient.*, in that order. Pick dots far apart, not on one line, and visible in every camera.
+
+### Which camera terms to fit
+
+![Calibration parameters, Calibration Orientation Param.](images/gui/cal_orientation.png)
+
+The camera's position and angles are always fitted. Each box adds terms; add them in this order,
+run *Fine tuning* after each, and keep a term only if the residuals drop clearly:
+
+1. *cc, xh, yh* (focal length and principal point). They need a target that spans depth (a 3D
+   target or several planes); from one flat plane, the focal length trades off with the distance.
+2. *k1, k2* (radial distortion): residuals that grow towards the image edges.
+3. *k3, p1, p2*: only if the residuals still show a pattern, with many dots across the image.
+4. *interf* (window tilt): a camera looking through a flat window or a splitter that may be tilted,
+   whose residuals stay high. On a real splitter rig it took one camera from 2.4 to 1.1 px.
+
+Keep *scale* and *shear* off for digital cameras; they are for old analog cameras. *Point number of
+orientation* is not used.
+
+*Calibrate with different Z* and *Combine preprocessed planes* are the multi-plane calibration (a flat
+target moved to known depths): the first saves the matched points of each plane, the second fits all
+planes together ([plate calibration](plate-calibration-howto.md)).
+
+### Dumbbell and tracer particles
+
+![Calibration parameters, Dumbbell](images/gui/cal_dumbbell.png)
+
+*Orientation from dumbbell* uses the frames of Main parameters → Sequence in which every camera
+sees exactly two dots. Set *dumbbell scale* to the true distance between the two balls (it gives the
+calibration its scale). *dumbbell epsilon* drops frames whose length is off by more than that
+(0 keeps all). *Fixed camera* stays as it is (0 picks the one that saw the dumbbell most often).
+*Gradient descent factor* and *iterations per click* are not used by the current fit; *step size* only
+by the standalone dumbbell tool ([dumbbell recipe](recipes/dumbbell.md)).
+
+![Calibration parameters, Shaking](images/gui/cal_shaking.png)
+
+*Tracer self-cal* refines the cameras with tracked particles of a sequence and tracking run, in the
+frames given here. It reports the ray miss distance (RCM) before and after, and keeps the new
+cameras only when it drops. A lower RCM alone does not prove better cameras: on real recordings it
+lowered the RCM a little (43 to 40 um) while the tracking did not change, and still moved one camera
+by about 1 mm; tracers alone cannot fix the scale. Compare your tracks before and after ([tracer self-calibration](tracer-self-calibration.md),
+[scale bias](self-calibration-scale-bias.md)).
 
 ## Splitter cameras
 

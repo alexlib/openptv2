@@ -248,3 +248,108 @@ Options, in the `track:` section:
 | Corrective passes (0 = off) | `corrective_passes` | `0` | After tracking, extend tracks into detections the sequence step left unused: each track end is predicted into the next frame and free blobs there are matched again. Longer tracks; 1 pass is usually enough. Needs the run store (not ASCII files). Allowed: >= 0. |
 | Release ghosts | `corrective_release_ghosts` | `True` | Blobs used only by points no track accepted (mostly ghosts) count as free, so a track can take them. |
 | Extend track ends too | `corrective_forward` | `True` | Extend tracks forward from where they end, not only backward from where they start. |
+
+## Calibration parameters
+
+Opened from the calibration window (*Edit calibration parameters*) or by right-clicking the run in the main window.
+
+### Images Data
+
+| Field | YAML key | What it does, when to change it |
+|---|---|---|
+| Calibration picture camera 1 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 1 (e.g. cal/cam1.tif). Detection finds the target's dots in it. |
+| Calibration picture camera 2 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 2. |
+| Calibration picture camera 3 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 3. |
+| Calibration picture camera 4 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 4. |
+| Orientation data picture camera 1 | `cal_ori.img_ori` | The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy. |
+| Orientation data picture camera 2 | `cal_ori.img_ori` | The calibration result of camera 2 (.ori, with its .addpar). |
+| Orientation data picture camera 3 | `cal_ori.img_ori` | The calibration result of camera 3 (.ori, with its .addpar). |
+| Orientation data picture camera 4 | `cal_ori.img_ori` | The calibration result of camera 4 (.ori, with its .addpar). |
+| File of Coordinates on plate | `cal_ori.fixp_name` | The calibration target's known points: one line per dot, 'id x y z' in mm. The ids are the numbers P1-P4 refer to (Manual pre-orientation). |
+| Split calibration image into 4? | `cal_ori.cal_splitter` | One sensor records all four views (an image splitter): the calibration image of camera 1 is cut into four views, in the view order of Main parameters. Separate from the splitter switch of Main parameters; turn on both for a splitter rig. Also in the calibration window. |
+
+### Calibration Data Detection
+
+| Field | YAML key | What it does, when to change it |
+|---|---|---|
+| Image size horizontal | `ptv.imx` | Image width [px]. Shared with the whole run. |
+| Image size vertical | `ptv.imy` | Image height [px]. Shared with the whole run. |
+| Pixel size horizontal | `ptv.pix_x` | Pixel width on the sensor [mm] (e.g. 0.01 for 10 um pixels). From the camera's data sheet, times the binning. Shared with the whole run. |
+| Pixel size vertical | `ptv.pix_y` | Pixel height on the sensor [mm]. Shared with the whole run. |
+| Grey threshold, camera 1 | `detect_plate.gvth_1` | Grey threshold for the target's dots in camera 1: pixels brighter than this can belong to a dot. Separate from the particle thresholds (Main parameters). Check with Detection in the calibration window. |
+| Grey threshold, camera 2 | `detect_plate.gvth_2` | Grey threshold for the target's dots in camera 2. |
+| Grey threshold, camera 3 | `detect_plate.gvth_3` | Grey threshold for the target's dots in camera 3. |
+| Grey threshold, camera 4 | `detect_plate.gvth_4` | Grey threshold for the target's dots in camera 4. |
+| min npix (px) | `detect_plate.min_npix` | Smallest dot, in pixels: smaller blobs are noise and dropped. |
+| min npix in x (px) | `detect_plate.min_npix_x` | Smallest width of a dot [px]. |
+| min npix in y (px) | `detect_plate.min_npix_y` | Smallest height of a dot [px]. |
+| max npix (px) | `detect_plate.max_npix` | Largest dot, in pixels: larger blobs (reflections, the target's edge, labels) are dropped. |
+| max npix in x (px) | `detect_plate.max_npix_x` | Largest width of a dot [px]. |
+| max npix in y (px) | `detect_plate.max_npix_y` | Largest height of a dot [px]. |
+| Tolerable discont. (grey) | `detect_plate.tol_dis` | How much the brightness may rise again inside one blob before it is split into two dots. Dots on a target are well apart, so a large value is fine. |
+| Sum of grey (0-255 sum) | `detect_plate.sum_grey` | Smallest total brightness of a dot (sum of its grey values): drops faint specks. |
+| Size of crosses (px) | `detect_plate.size_cross` | Size of the crosses that mark detected dots [px]. |
+| Sortgrid search radius (px) | `sortgrid.radius` | Sortgrid: how far [px] from the projected position of a known point a detected dot may be to be matched to it. Start large (about 15) with a rough first guess and run Fine tuning, then Sortgrid again at 5 for a clean set of points. Too large matches neighbouring dots. |
+
+### Manual pre-orientation
+
+| Field | YAML key | What it does, when to change it |
+|---|---|---|
+| Camera 1, P1 | `man_ori.nr` | Camera 1: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 1, P2 | `man_ori.nr` | Camera 1: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 1, P3 | `man_ori.nr` | Camera 1: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 1, P4 | `man_ori.nr` | Camera 1: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 2, P1 | `man_ori.nr` | Camera 2: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 2, P2 | `man_ori.nr` | Camera 2: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 2, P3 | `man_ori.nr` | Camera 2: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 2, P4 | `man_ori.nr` | Camera 2: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 3, P1 | `man_ori.nr` | Camera 3: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 3, P2 | `man_ori.nr` | Camera 3: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 3, P3 | `man_ori.nr` | Camera 3: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 3, P4 | `man_ori.nr` | Camera 3: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 4, P1 | `man_ori.nr` | Camera 4: the id (from the target's point file) of the dot you click as point 1 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 4, P2 | `man_ori.nr` | Camera 4: the id (from the target's point file) of the dot you click as point 2 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 4, P3 | `man_ori.nr` | Camera 4: the id (from the target's point file) of the dot you click as point 3 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+| Camera 4, P4 | `man_ori.nr` | Camera 4: the id (from the target's point file) of the dot you click as point 4 in Manual orient. Pick four dots far apart, not on one line, visible in every camera. Orient. with file and Raw orientation compute the first camera position from them. |
+
+### Calibration Orientation Param.
+
+| Field | YAML key | What it does, when to change it |
+|---|---|---|
+| Calibrate with different Z | `examine.Examine_Flag` | Multi-plane calibration, step 1: a flat target recorded at several known depths. With this on, Fine tuning also writes the matched points of the current plane (.crd: image, .fix: known 3D) next to the .ori file (cal/cam1.tif.crd ...). Copy them to each plane's name (multi_planes.plane_name + camera number, e.g. cal/plane1_cam1.tif.crd) for step 2. |
+| Combine preprocessed planes | `examine.Combine_Flag` | Multi-plane calibration, step 2: Fine tuning fits all the planes listed in the multi_planes section of the YAML together, as one 3D target, from the .crd/.fix files of step 1. The .ori names must contain cam1, cam2, ... |
+| Point number of orientation | `orient.pnfo` | Not used by openptv2; kept for old parameter files. |
+| cc | `orient.cc` | Fit the focal length (camera constant). Needs a target that spans depth (a 3D target or several planes): from one flat plane the focal length trades off with the distance to it. Usually fitted together with xh and yh. |
+| xh | `orient.xh` | Fit the principal point in x (where the optical axis meets the sensor). With cc and yh. |
+| yh | `orient.yh` | Fit the principal point in y. With cc and xh. |
+| k1 | `orient.k1` | Fit radial lens distortion, first term. The next step after cc, xh, yh when the residuals grow towards the image edges. Needs dots near the edges; from a single flat plane it can bend the edges wrongly. |
+| k2 | `orient.k2` | Fit radial lens distortion, second term. Together with k1. |
+| k3 | `orient.k3` | Fit radial lens distortion, third term. Only for strong distortion (wide-angle lenses) and many dots across the image. |
+| p1 | `orient.p1` | Fit decentering distortion (lens not centred on the sensor). Last, with k3, only if the residuals keep a pattern. |
+| p2 | `orient.p2` | Fit decentering distortion, second term. With p1. |
+| scale | `orient.scale` | Fit a horizontal pixel scale. For old analog cameras and frame grabbers; keep off for digital cameras (square pixels). |
+| shear | `orient.shear` | Fit a shear of the sensor axes. For old analog cameras; keep off for digital cameras. |
+| interf (fit glass-interface tilt) | `orient.interf` | Fit the tilt of the window between camera and fluid. Try it last, when a camera looks through a flat window or a splitter that may be tilted and its residuals stay high: on a real splitter rig it took one camera from 2.4 to 1.1 px. |
+
+### Dumbbell calibration parameters
+
+| Field | YAML key | What it does, when to change it |
+|---|---|---|
+| dumbbell epsilon (mm) | `dumbbell.dumbbell_eps` | Orientation from dumbbell: frames whose reconstructed dumbbell length differs from the true length by more than this [mm] are dropped. 0 keeps all. |
+| dumbbell scale (mm) | `dumbbell.dumbbell_scale` | Orientation from dumbbell: the true distance between the two balls [mm]. It sets the scale of the calibration; must be above 0. |
+| dumbbell gradient descent factor | `dumbbell.dumbbell_gradient_descent` | Not used by the current dumbbell fit (least squares); kept for old parameter files. |
+| weight for dumbbell penalty | `dumbbell.dumbbell_penalty_weight` | Orientation from dumbbell: how much a wrong dumbbell length counts against the image residuals. Larger keeps the scale closer to the true length; 0 ignores the length (no scale). |
+| step size through sequence | `dumbbell.dumbbell_step` | Use every n-th frame. Used by the standalone dumbbell tool only; the calibration window uses every frame of the sequence range. |
+| number of iterations per click | `dumbbell.dumbbell_niter` | Not used by the current dumbbell fit (least squares); kept for old parameter files. |
+| fixed camera (0=auto) | `dumbbell.dumbbell_fixed_camera` | Orientation from dumbbell: the camera that stays as it is, the reference for the others. 0 = the camera that saw both balls in the most frames. |
+
+### Shaking calibration parameters
+
+| Field | YAML key | What it does, when to change it |
+|---|---|---|
+| shaking first frame | `shaking.shaking_first_frame` | First frame of the particles used by Tracer self-cal and Orientation with particles (after a sequence and tracking run). |
+| shaking last frame | `shaking.shaking_last_frame` | Last frame of the particles used by Tracer self-cal and Orientation with particles. |
+| shaking max num points | `shaking.shaking_max_num_points` | Tracer self-cal: at most this many reliable particles in the fit (0 = 400). |
+| shaking max num frames | `shaking.shaking_max_num_frames` | Tracer self-cal: at most this many frames, spread evenly over the range (20-50 keeps it fast on long recordings). |
+| match tolerance (px) | `shaking.shaking_tol_px` | Tracer self-cal: how close [px] a particle's projection must come to a detection to count as seen by that camera. |
+| held camera (0=auto, 1..N=cam) | `shaking.shaking_hold_cam` | Tracer self-cal: the camera that stays as it is. 0 = the camera with the fewest ghost points. The other cameras move to agree with it. |

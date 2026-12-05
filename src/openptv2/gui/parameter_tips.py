@@ -1,6 +1,7 @@
-"""Hover tips for the hand-written fields of Main parameters: what each does and when to change it.
+"""Hover tips for the hand-written fields of the parameter dialogs: what each does and when to change it.
 
-Keyed by the dialog's trait name: (YAML key, tip). The tips of a plugin's own options come
+``MAIN_TIPS`` (Main parameters) and ``CAL_TIPS`` (Calibration parameters), keyed by the dialog's
+trait name: (YAML key, tip). The tips of a plugin's own options come
 from its ``Params`` declaration instead. ``docs/gui-parameter-reference.md`` is generated
 from both (``scripts/gui_reference.py``), so the documentation says what the hover says.
 """
@@ -107,10 +108,142 @@ MAIN_TIPS: dict[str, tuple[str, str]] = {
 }
 
 
-def tip(name: str, width: int = 70) -> str:
-    """The hover text for a Main parameters field, wrapped (Qt does not wrap plain tooltips)."""
-    key, text = MAIN_TIPS[name]
+CAL_TIPS: dict[str, tuple[str, str]] = {
+    # Images Data
+    "cam_1": ("cal_ori.img_cal_name", "Image of the calibration target seen by camera 1 (e.g. cal/cam1.tif). "
+              "Detection finds the target's dots in it."),
+    **{f"cam_{n}": ("cal_ori.img_cal_name", f"Image of the calibration target seen by camera {n}.")
+       for n in (2, 3, 4)},
+    "ori_cam_1": ("cal_ori.img_ori", "The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's "
+                  "position and angles. The lens and sensor terms go to the .addpar file of the same name. "
+                  "The orientation buttons overwrite both and keep a .bck copy."),
+    **{f"ori_cam_{n}": ("cal_ori.img_ori", f"The calibration result of camera {n} (.ori, with its .addpar).")
+       for n in (2, 3, 4)},
+    "fixp_name": ("cal_ori.fixp_name", "The calibration target's known points: one line per dot, 'id x y z' in "
+                  "mm. The ids are the numbers P1-P4 refer to (Manual pre-orientation)."),
+    "_cal_splitter": ("cal_ori.cal_splitter", "One sensor records all four views (an image splitter): the "
+                      "calibration image of camera 1 is cut into four views, in the view order of Main "
+                      "parameters. Separate from the splitter switch of Main parameters; turn on both for a "
+                      "splitter rig. Also in the calibration window."),
+    # Calibration Data Detection
+    "h_image_size": ("ptv.imx", "Image width [px]. Shared with the whole run."),
+    "v_image_size": ("ptv.imy", "Image height [px]. Shared with the whole run."),
+    "h_pixel_size": ("ptv.pix_x", "Pixel width on the sensor [mm] (e.g. 0.01 for 10 um pixels). From the "
+                     "camera's data sheet, times the binning. Shared with the whole run."),
+    "v_pixel_size": ("ptv.pix_y", "Pixel height on the sensor [mm]. Shared with the whole run."),
+    "grey_value_treshold_1": ("detect_plate.gvth_1", "Grey threshold for the target's dots in camera 1: "
+                              "pixels brighter than this can belong to a dot. Separate from the particle "
+                              "thresholds (Main parameters). Check with Detection in the calibration window."),
+    "grey_value_treshold_2": ("detect_plate.gvth_2", "Grey threshold for the target's dots in camera 2."),
+    "grey_value_treshold_3": ("detect_plate.gvth_3", "Grey threshold for the target's dots in camera 3."),
+    "grey_value_treshold_4": ("detect_plate.gvth_4", "Grey threshold for the target's dots in camera 4."),
+    "min_npix": ("detect_plate.min_npix", "Smallest dot, in pixels: smaller blobs are noise and dropped."),
+    "min_npix_x": ("detect_plate.min_npix_x", "Smallest width of a dot [px]."),
+    "min_npix_y": ("detect_plate.min_npix_y", "Smallest height of a dot [px]."),
+    "max_npix": ("detect_plate.max_npix", "Largest dot, in pixels: larger blobs (reflections, the target's "
+                 "edge, labels) are dropped."),
+    "max_npix_x": ("detect_plate.max_npix_x", "Largest width of a dot [px]."),
+    "max_npix_y": ("detect_plate.max_npix_y", "Largest height of a dot [px]."),
+    "tolerable_discontinuity": ("detect_plate.tol_dis", "How much the brightness may rise again inside one blob "
+                                "before it is split into two dots. Dots on a target are well apart, so a "
+                                "large value is fine."),
+    "sum_of_grey": ("detect_plate.sum_grey", "Smallest total brightness of a dot (sum of its grey values): "
+                    "drops faint specks."),
+    "size_of_crosses": ("detect_plate.size_cross", "Size of the crosses that mark detected dots [px]."),
+    "sortgrid_radius": ("sortgrid.radius", "Sortgrid: how far [px] from the projected position of a known "
+                        "point a detected dot may be to be matched to it. Start large (about 15) with a rough "
+                        "first guess and run Fine tuning, then Sortgrid again at 5 for a clean set of points. "
+                        "Too large matches neighbouring dots."),
+    # Manual pre-orientation: filled in below
+    # Calibration Orientation Param.
+    "Examine_Flag": ("examine.Examine_Flag", "Multi-plane calibration, step 1: a flat target recorded at "
+                     "several known depths. With this on, Fine tuning also writes the matched points of the "
+                     "current plane (.crd: image, .fix: known 3D) next to the .ori file (cal/cam1.tif.crd ...). "
+                     "Copy them to each plane's name (multi_planes.plane_name + camera number, e.g. "
+                     "cal/plane1_cam1.tif.crd) for step 2."),
+    "Combine_Flag": ("examine.Combine_Flag", "Multi-plane calibration, step 2: Fine tuning fits all the planes "
+                     "listed in the multi_planes section of the YAML together, as one 3D target, from the "
+                     ".crd/.fix files of step 1. The .ori names must contain cam1, cam2, ..."),
+    "point_number_of_orientation": ("orient.pnfo", "Not used by openptv2; kept for old parameter files."),
+    "cc": ("orient.cc", "Fit the focal length (camera constant). Needs a target that spans depth (a 3D target "
+           "or several planes): from one flat plane the focal length trades off with the distance to it. "
+           "Usually fitted together with xh and yh."),
+    "xh": ("orient.xh", "Fit the principal point in x (where the optical axis meets the sensor). With cc and yh."),
+    "yh": ("orient.yh", "Fit the principal point in y. With cc and xh."),
+    "k1": ("orient.k1", "Fit radial lens distortion, first term. The next step after cc, xh, yh when the "
+           "residuals grow towards the image edges. Needs dots near the edges; from a single flat plane it "
+           "can bend the edges wrongly."),
+    "k2": ("orient.k2", "Fit radial lens distortion, second term. Together with k1."),
+    "k3": ("orient.k3", "Fit radial lens distortion, third term. Only for strong distortion (wide-angle "
+           "lenses) and many dots across the image."),
+    "p1": ("orient.p1", "Fit decentering distortion (lens not centred on the sensor). Last, with k3, only if "
+           "the residuals keep a pattern."),
+    "p2": ("orient.p2", "Fit decentering distortion, second term. With p1."),
+    "scale": ("orient.scale", "Fit a horizontal pixel scale. For old analog cameras and frame grabbers; keep "
+              "off for digital cameras (square pixels)."),
+    "shear": ("orient.shear", "Fit a shear of the sensor axes. For old analog cameras; keep off for digital "
+              "cameras."),
+    "interf": ("orient.interf", "Fit the tilt of the window between camera and fluid. Try it last, when a "
+               "camera looks through a flat window or a splitter that may be tilted and its residuals stay "
+               "high: on a real splitter rig it took one camera from 2.4 to 1.1 px."),
+    # Dumbbell
+    "dumbbell_eps": ("dumbbell.dumbbell_eps", "Orientation from dumbbell: frames whose reconstructed dumbbell "
+                     "length differs from the true length by more than this [mm] are dropped. 0 keeps all."),
+    "dumbbell_scale": ("dumbbell.dumbbell_scale", "Orientation from dumbbell: the true distance between the "
+                       "two balls [mm]. It sets the scale of the calibration; must be above 0."),
+    "dumbbell_gradient_descent": ("dumbbell.dumbbell_gradient_descent", "Not used by the current dumbbell fit "
+                                  "(least squares); kept for old parameter files."),
+    "dumbbell_penalty_weight": ("dumbbell.dumbbell_penalty_weight", "Orientation from dumbbell: how much a "
+                                "wrong dumbbell length counts against the image residuals. Larger keeps the "
+                                "scale closer to the true length; 0 ignores the length (no scale)."),
+    "dumbbell_step": ("dumbbell.dumbbell_step", "Use every n-th frame. Used by the standalone dumbbell tool "
+                      "only; the calibration window uses every frame of the sequence range."),
+    "dumbbell_niter": ("dumbbell.dumbbell_niter", "Not used by the current dumbbell fit (least squares); "
+                       "kept for old parameter files."),
+    "dumbbell_fixed_camera": ("dumbbell.dumbbell_fixed_camera", "Orientation from dumbbell: the camera that "
+                              "stays as it is, the reference for the others. 0 = the camera that saw both "
+                              "balls in the most frames."),
+    # Shaking
+    "shaking_first_frame": ("shaking.shaking_first_frame", "First frame of the particles used by Tracer "
+                            "self-cal and Orientation with particles (after a sequence and tracking run)."),
+    "shaking_last_frame": ("shaking.shaking_last_frame", "Last frame of the particles used by Tracer self-cal "
+                           "and Orientation with particles."),
+    "shaking_max_num_points": ("shaking.shaking_max_num_points", "Tracer self-cal: at most this many reliable "
+                               "particles in the fit (0 = 400)."),
+    "shaking_max_num_frames": ("shaking.shaking_max_num_frames", "Tracer self-cal: at most this many frames, "
+                               "spread evenly over the range (20-50 keeps it fast on long recordings)."),
+    "shaking_tol_px": ("shaking.shaking_tol_px", "Tracer self-cal: how close [px] a particle's projection must "
+                       "come to a detection to count as seen by that camera."),
+    "shaking_hold_cam": ("shaking.shaking_hold_cam", "Tracer self-cal: the camera that stays as it is. 0 = the "
+                         "camera with the fewest ghost points. The other cameras move to agree with it."),
+}
+
+for _n in range(1, 5):
+    for _k in range(1, 5):
+        CAL_TIPS[f"img_{_n}_p{_k}"] = (
+            "man_ori.nr",
+            f"Camera {_n}: the id (from the target's point file) of the dot you click as point {_k} in Manual "
+            "orient. Pick four dots far apart, not on one line, visible in every camera. "
+            "Orient. with file and Raw orientation compute the first camera position from them.",
+        )
+
+#: Labels for the reference page where the dialog's own label needs its group to make sense.
+REF_LABELS: dict[str, str] = {
+    **{f"grey_value_treshold_{n}": f"Grey threshold, camera {n}" for n in range(1, 5)},
+    **{f"img_{n}_p{k}": f"Camera {n}, P{k}" for n in range(1, 5) for k in range(1, 5)},
+    "_cal_splitter": "Split calibration image into 4?",
+}
+
+
+def tip(name: str, width: int = 70, tips: dict[str, tuple[str, str]] | None = None) -> str:
+    """The hover text for a dialog field, wrapped (Qt does not wrap plain tooltips)."""
+    key, text = (MAIN_TIPS if tips is None else tips)[name]
     return textwrap.fill(f"{text} [YAML: {key}]", width)
+
+
+def cal_tip(name: str) -> str:
+    """The hover text for a Calibration parameters field."""
+    return tip(name, tips=CAL_TIPS)
 
 
 def wrap(text: str, width: int = 70) -> str:
@@ -131,4 +264,24 @@ MAIN_TABS: dict[str, tuple[str, ...]] = {
     "Observation Volume": ("Xmin", "Xmax", "Zmin1", "Zmin2", "Zmax1", "Zmax2"),
     "Criteria for correspondences": ("Min_Corr_nx", "Min_Corr_ny", "Min_Corr_npix", "Sum_gv", "Min_Weight_corr",
                                      "Tol_Band", "Shared_Pass", "Light_Check"),
+}
+
+
+#: The fields of each Calibration parameters tab, in the dialog's order.
+CAL_TABS: dict[str, tuple[str, ...]] = {
+    "Images Data": ("cam_1", "cam_2", "cam_3", "cam_4", "ori_cam_1", "ori_cam_2", "ori_cam_3", "ori_cam_4",
+                    "fixp_name", "_cal_splitter"),
+    "Calibration Data Detection": ("h_image_size", "v_image_size", "h_pixel_size", "v_pixel_size",
+                                   "grey_value_treshold_1", "grey_value_treshold_2", "grey_value_treshold_3",
+                                   "grey_value_treshold_4", "min_npix", "min_npix_x", "min_npix_y", "max_npix",
+                                   "max_npix_x", "max_npix_y", "tolerable_discontinuity", "sum_of_grey",
+                                   "size_of_crosses", "sortgrid_radius"),
+    "Manual pre-orientation": tuple(f"img_{n}_p{k}" for n in range(1, 5) for k in range(1, 5)),
+    "Calibration Orientation Param.": ("Examine_Flag", "Combine_Flag", "point_number_of_orientation", "cc", "xh",
+                                       "yh", "k1", "k2", "k3", "p1", "p2", "scale", "shear", "interf"),
+    "Dumbbell calibration parameters": ("dumbbell_eps", "dumbbell_scale", "dumbbell_gradient_descent",
+                                        "dumbbell_penalty_weight", "dumbbell_step", "dumbbell_niter",
+                                        "dumbbell_fixed_camera"),
+    "Shaking calibration parameters": ("shaking_first_frame", "shaking_last_frame", "shaking_max_num_points",
+                                       "shaking_max_num_frames", "shaking_tol_px", "shaking_hold_cam"),
 }
