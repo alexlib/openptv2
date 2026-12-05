@@ -71,7 +71,9 @@ from the YAML — `--tracker`/`--tracking-plugin`, `--direction`,
 `--sequence-plugin`, `--output` (`output.store`; a bare name goes under
 `res/`), the frame range — is written into the YAML before the run, once, by
 the parent process (never by parallel workers). The GUI then opens the YAML as
-the run left it. A YAML that would change but can't be written stops the run;
+the run left it; a GUI that already had it open asks, before it next saves
+it, whether to overwrite the file or reload it. The GUI saves the YAML before
+every run, so a GUI run also follows the file. A YAML that would change but can't be written stops the run;
 run with a copy to keep a file as it is. `--mode`, `--workdir` and the number
 of processes are logged, not written.
 

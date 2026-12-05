@@ -28,6 +28,11 @@ class Paramset:
         self.yaml_path = yaml_path
 
 
+class YamlChangedOnDiskError(RuntimeError):
+    """The YAML changed on disk since it was loaded, and there is no one to ask
+    whether to overwrite it (``Experiment.on_yaml_changed``)."""
+
+
 class Experiment:
     """
     The Experiment class manages parameter sets and experiment configuration.
@@ -43,6 +48,12 @@ class Experiment:
     """
 
     _paramset_cls: type = Paramset
+
+    #: Asked when the active YAML changed on disk since it was loaded and is
+    #: about to be saved: ``on_yaml_changed(path)`` returns ``"overwrite"``,
+    #: ``"reload"`` (drop the unsaved values, take the file's) or ``"cancel"``.
+    #: The GUI sets it to a dialog; None (a script): the save is refused.
+    on_yaml_changed = None
 
     def __init__(self, pm: ParameterManager = None, **traits):
         super().__init__(**traits)
@@ -72,15 +83,38 @@ class Experiment:
                 f"Failed to load parameters from {self.active_params.yaml_path}: {e}"
             )
 
-    def save_active(self):
-        """Save experiment.pm to the active paramset's YAML file (or override path)."""
+    def save_active(self) -> bool:
+        """Save experiment.pm to the active paramset's YAML file (or override path).
+
+        If that file changed on disk since it was loaded (a batch run wrote its
+        overrides into it), it is not silently overwritten
+        (docs/plans/2026-12-04-yaml-source-of-truth.md, decision 12):
+        ``on_yaml_changed`` decides, and without it YamlChangedOnDiskError is
+        raised. Returns True when memory and file now agree by this save, False
+        when nothing was saved (reloaded instead, or cancelled).
+        """
         path = self._override_save_path or (
             self.active_params.yaml_path if self.active_params else None
         )
         if path is None:
-            return
+            return False
+        if self.pm.yaml_path_is(path) and self.pm.changed_on_disk():
+            if self.on_yaml_changed is None:
+                raise YamlChangedOnDiskError(
+                    f"{Path(path).name} changed on disk since it was loaded; reload it, "
+                    "or save to another file, instead of overwriting that change"
+                )
+            choice = self.on_yaml_changed(Path(path))
+            if choice == "reload":
+                self.pm.from_yaml(path)
+                print(f"Parameters reloaded from {path}")
+                return False
+            if choice != "overwrite":
+                print(f"Not saved: {path} changed on disk")
+                return False
         self.pm.to_yaml(path)
         print(f"Parameters saved to {path}")
+        return True
 
     def getParamsetIdx(self, paramset):
         """Get the index of a parameter set"""

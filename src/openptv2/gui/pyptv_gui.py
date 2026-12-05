@@ -1567,6 +1567,8 @@ class MainGUI(HasTraits):
             raise ValueError("yaml_file must be a valid YAML file")
         self.exp_path = yaml_file.parent
         self.exp1 = experiment
+        # a save over a YAML that changed on disk asks first (decision 12)
+        self.exp1.on_yaml_changed = _ask_yaml_changed
         self.plugins = Plugins(experiment=self.exp1)
 
         # Set the active paramset to the provided YAML file
@@ -2261,6 +2263,28 @@ class MainGUI(HasTraits):
         """Save current parameters to YAML"""
         self.exp1.save_active()
         print("Parameters saved")
+
+
+def _ask_yaml_changed(path: Path) -> str:
+    """The question ``Experiment.save_active`` asks when the YAML changed on
+    disk since the GUI loaded it (e.g. a batch run wrote its overrides)."""
+    from pyface.api import CANCEL, YES, confirm
+
+    answer = confirm(
+        None,
+        f"{path.name} changed on disk since the GUI loaded it (a batch run may "
+        "have written into it).\n\n"
+        "Yes: overwrite it with the GUI's values.\n"
+        "No: reload it, dropping the GUI's unsaved changes.\n"
+        "Cancel: neither (nothing is saved, no run starts).",
+        title="Parameter file changed on disk",
+        cancel=True,
+    )
+    if answer == YES:
+        return "overwrite"
+    if answer == CANCEL:
+        return "cancel"
+    return "reload"
 
 
 def printException():

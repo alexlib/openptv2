@@ -8,6 +8,12 @@ from . import legacy_parameters as legacy_params
 from .parameter_models import AllParams
 
 
+def _sha256(path: Path) -> str:
+    import hashlib
+
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 class ParameterManager:
     # .par files whose legacy-params class needs n_img (and nr, for man_ori).
     _N_IMG_PAR_FILES = frozenset(
@@ -58,6 +64,9 @@ class ParameterManager:
         self.num_cams = 0
         self._class_map = self._get_class_map()
         self.plugins_info = {}  # Initialize plugins_info
+        # SHA-256 of the YAML file as loaded or last saved by this manager: the
+        # file changed on disk when it no longer matches (changed_on_disk)
+        self.loaded_sha256 = None
 
     def _get_class_map(self):
         dummy_path = Path(".")
@@ -261,12 +270,29 @@ class ParameterManager:
             data["output"] = output
             self.parameters["output"] = dict(output)
 
-        # import traceback
+        text = yaml.safe_dump(data, default_flow_style=False, sort_keys=False)
+        own = self.yaml_path_is(file_path)
+        if not (file_path.is_file() and file_path.read_text(encoding="utf-8") == text):
+            # saving what the file already says leaves it untouched
+            with file_path.open("w", encoding="utf-8") as f:
+                f.write(text)
+        if own:
+            self.loaded_sha256 = _sha256(file_path)
 
-        with file_path.open("w") as f:
-            print(f"[DEBUG] Writing to {file_path} at step:")
-            # traceback.print_stack(limit=5)
-            yaml.safe_dump(data, f, default_flow_style=False, sort_keys=False)
+    def yaml_path_is(self, file_path) -> bool:
+        """Whether ``file_path`` is the YAML this manager loaded."""
+        own = getattr(self, "yaml_path", None)
+        return own is not None and Path(file_path).resolve() == Path(own).resolve()
+
+    def changed_on_disk(self) -> bool:
+        """Whether the loaded YAML changed on disk since this manager loaded or
+        last saved it (a batch run wrote its overrides into it, another tool
+        saved it): saving now would silently revert that change
+        (docs/plans/2026-12-04-yaml-source-of-truth.md, decision 12)."""
+        path = getattr(self, "yaml_path", None)
+        if path is None or self.loaded_sha256 is None or not Path(path).is_file():
+            return False
+        return _sha256(Path(path)) != self.loaded_sha256
 
     def from_yaml(self, file_path):
         """Load parameters from a YAML file.
@@ -294,6 +320,7 @@ class ParameterManager:
             self.parameters = data
         self.yaml_path = Path(file_path).resolve()
         self.exp_path = self.yaml_path.parent
+        self.loaded_sha256 = _sha256(self.yaml_path)
 
         # A dataset with no manual-orientation seed yet (e.g. a fresh
         # calibration with no prior parameters/ directory) has no man_ori

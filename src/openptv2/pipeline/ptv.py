@@ -832,10 +832,27 @@ def py_determination_proc_c(
     print(f"Saved 3D correspondences for frame {frame} to {store.store_path}")
 
 
+def _save_before_run(exp) -> bool:
+    """The GUI saves the active YAML before every run, so the run follows the
+    file and the run log's hash is the hash of what ran (decision 11). False:
+    not saved (the file changed on disk and was reloaded, or the save was
+    cancelled), so the run doesn't start."""
+    experiment = getattr(exp, "exp1", None)
+    save = getattr(experiment, "save_active", None)
+    if not callable(save):
+        return True
+    if save() is False:
+        print("Run not started: the parameter file was not saved (reloaded or cancelled); run again.")
+        return False
+    return True
+
+
 def run_sequence_plugin(exp) -> None:
     """Load and run the sequence plugin selected in ``exp.plugins.sequence_alg``."""
     from openptv2.plugins import run_sequence_plugin as _run_sequence_plugin
 
+    if not _save_before_run(exp):
+        return
     _run_sequence_plugin(exp.plugins.sequence_alg, exp, source="gui")
 
 
@@ -852,6 +869,8 @@ def run_tracking_plugin(exp) -> None:
     """
     from openptv2.plugins import run_tracking_plugin as _run_tracking_plugin
 
+    if not _save_before_run(exp):
+        return
     selected = None
     pm = getattr(getattr(exp, "plugins", None), "experiment", None)
     pm = getattr(pm, "pm", None)
