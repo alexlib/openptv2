@@ -1,0 +1,328 @@
+"""Truth benchmark for volume self-calibration: a rig whose imaging is known, a calibration that is
+wrong by a chosen number of pixels, and scores of what a method recovers.
+
+    uv run python -m openptv2.vsc.benchmark                          # the in-repo cavity-like rig
+    uv run python -m openptv2.vsc.benchmark --experiment <yaml> --box -12 60 -11 65 -20 20
+
+The truth is :class:`openptv2.synthetic_rig.TruthRig`, an imaging model computed independently of the
+calibration code. The size of a calibration error is its **disparity**: the RMS reprojection residual,
+in pixels, when exact observations of points in the volume are triangulated with the wrong cameras.
+A global shift, rotation or stretch of all cameras together leaves it unchanged, which is why the 3D
+errors are reported separately (as measured, and after the best affine map: the shape of the volume).
+
+Error kinds:
+
+- ``drift``: every camera's position, angles and principal point moved (a camera-parameter error);
+- ``wedge``: the window's two faces are not parallel (no camera parameter represents it exactly);
+- ``warp``: a smooth image distortion with no counterpart in the camera model (a bent window).
+
+Not simulated: overlapping (merged) blobs, pixel locking, particle shape.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import copy
+import io
+import tempfile
+import time
+import warnings
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from openptv2.calibration_consistency import self_calibrate_from_store
+from openptv2.correspondences import match_correspondences_batch_parallel
+from openptv2.loco import pixels_to_flat
+from openptv2.orientation import point_positions
+from openptv2.storage import RunStore
+from openptv2.synthetic_rig import TruthRig, cavity_rig, score_matching
+
+#: kind -> the error sizes (disparity RMS, px) of the standard benchmark
+CASES = {"drift": (0.5, 1.0, 2.0, 5.0), "wedge": (0.5, 1.0), "warp": (0.3,)}
+
+
+@dataclass
+class WarpedRig(TruthRig):
+    """A truth rig whose images carry a smooth distortion the camera model does not have:
+    per camera, a sum of low-frequency waves over the sensor, ``warp_px`` in size."""
+
+    warp_px: float = 0.0
+    warp_seed: int = 0
+
+    def project_cam(self, c: int, pts: np.ndarray) -> np.ndarray:
+        px = super().project_cam(c, pts)
+        if not self.warp_px:
+            return px
+        rng = np.random.default_rng((self.warp_seed, c))
+        uv = px / np.array([self.cpar.imx, self.cpar.imy])
+        shift = np.zeros_like(px)
+        for axis in range(2):
+            for _ in range(3):
+                k = rng.uniform(0.7, 1.8, 2) * rng.choice((-1.0, 1.0), 2) * np.pi
+                shift[:, axis] += np.sin(uv @ k + rng.uniform(0, 2 * np.pi))
+        return np.asarray(px + self.warp_px * shift / np.sqrt(1.5))  # three waves: RMS about warp_px per axis
+
+
+@dataclass
+class Setup:
+    """The rig, the measured volume and the recording to imitate."""
+
+    rig: TruthRig
+    vpar: Any
+    box: np.ndarray  # (3, 2): low and high of x, y, z [mm]
+    particles: int = 900
+    noise_px: float = 0.15
+    detect_prob: float = 0.88
+    spurious: float = 0.05  # extra blobs that belong to no particle, as a share of the particles
+    frames: int = 8
+    name: str = "rig"
+
+
+def cavity_setup(**kw: Any) -> Setup:
+    rig = cavity_rig()
+    return Setup(rig, rig.vpar, np.array([[-30.0, 30.0]] * 3), name="cavity-like rig", **kw)
+
+
+def experiment_setup(yaml_file: str | Path, box: np.ndarray, **kw: Any) -> Setup:
+    """The truth rig built from an experiment's calibration (read only), imitating its recording."""
+    from openptv2.recorrespond import load_parameters
+
+    cpar, vpar, cals, _ = load_parameters(Path(yaml_file))
+    rig = TruthRig.from_cals(cals, cpar)
+    rig.cpar, rig.vpar = cpar, vpar
+    return Setup(rig, vpar, np.asarray(box, float).reshape(3, 2), name=Path(yaml_file).parent.name, **kw)
+
+
+def volume_points(setup: Setup, n: int, seed: int) -> np.ndarray:
+    return np.random.default_rng(seed).uniform(setup.box[:, 0], setup.box[:, 1], (n, 3))
+
+
+def triangulate(px: np.ndarray, cals: list, cpar: Any, vpar: Any) -> np.ndarray:
+    flat = np.stack([pixels_to_flat(px[:, c], cals[c], cpar) for c in range(len(cals))], axis=1)
+    return np.asarray(point_positions(flat, cpar, cals, vpar, method="lsq")[0], float)
+
+
+@dataclass
+class Geometry:
+    disparity_px: float  # RMS reprojection residual of exact observations
+    err3d_um: float  # RMS 3D error as measured
+    shape_um: float  # RMS 3D error after the best affine map
+
+
+def geometry(truth: TruthRig, cals: list, setup: Setup, n: int = 3000) -> Geometry:
+    """How wrong the cameras ``cals`` are, from exact observations of the truth (no noise)."""
+    pts = volume_points(setup, n, seed=123)
+    px = truth.project(pts)
+    ok = np.isfinite(px).all(axis=(1, 2))
+    pts, px = pts[ok], px[ok]
+    cpar = setup.rig.cpar
+    found = triangulate(px, cals, cpar, setup.vpar)
+    exact = TruthRig.from_cals(cals, cpar)
+    exact.cpar = cpar
+    back = np.stack([exact.project_cam(c, found) for c in range(len(cals))], axis=1)
+    disparity = float(np.sqrt(np.nanmean(np.sum((back - px) ** 2, axis=2))))
+    design = np.c_[found, np.ones(len(found))]
+    coef = np.linalg.lstsq(design, pts, rcond=None)[0]
+    return Geometry(disparity, 1e3 * float(np.sqrt(np.mean(np.sum((found - pts) ** 2, axis=1)))),
+                    1e3 * float(np.sqrt(np.mean(np.sum((design @ coef - pts) ** 2, axis=1)))))
+
+
+@dataclass
+class Case:
+    kind: str
+    target_px: float
+    truth: TruthRig
+    model: list  # the (wrong) calibration a method starts from
+
+
+def _drifted(cals: list, scale: float, seed: int) -> list:
+    rng = np.random.default_rng(seed)
+    out = [copy.deepcopy(c) for c in cals]
+    for cal in out:
+        cal.set_pos(cal.get_pos() + rng.normal(0, 0.15, 3) * scale)
+        cal.set_angles(cal.get_angles() + rng.normal(0, 2e-4, 3) * scale)
+        cal.int_par.xh += rng.normal(0, 0.003) * scale
+        cal.int_par.yh += rng.normal(0, 0.003) * scale
+        cal.invalidate_mmlut()
+    return out
+
+
+def _case_at(setup: Setup, kind: str, scale: float, seed: int) -> tuple[TruthRig, list]:
+    nominal = [copy.deepcopy(c) for c in setup.rig.cals]
+    if kind == "drift":
+        return setup.rig, _drifted(nominal, scale, seed)
+    if kind == "wedge":
+        rng = np.random.default_rng(seed)
+        tilts = [tuple(rng.normal(0, 1e-3, 2) * scale) for _ in nominal]
+        return setup.rig.with_(tilt_front=tilts), nominal
+    if kind == "warp":
+        base = setup.rig
+        warped = WarpedRig(**{k: getattr(base, k) for k in TruthRig.__dataclass_fields__}, warp_px=scale, warp_seed=seed)
+        return warped, nominal
+    raise ValueError(f"unknown error kind {kind!r}")
+
+
+def make_case(setup: Setup, kind: str, target_px: float, seed: int = 3) -> Case:
+    """A case of ``kind`` whose disparity is ``target_px`` (found by bisection on the size of the error)."""
+    low, high = 0.0, 1.0
+    for _ in range(40):
+        if geometry(*_case_at(setup, kind, high, seed), setup, n=300).disparity_px >= target_px:
+            break
+        high *= 2.0
+    else:
+        raise ValueError(f"{kind}: cannot reach {target_px} px")
+    for _ in range(18):
+        mid = 0.5 * (low + high)
+        if geometry(*_case_at(setup, kind, mid, seed), setup, n=300).disparity_px < target_px:
+            low = mid
+        else:
+            high = mid
+    truth, model = _case_at(setup, kind, high, seed)
+    return Case(kind, target_px, truth, model)
+
+
+def record(setup: Setup, truth: TruthRig, path: Path, seed: int = 1) -> dict:
+    """A run store of noisy blobs seen by ``truth``; returns ``{frame: true positions}``. A blob's
+    target number is its particle's index (negative: a spurious blob)."""
+    rng = np.random.default_rng(seed)
+    store = RunStore(str(path), mode="a")
+    positions = {}
+    for frame in range(1, setup.frames + 1):
+        pts = volume_points(setup, setup.particles, seed=1000 * seed + frame)
+        px = truth.observe(pts, setup.noise_px, rng)
+        seen = np.isfinite(px[:, :, 0]) & (rng.random((len(pts), len(truth.cals))) < setup.detect_prob)
+        for c in range(len(truth.cals)):
+            rows = np.flatnonzero(seen[:, c])
+            extra = int(setup.spurious * setup.particles)
+            targets = np.zeros((len(rows) + extra, 8))
+            targets[: len(rows), 0] = rows
+            targets[len(rows):, 0] = -1 - (np.arange(extra) + c * extra)
+            targets[: len(rows), 1:3] = px[rows, c]
+            targets[len(rows):, 1:3] = rng.uniform(0, [truth.cpar.imx, truth.cpar.imy], (extra, 2))
+            targets[:, 3:] = (9, 3, 3, 400, -1)
+            store.write_targets(c, frame, targets[np.argsort(targets[:, 2], kind="stable")])
+        positions[frame] = pts
+    return positions
+
+
+def match(setup: Setup, cals: list, path: Path, positions: dict) -> dict:
+    """Match the blobs of ``path`` with ``cals`` (stored); the truth-based scores."""
+    frames = list(positions)
+    match_correspondences_batch_parallel(frames=frames, cpar=setup.rig.cpar, cals=list(cals), vpar=setup.vpar,
+                                         zarr_store_path=str(path), n_workers=1, write_to_store=True)
+    return score_matching(RunStore(str(path), mode="r"), frames, positions, n_cams=len(cals))
+
+
+@dataclass
+class Score:
+    method: str
+    geometry: Geometry
+    recall: float  # share of the particles seen by all cameras that are matched right
+    ghosts: float  # share of the 4-camera matches that are wrong
+    seconds: float = 0.0
+    note: str = ""
+    cals: list = field(default_factory=list, repr=False)
+
+
+def baseline(setup: Setup, cals: list, path: Path, positions: dict, rounds: int, forced: bool) -> tuple[list, str]:
+    """openptv2's tracer self-calibration as it is today: match, fit, up to ``rounds`` times. ``forced``:
+    take the new cameras even when its own acceptance test declines them (what the fit can do at best)."""
+    taken, note = 0, ""
+    for _ in range(rounds):
+        match(setup, cals, path, positions)
+        result = self_calibrate_from_store(RunStore(str(path), mode="r"), list(positions), cals, setup.rig.cpar,
+                                           setup.vpar, max_nfev=120)
+        if not (result.accepted or forced):
+            note = result.message
+            break
+        if result.n_fit == 0:  # nothing to fit on: matching found too little
+            note = result.message
+            break
+        cals, taken = result.cals, taken + 1
+    return cals, f"{taken} update(s)" + (f"; stopped: {note[:70]}" if note else "")
+
+
+def evaluate(setup: Setup, case: Case, folder: Path, methods: dict) -> list[Score]:
+    """Score the starting cameras and every method (name -> ``f(setup, cals, path, positions) -> (cals, note)``)."""
+    path = folder / f"{case.kind}_{case.target_px:g}.zarr"
+    positions = record(setup, case.truth, path)
+    scores = []
+    for name, method in {"start": None, **methods}.items():
+        began = time.perf_counter()
+        cals, note = (case.model, "") if method is None else method(setup, case.model, path, positions)
+        seconds = time.perf_counter() - began
+        found = match(setup, cals, path, positions)
+        scores.append(Score(name, geometry(case.truth, cals, setup), found["recall"], found["ghost_share"],
+                            seconds, note, cals))
+    return scores
+
+
+BASELINES = {
+    "selfcal": lambda s, c, p, t: baseline(s, c, p, t, rounds=3, forced=False),
+    "selfcal forced": lambda s, c, p, t: baseline(s, c, p, t, rounds=3, forced=True),
+}
+
+
+def table(setup: Setup, results: list) -> str:
+    lines = [
+        f"## {setup.name}", "",
+        f"{setup.particles} particles per frame, {setup.frames} frames, centre noise {setup.noise_px} px, "
+        f"detection probability {setup.detect_prob}, {100 * setup.spurious:g} % spurious blobs.", "",
+        "| error | method | disparity px | 3D error um | shape error um | right matches | ghost share | time s | note |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for case, scores in results:
+        for s in scores:
+            g = s.geometry
+            lines.append(f"| {case.kind} {case.target_px:g} px | {s.method} | {g.disparity_px:.3f} | {g.err3d_um:.1f} | "
+                         f"{g.shape_um:.1f} | {100 * s.recall:.1f} % | {100 * s.ghosts:.1f} % | {s.seconds:.0f} | {s.note} |")
+    return "\n".join(lines)
+
+
+def run(setup: Setup, cases: dict | None = None, methods: dict | None = None, progress: bool = False) -> str:
+    results = []
+    with tempfile.TemporaryDirectory() as folder:
+        exact = Case("none", 0.0, setup.rig, [copy.deepcopy(c) for c in setup.rig.cals])
+        wanted = [(k, size) for k, sizes in (cases or CASES).items() for size in sizes]
+        todo: list[Case | tuple[str, float]] = [exact, *wanted]
+        for item in todo:
+            with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+                warnings.simplefilter("ignore")
+                case = item if isinstance(item, Case) else make_case(setup, item[0], item[1])
+                chosen = {} if case.kind == "none" else (BASELINES if methods is None else methods)
+                results.append((case, evaluate(setup, case, Path(folder), chosen)))
+            if progress:
+                print(table(setup, results[-1:]).split("|---|---|---|---|---|---|---|---|---|\n")[-1], flush=True)
+    return table(setup, results)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.add_argument("--experiment", help="parameter file whose calibration and volume to imitate")
+    parser.add_argument("--box", type=float, nargs=6, help="measured volume: xmin xmax ymin ymax zmin zmax [mm]")
+    parser.add_argument("--particles", type=int)
+    parser.add_argument("--frames", type=int, default=8)
+    parser.add_argument("--noise", type=float, default=0.15)
+    parser.add_argument("--out", help="write the table to this file")
+    args = parser.parse_args(argv)
+    extra: dict[str, Any] = {"frames": args.frames, "noise_px": args.noise}
+    if args.particles:
+        extra["particles"] = args.particles
+    if args.experiment:
+        if not args.box:
+            parser.error("--experiment needs --box")
+        setup = experiment_setup(args.experiment, np.array(args.box), **extra)
+    else:
+        setup = cavity_setup(**extra)
+    text = run(setup, progress=True)
+    print(text)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

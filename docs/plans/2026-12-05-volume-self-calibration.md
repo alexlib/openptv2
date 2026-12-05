@@ -119,3 +119,47 @@ Technol., doi:10.1088/1361-6501/aacd45. Discetti and Astarita (2014) Meas. Sci. 
 Liberzon and Shnapp (2025) doi:10.1088/1361-6501/adc6a2 (calibration methods for PTV). Apart from
 what is stated above, these are cited from the input summary and a web search; their full texts were
 not read.
+
+## Step 0 results: today's self-calibration against the truth (2026-12-05)
+
+`uv run python -m openptv2.vsc.benchmark` (module `openptv2.vsc.benchmark`). 8 frames, centre noise
+0.15 px, detection probability 0.88, 5 % spurious blobs; merged blobs and pixel locking are not
+simulated. "Disparity" is measured with exact observations, so it is the systematic error only.
+"Forced" takes the fitted cameras even when the method's own acceptance test declines; up to three
+match-and-fit rounds.
+
+wp2 geometry and recording (512 px views, `eps0` 0.02 mm, about 1 px; 1500 particles; the rig is
+built from the experiment's calibration with `--experiment ... --box -12 60 -11 65 -20 20`):
+
+| error | disparity px: start → selfcal → forced | right matches: start → forced | 3D error um: start → forced | shape um: start → forced |
+|---|---|---|---|---|
+| drift 0.5 px | 0.50 → 0.056 → 0.007 | 54 → 99 % | 134 → 81 | 0.5 → 3 |
+| drift 1, 2, 5 px | unchanged: 7-12 usable points | 0 % | | |
+| wedge 0.5 px | 0.50 → 0.026 → 0.026 | 33 → 99 % | 175 → **1883** | 6 → **56** |
+| wedge 1 px | unchanged: 130 usable points | 2 % | | |
+| warp 0.3 px | 0.30 → **0.15** → **0.14** | 87 → 97 % | 206 → **11520** | 109 → 159 |
+
+In-repo cavity rig (1280 × 1024, `eps0` 0.04 mm, about 3 px; 900 particles):
+
+| error | disparity px: start → selfcal → forced | right matches: start → forced | 3D error um: start → forced | shape um: start → forced |
+|---|---|---|---|---|
+| drift 0.5 px | 0.50 → 0.50 (declined) → 0.010 | 96 → 99.9 % | 144 → 68 | 3 → 2 |
+| drift 1 px | 1.00 → 0.010 → 0.010 | 85 → 99.9 % | 289 → 94 | 5 → 2 |
+| drift 2 px | 2.00 → 0.79 → 0.79 | 0 → 88 % | 578 → 221 | 10 → 31 |
+| drift 5 px | unchanged: 144 usable points | 0 % | | |
+| wedge 0.5 px | 0.50 → 0.50 (declined) → 0.014 | 98 → 99.8 % | 121 → 44 | 8 → 8 |
+| wedge 1 px | 1.00 → 0.021 → 0.021 | 92 → 99.8 % | 243 → 148 | 16 → 14 |
+| warp 0.3 px | 0.31 → 0.31 (declined) → 0.14 | 99 → 99.6 % | 170 → 227 | 55 → 109 |
+
+What this says:
+
+1. **Capture range is the gap.** Today's method works only while matching works: up to about half of
+   the epipolar band. On wp2 it cannot start at 1 px. Steps 1 and 2 address this.
+2. **Where it starts, it is already accurate** for camera-parameter errors, and for a wedged window:
+   0.007-0.026 px systematic disparity.
+3. **A smooth distortion stays at 0.14 px** on both rigs: the camera parameters cannot represent it.
+   This is the first evidence for correction B.
+4. **A small disparity can hide a large 3D error.** On wp2 the fits that fixed the disparity moved
+   the volume by 2 mm (wedge) and 11 mm (warp). The gauge condition and anchors are not optional.
+5. The acceptance test declines good fits for a handful of matches ("0.0 % fewer 4-camera matches")
+   on the cavity rig at 0.5 px; the loop of step 2 needs a tolerance there.
