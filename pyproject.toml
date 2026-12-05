@@ -76,8 +76,8 @@ gui = [
     "flowtracks[legacy-io]>=1.7.0",
     "imagecodecs>=2023.1.23",
 ]
-# Background-removal preprocessing (openptv2.plugins.rembg_sequence /
-# rembg_contour_sequence). Not a core dependency: pulls in onnxruntime and
+# Background-removal preprocessing (openptv2.plugins.rembg_detection /
+# rembg_contour_detection). Not a core dependency: pulls in onnxruntime and
 # downloads a model on first use.
 rembg = [
     "rembg>=2.0.0",
@@ -317,11 +317,7 @@ module = "openptv2.plugins._assignment"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = "openptv2.plugins.contour_sequence"
-disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
-module = "openptv2.plugins.default_sequence"
+module = "openptv2.plugins.contour_detection"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
@@ -341,11 +337,11 @@ module = "openptv2.plugins._nearest_hungarian"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = "openptv2.plugins.rembg_contour_sequence"
+module = "openptv2.plugins.rembg_contour_detection"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = "openptv2.plugins.rembg_sequence"
+module = "openptv2.plugins.rembg_detection"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]

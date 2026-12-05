@@ -181,15 +181,15 @@ def test_a_batch_run_is_one_logged_run_and_the_store_record_points_at_it(tmp_pat
     log = read_run_log(work)
     assert [ln["event"] for ln in log] == ["started", "finished"]
     started, finished = log
-    assert started["source"] == "batch" and started["steps"] == ["sequence", "tracking"]
+    assert started["source"] == "batch" and started["steps"] == ["detection", "correspondence", "tracking"]
     assert started["frames"] == [10000, 10002] and started["yaml_sha256"] == _sha(y)
     assert started["execution"]["mode"] == "both"
-    assert [s["stage"] for s in finished["stages"]] == ["sequence", "tracking"]
+    assert [s["stage"] for s in finished["stages"]] == ["detection", "correspondence", "tracking"]
     assert all(v is not None for v in started["inputs"]["calibration"].values())
     assert {im["count"] for im in started["inputs"]["images"]} == {3}
 
     records = RunStore(work / "res" / "run.zarr", mode="r").read_plugin_runs()
-    assert [r["run_id"] for r in records] == [started["run_id"]] * 2
+    assert [r["run_id"] for r in records] == [started["run_id"]] * 3
     assert records[0]["inputs"] == started["inputs"]
 
 
@@ -199,16 +199,16 @@ def test_a_failing_batch_run_is_logged_as_failed(tmp_path):
     work = _cavity(tmp_path)
     (work / "plugins").mkdir()
     (work / "plugins" / "boom.py").write_text(
-        "class Sequence:\n"
+        "class Detection:\n"
         "    def __init__(self, ptv=None, exp=None):\n"
         "        pass\n"
-        "    def do_sequence(self):\n"
+        "    def do_detection(self):\n"
         "        raise RuntimeError('camera 3 is dark')\n"
     )
     with pytest.raises(ProcessingError):
-        _quiet(run_batch, work / "parameters_Run1.yaml", 10000, 10001, mode="sequence", sequence_plugin="boom")
+        _quiet(run_batch, work / "parameters_Run1.yaml", 10000, 10001, mode="detect", detection_plugin="boom")
     started, failed = read_run_log(work)
-    assert started["plugins"]["sequence"] == "boom"
+    assert started["plugins"]["detection"] == "boom"
     assert failed["event"] == "failed" and "camera 3 is dark" in failed["error"]
 
 
@@ -230,37 +230,45 @@ def test_a_gui_action_is_logged_as_gui(tmp_path, monkeypatch):
     y = _experiment(tmp_path)
     (tmp_path / "plugins").mkdir()
     (tmp_path / "plugins" / "noop.py").write_text(
-        "class Sequence:\n"
+        "class Detection:\n"
         "    def __init__(self, ptv=None, exp=None):\n"
         "        pass\n"
-        "    def do_sequence(self):\n"
+        "    def do_detection(self):\n"
+        "        pass\n"
+        "class Correspondence:\n"
+        "    reads = ()\n"
+        "    def __init__(self, ptv=None, exp=None):\n"
+        "        pass\n"
+        "    def do_correspondence(self):\n"
         "        pass\n"
     )
     monkeypatch.chdir(tmp_path)
     pm = ParameterManager()
     pm.from_yaml(y)
-    pm.parameters.setdefault("plugins", {})["selected_sequence"] = "noop"  # as the Sequence tab saves it
+    pm.parameters.setdefault("plugins", {})["selected_detection"] = "noop"  # as the Sequence tab saves it
+    pm.parameters["plugins"]["selected_correspondence"] = "noop"
     exp = SimpleNamespace(pm=pm, exp_path=str(tmp_path))
     _quiet(ptv.run_sequence_plugin, exp)
     started, finished = read_run_log(tmp_path)
-    assert started["source"] == "gui" and started["plugins"] == {"sequence": "noop"}
+    assert started["source"] == "gui" and started["plugins"] == {"detection": "noop", "correspondence": "noop"}
+    assert [s["stage"] for s in finished["stages"] if s["stage"] != "clear_stale"] == ["detection", "correspondence"]
     assert finished["stages"][0]["plugin"] == "noop"
 
 
 def test_a_script_run_through_the_loader_is_logged(tmp_path, monkeypatch):
     from openptv2.config.parameter_manager import ParameterManager
-    from openptv2.plugins import run_sequence_plugin
+    from openptv2.plugins import run_stage_plugin
 
     y = _experiment(tmp_path)
     (tmp_path / "plugins").mkdir()
     (tmp_path / "plugins" / "noop.py").write_text(
-        "class Sequence:\n    def __init__(self, ptv=None, exp=None):\n        pass\n"
-        "    def do_sequence(self):\n        pass\n"
+        "class Detection:\n    def __init__(self, ptv=None, exp=None):\n        pass\n"
+        "    def do_detection(self):\n        pass\n"
     )
     monkeypatch.chdir(tmp_path)
     pm = ParameterManager()
     pm.from_yaml(y)
-    _quiet(run_sequence_plugin, "noop", SimpleNamespace(pm=pm, exp_path=str(tmp_path)))
+    _quiet(run_stage_plugin, "detection", "noop", SimpleNamespace(pm=pm, exp_path=str(tmp_path)))
     assert [(ln["event"], ln.get("source")) for ln in read_run_log(tmp_path)] == [
         ("started", "library"), ("finished", None)
     ]
@@ -276,7 +284,7 @@ def test_an_unknown_plugin_is_not_a_run(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     pm = ParameterManager()
     pm.from_yaml(y)
-    pm.parameters.setdefault("plugins", {})["selected_sequence"] = "nope"  # as the Sequence tab saves it
+    pm.parameters.setdefault("plugins", {})["selected_detection"] = "nope"  # as the Sequence tab saves it
     exp = SimpleNamespace(pm=pm, exp_path=str(tmp_path))
     with pytest.raises(PluginError):
         ptv.run_sequence_plugin(exp)
@@ -286,13 +294,13 @@ def test_an_unknown_plugin_is_not_a_run(tmp_path, monkeypatch):
 def test_a_run_that_follows_no_yaml_file_is_not_logged(tmp_path, monkeypatch):
     """A script's in-memory experiment: nothing to tie the run to, and no log
     file dropped into whatever folder the script runs from."""
-    from openptv2.plugins import run_sequence_plugin
+    from openptv2.plugins import run_stage_plugin
 
     (tmp_path / "plugins").mkdir()
     (tmp_path / "plugins" / "noop.py").write_text(
-        "class Sequence:\n    def __init__(self, ptv=None, exp=None):\n        pass\n"
-        "    def do_sequence(self):\n        pass\n"
+        "class Detection:\n    def __init__(self, ptv=None, exp=None):\n        pass\n"
+        "    def do_detection(self):\n        pass\n"
     )
     monkeypatch.chdir(tmp_path)
-    _quiet(run_sequence_plugin, "noop", SimpleNamespace(exp_path=str(tmp_path)))
+    _quiet(run_stage_plugin, "detection", "noop", SimpleNamespace(exp_path=str(tmp_path)))
     assert not (tmp_path / LOG_NAME).exists()

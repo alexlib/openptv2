@@ -64,8 +64,9 @@ def test_a_sequence_run_clears_the_tracking_results(tmp_path):
     assert store.linkage_names() == []
     assert not store.has_aligned_positions()
     assert not store.has_unified_table() and not list(store.root["trajectories"].keys())
-    (cleared,) = _cleared(work)
-    assert {"linkage/ptv_is", "linkage/other_tracker", "correspondences_aligned"} <= set(cleared["cleared"])
+    cleared = {name for entry in _cleared(work) for name in entry["cleared"]}
+    # tracking results, and the matching of the frames whose particles are detected again
+    assert {"linkage/ptv_is", "linkage/other_tracker", "correspondences_aligned", "correspondences"} <= cleared
 
 
 def test_a_tracking_run_clears_its_own_linkage_only(tmp_path):

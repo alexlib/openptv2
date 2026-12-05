@@ -8,7 +8,7 @@ The example rig specifics (folders, camera groups, shards, barrel geometry).
 
 | step | generic code | the example rig script | settings (parameter file of the rig) |
 |---|---|---|---|
-| 1. bubble detection + correspondences | `openptv2-batch --mode sequence`, plugin `bubble_sequence` | — | `bubble_detection:`, `background:`, `criteria:` |
+| 1. bubble detection + correspondences | `openptv2-batch --mode sequence`, detection `bubble` | — | `bubble_detection:`, `background:`, `criteria:` |
 | 2. re-correspondence with the current calibration, from the stored detections | `openptv2.recorrespond` (`load_parameters`, `stored_frames`, `correspond_frame`, `write_store`) | `correspond_fulldiam.py` (one process per shard) | `ptv:`, `criteria:`, `cal_ori:` |
 | 3. tracking | `openptv2.plugins.two_phase_tracking.track_store` (what the `two_phase` plugin runs) | `assemble_track.py` (merges the shards into `res/run_fulldiam.zarr`) | `track:` |
 | 4. cleaning | `openptv2.storage.linkage_arrays.read_linkage_arrays`, `openptv2.reconnect.reconnect_pieces`, then `flowtracks.clean.clean_trajectories` (postptv) | `build_postptv_clean.py` | `postptv_clean:` (every value printed with its source) |

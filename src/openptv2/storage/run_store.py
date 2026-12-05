@@ -180,7 +180,7 @@ def seed_store(source: Union[str, Path], target: Union[str, Path]) -> dict:
         runs = [dict(r, from_input_store=str(source)) for r in meta.attrs.get("plugin_runs", [])]
         seeded = {
             "store": str(source),
-            "sequence_runs": [r.get("run_id") for r in runs if r.get("stage") == "sequence"],
+            "sequence_runs": [r.get("run_id") for r in runs if r.get("stage") in ("sequence", "correspondence")],
         }
         meta.attrs.update({"plugin_runs": runs, "sealed": False, "source_hash": None, "seeded_from": seeded})
         del copy
@@ -1116,6 +1116,23 @@ class RunStore:
         if key in self.root:
             del self.root[key]
             self._mark_unsealed()
+
+    def clear_matching(self, frames: Any) -> list[str]:
+        """Remove the correspondences (and ray miss) of ``frames``: new detections make them stale.
+        Returns the groups something was removed from."""
+        cleared = []
+        for group in ("correspondences", "rcm"):
+            if group not in self.root:
+                continue
+            keys = [k for k in (_frame_key(f) for f in frames) if k in self.root[group]]
+            for key in keys:
+                del self.root[group][key]
+            if keys:
+                cleared.append(group)
+        if cleared:
+            self._clean = {k: v for k, v in self._clean.items() if k[0] != "c"}
+            self.root["meta"].attrs.update({"sealed": False, "source_hash": None})
+        return cleared
 
     def clear_tracking_results(self) -> list[str]:
         """Remove everything tracking derived from the correspondences: every

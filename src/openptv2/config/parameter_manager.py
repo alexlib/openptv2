@@ -5,7 +5,12 @@ import yaml
 from openptv2.plugins import discover_available_plugins as scan_plugins_dir
 
 from . import legacy_parameters as legacy_params
-from .parameter_models import AllParams, splitter_warning, validate_yaml
+from .parameter_models import (
+    AllParams,
+    migrate_sequence_selection,
+    splitter_warning,
+    validate_yaml,
+)
 
 
 def _sha256(path: Path) -> str:
@@ -196,6 +201,7 @@ class ParameterManager:
 
         # Plugins — always use scan_plugins_dir (handles missing dir gracefully)
         self.parameters["plugins"] = scan_plugins_dir(dir_path.parent / "plugins")
+        migrate_sequence_selection(self.parameters)
 
         self._validate_warn(dir_path)
 
@@ -236,7 +242,8 @@ class ParameterManager:
         if isinstance(out.get("plugins"), dict):
             out["plugins"] = {
                 "selected_tracking": out["plugins"].get("selected_tracking", "default"),
-                "selected_sequence": out["plugins"].get("selected_sequence", "default"),
+                **{key: out["plugins"][key] for key in
+                   ("selected_detection", "selected_correspondence", "selected_sequence") if key in out["plugins"]},
             }
 
         def convert(obj):
@@ -304,6 +311,7 @@ class ParameterManager:
 
         model = validate_yaml(data, file_path)
         self.parameters = model.model_dump(exclude_unset=True)
+        migrate_sequence_selection(self.parameters)
         self.num_cams = model.num_cams
         self.yaml_path = Path(file_path).resolve()
         self.exp_path = self.yaml_path.parent

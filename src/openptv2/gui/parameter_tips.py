@@ -63,8 +63,6 @@ MAIN_TIPS: dict[str, tuple[str, str]] = {
                    "(walls, reflections that never move)."),
     "Base_Name_Mask": ("masking.mask_base_name", "The background images, with %d for the camera number "
                        "(e.g. img/background_%d.tif)."),
-    "Existing_Target": ("pft_version.Existing_Target", "Read the detections from existing *_targets files instead "
-                        "of detecting again (e.g. targets made by another program)."),
     "HighPass": ("ptv.hp_flag", "Remove slow brightness changes (uneven light) before detection. On for most "
                  "images; off if the background is already black."),
     "Negative": ("ptv.negative", "The particles are dark on a bright background: invert the images first."),
@@ -267,7 +265,7 @@ MAIN_TABS: dict[str, tuple[str, ...]] = {
     "Refractive Indices": ("Refr_Air", "Refr_Glass", "Refr_Water", "Thick_Glass"),
     "Particle recognition": ("Gray_Tresh_1", "Gray_Tresh_2", "Gray_Tresh_3", "Gray_Tresh_4", "Min_Npix", "Max_Npix",
                              "Min_Npix_x", "Max_Npix_x", "Min_Npix_y", "Max_Npix_y", "Sum_Grey", "Tol_Disc",
-                             "Size_Cross", "Subtr_Mask", "Base_Name_Mask", "Existing_Target", "HighPass", "HighPass_Size",
+                             "Size_Cross", "Subtr_Mask", "Base_Name_Mask", "HighPass", "HighPass_Size",
                              "Negative"),
     "Sequence": ("Seq_First", "Seq_Last", "Basename_1_Seq", "Basename_2_Seq", "Basename_3_Seq", "Basename_4_Seq",
                  "Parallel_Preprocess", "Num_Workers", "Result_Store"),

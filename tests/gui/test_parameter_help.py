@@ -30,7 +30,7 @@ from openptv2.gui.parameter_gui import (  # noqa: E402
 )
 from openptv2.gui.parameter_tips import CAL_TABS, CAL_TIPS, MAIN_TABS, MAIN_TIPS  # noqa: E402
 from openptv2.gui.params_form import ParamsForm  # noqa: E402
-from openptv2.plugins.loader import sequence_methods, tracking_methods  # noqa: E402
+from openptv2.plugins.loader import stage_methods, tracking_methods  # noqa: E402
 from openptv2.plugins.params import field_specs  # noqa: E402
 from openptv2.tracking_setup import TRACKER_LIMITS_NOTES, TRACKERS, TrackingLimits  # noqa: E402
 
@@ -52,7 +52,7 @@ def _items(group) -> list[str]:
 
 def test_every_field_of_main_parameters_has_a_tip():
     view = Main_Params.class_trait_view("Main_Params_View")
-    shown = {n for n in _items(view.content) if n and not n.startswith("sequence_") and n != "splitter_note"}
+    shown = {n for n in _items(view.content) if n and not n.startswith(("detection_", "correspondence_")) and n != "splitter_note"}
     assert shown == set(MAIN_TIPS), f"no tip: {shown - set(MAIN_TIPS)}; tip for a field not shown: {set(MAIN_TIPS) - shown}"
     assert {n for names in MAIN_TABS.values() for n in names} == set(MAIN_TIPS)
     traits = Main_Params.class_traits()
@@ -85,7 +85,8 @@ def test_the_pickers_have_tips():
     tips = {i.name: i.tooltip for i in items(view.content)}
     assert "track.tracker" in tips["tracker"] and "track.direction" in tips["direction"]
     main = {i.name: i.tooltip for i in items(Main_Params.class_trait_view("Main_Params_View").content)}
-    assert "plugins.selected_sequence" in " ".join(main["sequence_method"].split())
+    for stage in ("detection", "correspondence"):
+        assert f"plugins.selected_{stage}" in " ".join(main[f"{stage}_method"].split())
 
 
 def test_the_calibration_splitter_switch_is_saved_from_the_dialog(tmp_path):
@@ -101,7 +102,8 @@ def test_the_calibration_splitter_switch_is_saved_from_the_dialog(tmp_path):
 def _all_models():
     models = [("search box", TrackingLimits)]
     models += [(n, m.model) for n, m in tracking_methods(None).items() if m.model is not None]
-    models += [(n, m.model) for n, m in sequence_methods(None).items() if m.model is not None]
+    models += [(n, m.model) for stage in ("detection", "correspondence")
+               for n, m in stage_methods(stage, None).items() if m.model is not None]
     return models
 
 

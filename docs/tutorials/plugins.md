@@ -17,18 +17,29 @@ pipeline.
 
 Shipped in `src/openptv2/plugins/`:
 
-| Name | Kind | What it does |
-| --- | --- | --- |
-| `default` | sequence | The standard sequence: detection, matching across cameras, 3D positions. Always available, cannot be shadowed. Splits four-view splitter images when `ptv.splitter` is on (see the [4-view splitter tutorial](four_view_splitter/README.md)). |
-| `two_phase`, `trackcorr`, `fast_3d` | tracking | The three trackers ([trackers](../trackers.md)); `default` means the YAML's `track.tracker`. |
-| `bubble_sequence` | sequence | Faint bubbles and glare points: local-contrast detection, glare spots merged. Options in `bubble_detection:`. |
-| `contour_sequence` | sequence | Masks each frame to its largest smooth contour before detection. |
-| `rembg_sequence` | sequence | Removes the background with [rembg](https://github.com/danielgatis/rembg) before detection. Requires `pip install openptv2[rembg]`. |
-| `rembg_contour_sequence` | sequence | Like `rembg_sequence`, but also tracks the mask area per frame and writes `res/mask_areas.csv`. Requires `openptv2[rembg]`. |
+A run has three stages, and each is a plugin you can swap. Only the run store passes between them:
 
-Retired names that still run: `splitter_sequence` runs `default` (it needs
-`ptv.splitter: true`), `splitter_tracking` runs `fast_3d`, `bubble` and
-`bubble_detection` run `bubble_sequence`. They are not offered in the GUI.
+| Stage | Reads | Writes |
+|---|---|---|
+| detection | the images | particles (targets) per camera and frame |
+| correspondence | the targets | matched points, 3D positions, ray miss distances |
+| tracking | the above | trajectories (linkage) |
+
+| Name | Stage | What it does |
+| --- | --- | --- |
+| `default` | detection | Threshold and size limits. Splits four-view splitter images when `ptv.splitter` is on (see the [4-view splitter tutorial](four_view_splitter/README.md)). |
+| `bubble` | detection | Faint bubbles and glare points: local contrast, glare spots merged. Options in `bubble_detection:`. |
+| `contour` | detection | Masks each frame to its largest smooth contour first. |
+| `rembg`, `rembg_contour` | detection | Removes the background with [rembg](https://github.com/danielgatis/rembg) first; `rembg_contour` also writes the mask area per frame to `res/mask_areas.csv`. Requires `openptv2[rembg]`. |
+| `existing` | detection | Detects nothing: match the particles already in the store. |
+| `default` | correspondence | Epipolar matching with the `.ori` cameras and triangulation (`ptv.triangulation`, `ptv.shared_pass`, `ptv.light_check`). |
+| `two_phase`, `trackcorr`, `fast_3d` | tracking | The three trackers ([trackers](../trackers.md)); `default` means the YAML's `track.tracker`. |
+
+Old YAMLs are translated: `plugins.selected_sequence` becomes `selected_detection` (all old
+sequence methods used the standard matching; `bubble_sequence` → `bubble`, and so on) and
+`pft_version.Existing_Target: 1` becomes `selected_detection: existing`. The next save writes the
+new keys. Since the other methods now go through the standard correspondence, they honour your
+triangulation, shared-blob pass, light check and trajectory region, which their own copies ignored.
 
 ## Selecting a plugin
 
@@ -40,8 +51,8 @@ runs identically on a headless machine from the YAML alone:
 openptv2-batch parameters_Run1.yaml 1000001 1000002
 ```
 
-The `--sequence-plugin` / `--tracking-plugin` flags override the YAML
-selection when given. The same applies to the parallel runner
+The `--detection` / `--correspondence` / `--tracking-plugin` flags override the YAML
+selection when given, and `--mode detect` or `--mode match` runs one stage alone. The same applies to the parallel runner
 (`openptv2.batch.pyptv_batch_parallel`), which processes frame chunks in
 worker processes: in splitter mode each worker splits the multiplexed image
 in memory, runs detection and stereo matching in the same process, and
@@ -53,7 +64,7 @@ ships every built-in plugin — no extra data-folder setup needed).
 **GUI** (`openptv2-gui`): each stage has one method picker, in the dialog
 where its other parameters are:
 
-- the sequence method: **Main parameters → Sequence** tab, at the top;
+- the detection and correspondence methods: **Main parameters → Sequence** tab, at the top;
 - the tracker: **Tracking parameters**, at the top.
 
 Under the picker, a few lines say what the chosen method does, and below them
@@ -70,50 +81,63 @@ current selection —
 
 ```yaml
 plugins:
-  selected_sequence: bubble_sequence
+  selected_detection: bubble
+  selected_correspondence: default
   selected_tracking: two_phase
-bubble_detection:       # the options of bubble_sequence
+bubble_detection:       # the options of the bubble detection
   z_thresh: 5.0
 ```
 
 Only the selection is persisted: which plugins are *available* is a runtime
 fact (installed package + the experiment's `plugins/` dir), rediscovered by
 the GUI and batch runners on every start. Old YAMLs that still carry
-`available_sequence`/`available_tracking` lists load fine — the lists are
+`available_*` lists load fine — the lists are
 ignored and dropped on the next save.
 
 ---
 
 ## Writing your own plugin
 
-A plugin module defines a `Sequence` class, a `Tracking` class, or both:
+A plugin module defines any of `Detection`, `Correspondence` and `Tracking`:
 
 ```python
-class Sequence:
-    def __init__(self, ptv=None, exp=None):
-        self.ptv = ptv  # the openptv2.gui.ptv module, injected by the loader
-        self.exp = (
-            exp  # the active experiment (has .cpar, .spar, .vpar, .tpar, .cals, ...)
-        )
+class Detection:
+    def __init__(self, pipeline=None, exp=None):
+        self.pipeline = pipeline  # openptv2.pipeline.ptv, injected by the loader
+        self.exp = exp
 
-    def do_sequence(self) -> None: ...  # detect targets, write res/rt_is.<frame>
+    def do_detection(self) -> None:
+        def find(stage, frame, images):  # images: one array per camera
+            return self.pipeline.find_particles(stage, images)  # your detector here
+
+        self.pipeline.detect_frames(self.exp, find)  # reads the images, writes the targets
+
+
+class Correspondence:
+    def __init__(self, pipeline=None, exp=None):
+        self.pipeline = pipeline
+        self.exp = exp
+
+    def do_correspondence(self) -> None:
+        ...  # read targets from the run store, write correspondences (any camera model)
 
 
 class Tracking:
-    def __init__(self, ptv=None, exp=None):
-        self.ptv = ptv
+    def __init__(self, pipeline=None, exp=None):
+        self.pipeline = pipeline
         self.exp = exp
 
-    def do_tracking(
-        self,
-    ) -> None: ...  # link targets across frames, write res/ptv_is.<frame>
+    def do_tracking(self) -> None:
+        ...  # link the points across frames, write the linkage
 ```
 
-Both classes are instantiated as `Cls(ptv=<module>, exp=<experiment>)` and
-called with no arguments — never construct `ptv` yourself. See
-`src/openptv2/plugins/default_sequence.py` and `default_tracking.py` for the
-minimal reference implementation, or `bubble_sequence.py` for a fuller
-example (its own options, background estimation, error handling).
+A correspondence plugin is where a different calibration model goes: it gets the particles in
+pixels and nothing obliges it to use the `.ori` files. See
+`src/openptv2/plugins/default_detection.py` and `default_correspondence.py` for the minimal
+reference, `bubble_detection.py` for a detector with its own options.
+
+The old combined `Sequence` class is no longer run: split it into `Detection` and, only if it
+matched cameras its own way, `Correspondence`.
 
 ### Declaring options: a GUI form for free
 
@@ -198,7 +222,7 @@ pipeline.
 ### Failure handling
 
 If a selected plugin can't be resolved (unknown name) or fails to import
-(e.g. `rembg_sequence` without the `rembg` extra installed), the loader
+(e.g. `rembg` without the `rembg` extra installed), the loader
 raises `openptv2.plugins.PluginError` (or the underlying `ImportError`).
 Batch propagates this as a non-zero exit; the GUI shows it in a dialog
 instead of crashing.

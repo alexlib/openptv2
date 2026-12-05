@@ -62,17 +62,23 @@ error. The size and brightness ratios near 0 accept any candidate; raise them on
 images are alike in all cameras and you see ghosts. *Shared-blob second pass* and *Light check*
 are for overlapping particles (see [below](#overlapping-particles-merged-blobs)).
 
-## The sequence method
+## Detection and correspondence
 
 ![Main parameters, Sequence, Standard](images/gui/main_sequence_standard.png)
 
-| Your images | Method |
+The *Sequence* tab has two pickers: how particles are **found** in the images (detection) and how
+the cameras' particles are **matched** into 3D points (correspondence).
+
+| Your images | Detection |
 |---|---|
 | Tracer particles, bright on dark (most experiments), including splitter cameras | **Standard** |
 | Faint bubbles or glare points (helium-filled soap bubbles at large distance) | **Bubbles** |
 | A moving object or wall you want masked out | **Contour mask**, or **Remove background (rembg)** (needs `openptv2[rembg]`) |
+| Particles already found (an earlier run, another program) | **Keep the particles already in the store** |
 
-A method with options of its own shows them under the description. Bubbles:
+*Correspondence* is **Standard** (epipolar matching with your calibration) unless you installed a
+plugin that matches another way. A method with options of its own shows them under the
+description. Bubbles:
 
 ![Main parameters, Sequence, Bubbles](images/gui/main_sequence_bubble.png)
 
@@ -290,7 +296,7 @@ One sensor with four views (an image splitter):
   Calibration uses the same view order.
 - Both dialogs say so when the two switches disagree. That is right only if one side already has a
   separate image per view.
-- The sequence method stays *Standard*. Try it on `test_data/test_splitter`.
+- Detection and correspondence stay *Standard*. Try it on `test_data/test_splitter`.
 
 ## Regenerating this page's pictures and the reference
 

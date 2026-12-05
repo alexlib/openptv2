@@ -103,9 +103,11 @@ def write_experiment(
         "num_cams": num_cams,
         "plugins": {
             "available_tracking": ["default"],
-            "available_sequence": ["default"],
+            "available_detection": ["default"],
+            "available_correspondence": ["default"],
             "selected_tracking": "default",
-            "selected_sequence": "default",
+            "selected_detection": "default",
+            "selected_correspondence": "default",
         },
         "cal_ori": {
             "chfield": 0,

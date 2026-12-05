@@ -53,7 +53,6 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Size of crosses (px) | `targ_rec.cr_sz` | Size of the crosses that mark detected particles [px]. |
 | Subtract mask | `masking.mask_flag` | Subtract a fixed background image from every frame before detection (walls, reflections that never move). |
 | Base name for the mask | `masking.mask_base_name` | The background images, with %d for the camera number (e.g. img/background_%d.tif). |
-| Use existing_target files? | `pft_version.Existing_Target` | Read the detections from existing *_targets files instead of detecting again (e.g. targets made by another program). |
 | High pass filter | `ptv.hp_flag` | Remove slow brightness changes (uneven light) before detection. On for most images; off if the background is already black. |
 | High pass filter size (px) | `ptv.highpass_size` | Side [px] of the box whose mean is subtracted by the high-pass filter. A few times the particle diameter: smaller removes the particles' own light, larger leaves uneven background. Default 25. |
 | Negative images? | `ptv.negative` | The particles are dark on a bright background: invert the images first. |
@@ -97,45 +96,21 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Shared-blob second pass (recover overlapping particles) | `ptv.shared_pass` | Second matching pass for particles that overlap in an image (one blob holds two). More points and longer tracks when 'Suggest from my data' (Tracking parameters) reports 10 % shared blobs or more; nothing changes on clean data. +10-30 % matching time. |
 | Light check on 3-cam points (drop ghosts) | `ptv.light_check` | Drop points seen by all cameras but one when the missing camera shows no light there (a ghost). Goes with the shared-blob pass; removes 8-10 % of the points on real recordings, some of them real. |
 
-## Sequence methods (Main parameters → Sequence → Method)
+## Detection methods (Main parameters → Sequence → Detection)
 
-### Standard: find particles, match cameras, 3D positions
+### Standard: threshold and size limits
 
-Name in the YAML: `plugins.selected_sequence: default`.
+Name in the YAML: `plugins.selected_detection: default`.
 
-Finds particles in every camera image (threshold and size limits under Particle recognition), matches them across cameras along epipolar lines (Criteria for correspondences) and computes their 3D positions. Splits each image into four views when the splitter is on (General).
-
-No options of its own.
-
-### Contour mask: keep only the largest smooth region
-
-Name in the YAML: `plugins.selected_sequence: contour_sequence`.
-
-Sequence plugin that masks each frame to its largest smooth contour before detection and correspondence.
-
-No options of its own.
-
-### Remove background (rembg) before detection
-
-Name in the YAML: `plugins.selected_sequence: rembg_sequence`.
-
-Removes the background of every image with the rembg neural network before the standard detection and matching. Needs openptv2[rembg].
-
-No options of its own.
-
-### Remove background (rembg), record mask area
-
-Name in the YAML: `plugins.selected_sequence: rembg_contour_sequence`.
-
-Removes the background with rembg, records the mask area of each frame in res/mask_areas.csv, then detects and matches as the standard method. Needs openptv2[rembg].
+Finds the particles in every camera image with the grey thresholds and size limits under Particle recognition. Splits each image into four views when the splitter is on (General).
 
 No options of its own.
 
 ### Bubbles: local-contrast detection, glare spots merged
 
-Name in the YAML: `plugins.selected_sequence: bubble_sequence`.
+Name in the YAML: `plugins.selected_detection: bubble`.
 
-For faint bubbles and glare points (helium-filled soap bubbles at large distance): finds pixels well above their local background and merges the glare spots of one bubble, then matches cameras and computes 3D positions as the standard method does.
+For faint bubbles and glare points (helium-filled soap bubbles at large distance): finds pixels well above their local background and merges the glare spots of each bubble.
 
 Options, in the `bubble_detection:` section:
 
@@ -150,6 +125,48 @@ Options, in the `bubble_detection:` section:
 | Largest blob [px] | `nnmax` | `5000` | Blobs with more pixels are dropped. Allowed: >= 1. |
 | Low-pass box [px] (1 = off) | `lowpass_dim` | `1` | Box filter before detection; 3 suppresses single-pixel sensor noise and steadies the centres of small bubbles. Allowed: >= 1. |
 | High-pass mode | `filter_hp` | `0` | High-pass mode of the image preprocessing (0 = default). Allowed: >= 0. |
+
+### Contour mask: keep only the largest smooth region
+
+Name in the YAML: `plugins.selected_detection: contour`.
+
+Detection plugin that masks each frame to its largest smooth contour before detection.
+
+No options of its own.
+
+### Remove background (rembg) before detection
+
+Name in the YAML: `plugins.selected_detection: rembg`.
+
+Removes the background of every image with the rembg neural network before the standard particle search. Needs openptv2[rembg].
+
+No options of its own.
+
+### Remove background (rembg), record mask area
+
+Name in the YAML: `plugins.selected_detection: rembg_contour`.
+
+Removes the background with rembg, records the mask area of each frame in res/mask_areas.csv, then searches them as the standard method does. Needs openptv2[rembg].
+
+No options of its own.
+
+### Keep the particles already in the store
+
+Name in the YAML: `plugins.selected_detection: existing`.
+
+Does not search the images: matching uses the particles already stored for these frames (from an earlier detection run, or written there by another program).
+
+No options of its own.
+
+## Correspondence methods (Main parameters → Sequence → Correspondence)
+
+### Standard: epipolar matching, 3D positions
+
+Name in the YAML: `plugins.selected_correspondence: default`.
+
+Matches the particles across cameras along epipolar lines (Criteria for correspondences), with the cameras of the .ori calibration, and computes their 3D positions.
+
+No options of its own.
 
 ## Tracking parameters
 

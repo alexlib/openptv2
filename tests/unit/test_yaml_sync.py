@@ -111,8 +111,8 @@ def test_the_gui_saves_before_a_run(yaml_file, monkeypatch):
     from openptv2.pipeline import ptv
 
     seen = []
-    monkeypatch.setattr(plugins, "run_sequence_plugin",
-                        lambda name, exp, **kw: seen.append(yaml.safe_load(yaml_file.read_text())))
+    monkeypatch.setattr(plugins, "run_sequence",
+                        lambda exp, *names, **kw: seen.append(yaml.safe_load(yaml_file.read_text())))
     exp = _experiment(yaml_file)
     exp.pm.parameters["sequence"]["last"] = 10003  # changed in a dialog, not saved
     ptv.run_sequence_plugin(_main_gui(exp))

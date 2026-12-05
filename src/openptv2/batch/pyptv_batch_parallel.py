@@ -32,7 +32,10 @@ from pathlib import Path
 from typing import Any, List, Tuple, Union
 
 from openptv2.batch.pyptv_batch import (
+    MODES,
+    add_stage_arguments,
     build_processing_experiment,
+    old_sequence_option,
     resolve_selected_plugins,
 )
 
@@ -56,7 +59,7 @@ def run_sequence_chunk(
     yaml_file: Union[str, Path],
     seq_first: int,
     seq_last: int,
-    sequence_plugin: str = "default",
+    stages: dict | None = None,
     run: Any = None,
 ) -> Tuple[int, int]:
     """Run sequence processing for a chunk of frames in a separate process.
@@ -70,8 +73,8 @@ def run_sequence_chunk(
         yaml_file: Path to the YAML parameter file
         seq_first: First frame number in the chunk
         seq_last: Last frame number in the chunk
-        sequence_plugin: Sequence plugin name (resolved by the parent from
-            the YAML ``plugins.selected_sequence`` or the CLI)
+        stages: stage -> plugin name, detection and/or correspondence, in order
+            (resolved by the parent from the YAML or the command line)
         run: The parent's run-log entry; the chunk is part of that run and
             logs nothing of its own
 
@@ -83,7 +86,7 @@ def run_sequence_chunk(
     """
     logger.info(
         f"Worker process starting: frames {seq_first} to {seq_last} "
-        f"(sequence plugin: {sequence_plugin})"
+        f"({stages})"
     )
 
     try:
@@ -102,10 +105,11 @@ def run_sequence_chunk(
         Path("res").mkdir(exist_ok=True)
 
         from openptv2.pipeline.run_log import joined_run
-        from openptv2.plugins import run_sequence_plugin
+        from openptv2.plugins import run_stage_plugin
 
         with joined_run(run):
-            run_sequence_plugin(sequence_plugin, proc_exp, exp_path / "plugins")
+            for stage, name in (stages or {"detection": "default", "correspondence": "default"}).items():
+                run_stage_plugin(stage, name, proc_exp, exp_path / "plugins")
 
         logger.info(f"Worker process completed: frames {seq_first} to {seq_last}")
         return (seq_first, seq_last)
@@ -241,6 +245,8 @@ def main(
     sequence_plugin: str | None = None,
     tracking_plugin: str | None = None,
     track_overrides: dict | None = None,
+    detection_plugin: str | None = None,
+    correspondence_plugin: str | None = None,
 ) -> None:
     """Run PyPTV parallel batch processing with modular mode support.
 
@@ -249,9 +255,9 @@ def main(
         first: First frame number in the sequence
         last: Last frame number in the sequence
         n_processes: Number of parallel processes to use
-        mode: Which steps to run: 'both', 'sequence', or 'tracking'
-        sequence_plugin: Sequence plugin name; None uses the YAML
-            ``plugins.selected_sequence`` selection
+        mode: Which steps to run: 'both', 'sequence', 'detect', 'match' or 'tracking'
+        detection_plugin, correspondence_plugin: None uses the YAML selection
+        sequence_plugin: an old combined sequence name, translated to its detection method
         tracking_plugin: Tracking plugin name; None uses the YAML
             ``plugins.selected_tracking`` selection
     Raises:
@@ -265,10 +271,8 @@ def main(
         seq_first = int(first)
         seq_last = int(last)
         mode = str(mode).lower()
-        if mode not in ("both", "sequence", "tracking"):
-            raise ValueError(
-                f"Invalid mode: {mode}. Must be one of: both, sequence, tracking"
-            )
+        if mode not in MODES:
+            raise ValueError(f"Invalid mode: {mode}. Must be one of: {', '.join(MODES)}")
         if seq_first > seq_last:
             raise ValueError(
                 f"First frame ({seq_first}) must be <= last frame ({seq_last})"
@@ -303,10 +307,12 @@ def main(
         from openptv2.config.overrides import write_overrides
         from openptv2.config.parameter_manager import ParameterManager
 
+        detection_plugin = old_sequence_option(sequence_plugin, detection_plugin, yaml_file)
         overrides = write_overrides(
             yaml_file,
             tracker=tracking_plugin,
-            sequence_plugin=sequence_plugin,
+            detection_plugin=detection_plugin,
+            correspondence_plugin=correspondence_plugin,
             first=seq_first,
             last=seq_last,
             track=track_overrides,
@@ -318,10 +324,11 @@ def main(
 
         pm = ParameterManager()
         pm.from_yaml(yaml_file)
-        sequence_plugin, tracking_plugin = resolve_selected_plugins(
-            pm, sequence_plugin, tracking_plugin
-        )
-        logger.info(f"Plugins: sequence={sequence_plugin}, tracking={tracking_plugin}")
+        names = dict(zip(("detection", "correspondence", "tracking"), resolve_selected_plugins(
+            pm, detection_plugin, correspondence_plugin, tracking_plugin)))
+        steps = list(MODES[mode])
+        matching = {stage: names[stage] for stage in steps if stage != "tracking"}
+        logger.info(f"Plugins: {', '.join(f'{s}={names[s]}' for s in steps)}")
         # One run in the run log, written by this process only: the workers'
         # stages join it (fork) and the tracking step's run_batch joins it.
         from openptv2.pipeline.run_log import current_run, logged_run
@@ -330,10 +337,10 @@ def main(
         with logged_run(
             yaml_file,
             source="batch",
-            steps=["sequence", "tracking"] if mode == "both" else [mode],
+            steps=steps,
             params=pm.parameters,
             frames=(seq_first, seq_last),
-            plugins={"sequence": sequence_plugin, "tracking": tracking_plugin},
+            plugins={stage: names[stage] for stage in steps},
             store=store_target(yaml_file),
             execution={"mode": mode, "processes": n_processes},
             overrides=overrides,
@@ -344,7 +351,7 @@ def main(
                 logger.info("Creating 'res' directory")
                 res_path.mkdir(parents=True, exist_ok=True)
             # Run sequence step in parallel if requested
-            if mode in ("both", "sequence"):
+            if matching:
                 # the tracking results the sequence step makes stale go once,
                 # here, before the workers write (decision 13)
                 from openptv2.plugins.loader import clear_stale_for_sequence
@@ -352,7 +359,10 @@ def main(
 
                 existing = find_existing_store(yaml_file)
                 if existing is not None:
-                    clear_stale_for_sequence(RunStore(existing, mode="a"), current_run())
+                    store = RunStore(existing, mode="a")
+                    clear_stale_for_sequence(store, current_run())
+                    if "detection" in matching and matching["detection"] != "existing":
+                        store.clear_matching(range(seq_first, seq_last + 1))  # once, not in the workers
                 ranges = chunk_ranges(seq_first, seq_last, n_processes)
                 logger.info(f"Frame chunks: {ranges}")
                 successful_chunks = 0
@@ -371,7 +381,7 @@ def main(
                             yaml_file,
                             chunk_first,
                             chunk_last,
-                            sequence_plugin,
+                            matching,
                             current_run(),
                         ): (chunk_first, chunk_last)
                         for chunk_first, chunk_last in ranges
@@ -401,7 +411,7 @@ def main(
                         f"{failed_chunks} out of {total_chunks} chunks failed"
                     )
             # Run tracking step if requested (serial, for now)
-            if mode in ("both", "tracking"):
+            if "tracking" in steps:
                 logger.info("Starting tracking step (serial, not parallelized)")
                 try:
                     from .pyptv_batch import run_batch
@@ -448,17 +458,10 @@ def parse_command_line_args():
         "--mode",
         type=str,
         default="both",
-        choices=["both", "sequence", "tracking"],
+        choices=list(MODES),
         help="Which steps to run: both (default), sequence, or tracking.",
     )
-    parser.add_argument(
-        "--sequence-plugin",
-        default=None,
-        help=(
-            "Sequence plugin name. Default: the plugins.selected_sequence "
-            "saved in the YAML (falling back to the core pipeline)."
-        ),
-    )
+    add_stage_arguments(parser)
     from openptv2.tracking_setup import add_tracker_arguments
 
     add_tracker_arguments(parser)    # --tracker, --direction, --holistic-rounds (docs/trackers.md)
@@ -488,6 +491,8 @@ def parse_command_line_args():
         mode,
         args.sequence_plugin,
         args.tracking_plugin,
+        args.detection,
+        args.correspondence,
     )
 
 
@@ -515,6 +520,8 @@ if __name__ == "__main__":
             mode,
             sequence_plugin,
             tracking_plugin,
+            detection,
+            correspondence,
         ) = parse_command_line_args()
         from openptv2.tracking_setup import tracker_overrides_from_argv
 
@@ -526,6 +533,8 @@ if __name__ == "__main__":
             mode,
             sequence_plugin=sequence_plugin,
             tracking_plugin=tracking_plugin,
+            detection_plugin=detection,
+            correspondence_plugin=correspondence,
             track_overrides=tracker_overrides_from_argv(),
         )
         logger.info("Parallel batch processing completed successfully")

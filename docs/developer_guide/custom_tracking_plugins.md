@@ -177,7 +177,7 @@ class Tracking:
 ### Option A: Local Experiment File
 Place your plugin in `<experiment_folder>/plugins/my_custom_tracker.py`. OpenPTV2 will automatically discover it when loading the experiment!
 
-Discovery imports each `.py` file in that folder and offers it for the stages it implements: as a tracker if it has a `Tracking` class with `do_tracking`, as a sequence step if it has a `Sequence` class with `do_sequence`. The file name doesn't matter. A file without either class (a helper module) is not offered. A file that fails to import is not offered either, and a warning names it and the error, so a typo shows up when the experiment is opened rather than when the plugin runs. Plugins installed as packages through the `openptv2.plugins` entry-point group are discovered the same way.
+Discovery imports each `.py` file in that folder and offers it for the stages it implements: as a tracker if it has a `Tracking` class with `do_tracking`, as a detection or correspondence method if it has a `Detection` or `Correspondence` class (see [plugins](../tutorials/plugins.md)); an old combined `Sequence` class is refused with a warning. The file name doesn't matter. A file without either class (a helper module) is not offered. A file that fails to import is not offered either, and a warning names it and the error, so a typo shows up when the experiment is opened rather than when the plugin runs. Plugins installed as packages through the `openptv2.plugins` entry-point group are discovered the same way.
 
 ### Option B: Built-in Registration
 Add your module path to `BUILTIN_TRACKING_PLUGINS` in `src/openptv2/plugins/loader.py`:

@@ -63,7 +63,7 @@ def test_importing_every_built_in_plugin_loads_no_toolkit():
     code = (
         "import importlib\n"
         "from openptv2.plugins import loader\n"
-        "mods = set(loader.BUILTIN_SEQUENCE_PLUGINS.values()) | set(loader.BUILTIN_TRACKING_PLUGINS.values())"
+        "mods = set(loader.BUILTIN_DETECTION_PLUGINS.values()) | set(loader.BUILTIN_CORRESPONDENCE_PLUGINS.values()) | set(loader.BUILTIN_TRACKING_PLUGINS.values())"
         " | set(loader.TRACKER_MODULES.values())\n"
         "for m in sorted(mods):\n"
         "    importlib.import_module(m)\n"

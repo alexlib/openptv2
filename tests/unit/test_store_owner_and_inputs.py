@@ -155,7 +155,7 @@ def test_input_store_tracks_another_stores_sequence_results(tmp_path):
         assert own.has_linkage(f)
     runs = own.read_plugin_runs()
     assert [(r["stage"], bool(r.get("from_input_store"))) for r in runs] == [
-        ("sequence", True), ("tracking", True), ("tracking", False)]
+        ("detection", True), ("correspondence", True), ("tracking", True), ("tracking", False)]
     assert runs[-1]["plugin"] == "fast_3d" and runs[-1]["input_store"] == str(shared)
     started = read_run_log(work)[-2]
     assert started["input_store"] == "res/run.zarr" and started["store"] == "res/run2.zarr"

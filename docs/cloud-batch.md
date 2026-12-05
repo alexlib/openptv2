@@ -48,7 +48,7 @@ the run, so a GUI-tuned splitter experiment needs nothing extra:
 openptv2-batch /data/exp1/parameters_Run1.yaml 1000001 1000002
 ```
 
-`--sequence-plugin`/`--tracking-plugin` override that selection — for
+`--detection`/`--correspondence`/`--tracking-plugin` override that selection — for
 example, an image-splitter dataset that multiplexes four views onto one
 sensor (its YAML has `ptv.splitter: true`, so the standard sequence splits
 each frame):
@@ -68,7 +68,7 @@ parallel runner (`python -m openptv2.batch.pyptv_batch_parallel <yaml>
 The YAML is the run's only source of truth. A command-line value that differs
 from the YAML — `--tracker`/`--tracking-plugin`, `--direction`,
 `--holistic-rounds`, `--shared-correction`, `--align-4cam`,
-`--sequence-plugin`, `--output` (`output.store`; a bare name goes under
+`--detection`, `--correspondence`, `--output` (`output.store`; a bare name goes under
 `res/`), the frame range — is written into the YAML before the run, once, by
 the parent process (never by parallel workers). The GUI then opens the YAML as
 the run left it; a GUI that already had it open asks, before it next saves
@@ -119,10 +119,9 @@ tail -n 2 /data/exp1/run_log.jsonl | python -m json.tool --json-lines
 
 `default` and every other plugin name go through the same
 `openptv2.plugins` loader — see `src/openptv2/plugins/` for the built-ins
-(`bubble_sequence`, `contour_sequence`, `rembg_sequence`,
-`rembg_contour_sequence`, the trackers) and docs/tutorials/plugins.md for how
+(detection, correspondence and tracking) and docs/tutorials/plugins.md for how
 to add your own. The old names `splitter_sequence`/`splitter_tracking` still
-run (the standard sequence with `ptv.splitter: true`, and `fast_3d`).
+run (the standard detection with `ptv.splitter: true`, and `fast_3d`).
 
 ## Free-threading (3.14t): measured, not assumed
 

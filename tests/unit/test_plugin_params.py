@@ -20,6 +20,7 @@ import pytest
 import yaml
 from pydantic import BaseModel, Field
 
+from openptv2.config.parameter_models import migrate_sequence_selection, stage_selection
 from openptv2.plugins import loader
 from openptv2.plugins.params import (
     check_section,
@@ -123,30 +124,41 @@ def test_what_a_plugin_class_declares():
 def test_the_methods_offered_for_each_stage(tmp_path):
     (tmp_path / "my_detector.py").write_text(
         "from pydantic import BaseModel\n"
-        "class Sequence:\n"
+        "class Detection:\n"
         "    '''Finds spots by magic.'''\n"
         "    class Params(BaseModel):\n"
         "        size: int = 3\n"
         "    def __init__(self, ptv=None, exp=None): pass\n"
-        "    def do_sequence(self): pass\n"
+        "    def do_detection(self): pass\n"
     )
-    seq = loader.sequence_methods(tmp_path)
-    assert list(seq)[0] == "default"
-    assert not set(seq) & set(loader.SEQUENCE_ALIASES)  # aliases and retired names are not offered
-    assert seq["bubble_sequence"].section == "bubble_detection" and seq["bubble_sequence"].model is not None
-    assert seq["my_detector"].label == "my_detector (plugin)"
-    assert seq["my_detector"].section == "my_detector" and seq["my_detector"].description == "Finds spots by magic."
+    det = loader.stage_methods("detection", tmp_path)
+    assert list(det)[0] == "default" and "existing" in det
+    assert det["bubble"].section == "bubble_detection" and det["bubble"].model is not None
+    assert det["my_detector"].label == "my_detector (plugin)"
+    assert det["my_detector"].section == "my_detector" and det["my_detector"].description == "Finds spots by magic."
+    assert list(loader.stage_methods("correspondence", tmp_path)) == ["default"]
     trk = loader.tracking_methods(None)
     assert list(trk) == ["two_phase", "trackcorr", "fast_3d"]
     assert all(m.section == "track" and m.model is not None and m.description for m in trk.values())
 
 
-@pytest.mark.parametrize("name, runs", [
-    ("splitter_sequence", "default"), ("ext_sequence_splitter", "default"), ("bubble", "bubble_sequence"),
-    ("bubble_detection", "bubble_sequence"), ("ext_sequence_bubble", "bubble_sequence"), ("my_plugin", "my_plugin"),
+@pytest.mark.parametrize("name, detection", [
+    ("splitter_sequence", "default"), ("ext_sequence_splitter", "default"), ("bubble", "bubble"),
+    ("bubble_sequence", "bubble"), ("ext_sequence_bubble", "bubble"), ("rembg_sequence", "rembg"),
 ])
-def test_old_sequence_names_show_the_method_they_run(name, runs):
-    assert loader.canonical_sequence_name(name) == runs
+def test_old_sequence_names_are_translated(name, detection):
+    params = {"ptv": {"splitter": True}, "plugins": {"selected_sequence": name}}
+    assert stage_selection(params) == (detection, "default")
+    migrate_sequence_selection(params)
+    assert params["plugins"] == {"selected_detection": detection, "selected_correspondence": "default"}
+
+
+def test_an_old_custom_sequence_name_is_refused():
+    params = {"plugins": {"selected_sequence": "my_plugin"}}
+    migrate_sequence_selection(params)
+    assert params["plugins"] == {"selected_sequence": "my_plugin"}  # kept, so the run can name it
+    with pytest.raises(ValueError, match="old combined sequence plugin"):
+        stage_selection(params)
 
 
 # --- the declared defaults are the ones the code uses -----------------------------------------------------------
@@ -163,7 +175,7 @@ def _code_defaults(path: Path, keys: set[str]) -> dict[str, list]:
 
 
 def _models():
-    from openptv2.plugins.bubble_sequence import BubbleParams
+    from openptv2.plugins.bubble_detection import BubbleParams
     from openptv2.plugins.default_tracking import Fast3DParams, TrackcorrParams
     from openptv2.plugins.two_phase_tracking import TwoPhaseParams
 
@@ -172,7 +184,7 @@ def _models():
         (TwoPhaseParams, [src / "plugins" / "two_phase_tracking.py", src / "tracking_setup.py"]),
         (TrackcorrParams, [src / "track_assisted.py", src / "tracking_setup.py"]),
         (Fast3DParams, [src / "track_assisted.py", src / "tracking_setup.py"]),
-        (BubbleParams, [src / "plugins" / "bubble_sequence.py"]),
+        (BubbleParams, [src / "plugins" / "bubble_detection.py"]),
     ]
 
 
@@ -200,8 +212,9 @@ def test_declarations_import_no_gui_toolkit():
     code = (
         "import sys\n"
         "import openptv2.plugins.params, openptv2.plugins.loader, openptv2.tracking_setup\n"
-        "for m in ('default_sequence', 'bubble_sequence', 'contour_sequence', 'rembg_sequence',\n"
-        "          'rembg_contour_sequence', 'two_phase_tracking', 'default_tracking'):\n"
+        "for m in ('default_detection', 'existing_detection', 'bubble_detection', 'contour_detection',\n"
+        "          'rembg_detection', 'rembg_contour_detection', 'default_correspondence', 'two_phase_tracking',\n"
+        "          'default_tracking'):\n"
         "    __import__('openptv2.plugins.' + m)\n"
         "bad = sorted(n for n in sys.modules if n.split('.')[0] in ('traitsui', 'pyface', 'PySide6', 'enable', 'chaco'))\n"
         "print(bad)\n"

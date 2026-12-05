@@ -35,7 +35,8 @@ CAVITY = Path(__file__).resolve().parents[2] / "test_data" / "test_cavity_small"
 def _yaml(folder: Path, **extra) -> Path:
     data = {
         "num_cams": 2,
-        "plugins": {"selected_tracking": "default", "selected_sequence": "default"},
+        "plugins": {"selected_tracking": "default", "selected_detection": "default",
+                    "selected_correspondence": "default"},
         "sequence": {"base_name": ["img/cam1.%d", "img/cam2.%d"], "first": 1, "last": 9},
         "track": {"dvxmin": -1.0, "dvxmax": 1.0},
         **extra,
@@ -48,7 +49,7 @@ def _yaml(folder: Path, **extra) -> Path:
 def test_values_equal_to_the_yaml_leave_it_untouched(tmp_path):
     y = _yaml(tmp_path, output={"store": "res/run.zarr"})
     before = y.read_bytes()
-    ov = write_overrides(y, first=1, last=9, sequence_plugin="default", tracker="default")
+    ov = write_overrides(y, first=1, last=9, detection_plugin="default", tracker="default")
     assert not ov.changed and ov.previous_text is None
     assert ov.sha256_before == hashlib.sha256(before).hexdigest()
     assert y.read_bytes() == before
@@ -57,14 +58,14 @@ def test_values_equal_to_the_yaml_leave_it_untouched(tmp_path):
 def test_changed_values_are_written_with_old_and_new(tmp_path):
     y = _yaml(tmp_path)
     original = y.read_text()
-    ov = write_overrides(y, first=3, last=5, sequence_plugin="splitter_sequence", output="run_b.zarr")
+    ov = write_overrides(y, first=3, last=5, detection_plugin="bubble", output="run_b.zarr")
     data = yaml.safe_load(y.read_text())
     assert data["sequence"]["first"] == 3 and data["sequence"]["last"] == 5
-    assert data["plugins"]["selected_sequence"] == "splitter_sequence"
+    assert data["plugins"]["selected_detection"] == "bubble"
     assert data["output"] == {"store": "res/run_b.zarr"}  # a bare name goes under res/
     assert ov.changes["sequence.first"] == {"old": 1, "new": 3}
     assert ov.changes["sequence.last"] == {"old": 9, "new": 5}
-    assert ov.changes["plugins.selected_sequence"] == {"old": "default", "new": "splitter_sequence"}
+    assert ov.changes["plugins.selected_detection"] == {"old": "default", "new": "bubble"}
     assert ov.changes["output.store"] == {"old": None, "new": "res/run_b.zarr"}
     assert ov.previous_text == original
     # the rest of the file is kept, in its order
@@ -169,7 +170,7 @@ def test_a_batch_run_writes_its_overrides_and_logs_them(tmp_path):
     # --output names the store the run writes to; nothing else is written or copied
     assert not (work / "res" / "run.zarr").exists()
     records = RunStore(work / "res" / "run_b.zarr", mode="r").read_plugin_runs()
-    assert [r["plugin"] for r in records] == ["default", "trackcorr"]
+    assert [r["plugin"] for r in records] == ["default", "default", "trackcorr"]
 
     started, finished = read_run_log(work)
     assert started["overrides"]["track.tracker"]["new"] == "trackcorr"

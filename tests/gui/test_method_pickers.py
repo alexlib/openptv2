@@ -163,51 +163,59 @@ def test_a_custom_tracker_gets_a_form_from_its_declaration(tmp_path):
 
 # --- Main parameters, Sequence tab --------------------------------------------------------------------------------
 
-def test_the_sequence_method_and_its_options_are_saved_and_shown_again(tmp_path):
+def test_the_detection_method_and_its_options_are_saved_and_shown_again(tmp_path):
     y = _work(tmp_path)
     exp = _exp(y)
     dialog = Main_Params(exp)
-    assert dialog.sequence_method == "default" and not dialog.sequence_has_options
-    assert dialog.sequence_help.startswith("Finds particles in every camera image")
-    dialog.sequence_method = "bubble_sequence"
-    assert dialog.sequence_has_options and dialog.sequence_options.z_thresh == 7.0
-    dialog.sequence_options.z_thresh = 5.0
+    assert dialog.detection_method == "default" and not dialog.detection_has_options
+    assert dialog.correspondence_method == "default"
+    assert dialog.detection_help.startswith("Finds the particles in every camera image")
+    dialog.detection_method = "bubble"
+    assert dialog.detection_has_options and dialog.detection_options.z_thresh == 7.0
+    dialog.detection_options.z_thresh = 5.0
     _ok_main(dialog)
     data = yaml.safe_load(y.read_text())
-    assert data["plugins"]["selected_sequence"] == "bubble_sequence"
+    assert data["plugins"]["selected_detection"] == "bubble"
+    assert data["plugins"]["selected_correspondence"] == "default"
     assert data["bubble_detection"] == {"z_thresh": 5.0}
     again = Main_Params(exp)
-    assert again.sequence_method == "bubble_sequence" and again.sequence_options.z_thresh == 5.0
+    assert again.detection_method == "bubble" and again.detection_options.z_thresh == 5.0
 
 
-def test_ok_on_the_main_dialog_leaves_the_sequence_choice_as_it_was(tmp_path):
-    y = _work(tmp_path, plugins={"selected_sequence": "splitter_sequence"})
-    exp = _exp(y)
-    dialog = Main_Params(exp)
-    assert dialog.sequence_method == "default"       # the method the old name runs
+def test_an_old_sequence_choice_is_shown_and_saved_as_the_new_keys(tmp_path):
+    y = _work(tmp_path, plugins={"selected_sequence": "bubble_sequence"}, pft_version={"Existing_Target": 0})
+    dialog = Main_Params(_exp(y))
+    assert dialog.detection_method == "bubble"
     _ok_main(dialog)
     data = yaml.safe_load(y.read_text())
-    assert data["plugins"]["selected_sequence"] == "splitter_sequence"
-    assert "bubble_detection" not in data
+    assert data["plugins"]["selected_detection"] == "bubble" and "selected_sequence" not in data["plugins"]
+    assert "Existing_Target" not in data["pft_version"] and "bubble_detection" not in data
 
 
-def test_an_unknown_sequence_method_shows_the_standard_one_which_ok_saves(tmp_path):
+def test_existing_targets_become_the_keep_detection(tmp_path):
+    y = _work(tmp_path, pft_version={"Existing_Target": 1})
+    assert Main_Params(_exp(y)).detection_method == "existing"
+
+
+def test_an_old_custom_sequence_choice_shows_the_standard_ones_which_ok_saves(tmp_path):
     y = _work(tmp_path, plugins={"selected_sequence": "gone_plugin"})
     dialog = Main_Params(_exp(y))
-    assert dialog.sequence_method == "default"
+    assert dialog.detection_method == "default"
     _ok_main(dialog)
-    assert yaml.safe_load(y.read_text())["plugins"]["selected_sequence"] == "default"
+    plugins = yaml.safe_load(y.read_text())["plugins"]
+    assert plugins["selected_detection"] == "default" and "selected_sequence" not in plugins
 
 
 def test_a_plugin_dropped_in_the_folder_is_offered_when_the_dialog_opens_again(tmp_path):
     y = _work(tmp_path)
     exp = _exp(y)
-    assert "spots" not in Main_Params(exp).sequence_methods
+    assert "spots" not in Main_Params(exp).stage_methods["detection"]
     (y.parent / "plugins").mkdir()
     (y.parent / "plugins" / "spots.py").write_text(
-        "class Sequence:\n    def __init__(self, ptv=None, exp=None): pass\n    def do_sequence(self): pass\n"
+        "class Detection:\n    def __init__(self, ptv=None, exp=None): pass\n    def do_detection(self): pass\n"
     )
-    assert "spots" in Main_Params(exp).sequence_methods
+    methods = Main_Params(exp).stage_methods
+    assert "spots" in methods["detection"] and "spots" not in methods["correspondence"]
 
 
 # --- the generated form ----------------------------------------------------------------------------------------------

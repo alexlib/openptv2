@@ -26,6 +26,8 @@ from typing import Any
 
 import yaml
 
+from openptv2.config.parameter_models import migrate_sequence_selection
+
 
 class YamlNotWritableError(PermissionError):
     """The YAML would change but can't be written: the run doesn't start."""
@@ -97,7 +99,8 @@ def write_overrides(
     yaml_path: Path | str,
     *,
     tracker: str | None = None,
-    sequence_plugin: str | None = None,
+    detection_plugin: str | None = None,
+    correspondence_plugin: str | None = None,
     output: str | None = None,
     first: int | None = None,
     last: int | None = None,
@@ -108,7 +111,8 @@ def write_overrides(
     ``tracker``: ``--tracker`` / ``--tracking-plugin`` (``"default"`` or None:
     the YAML's own); ``track``: ``--direction``, ``--holistic-rounds``,
     ``--shared-correction``, ``--align-4cam`` as ``track`` keys;
-    ``sequence_plugin``: ``plugins.selected_sequence``; ``output``:
+    ``detection_plugin`` / ``correspondence_plugin``: ``plugins.selected_detection`` /
+    ``selected_correspondence``; ``output``:
     ``output.store`` (see :func:`output_store_value`); ``first``/``last``: the
     ``sequence`` section. None leaves a value as the file has it.
     """
@@ -122,8 +126,14 @@ def write_overrides(
         _section(new, "sequence")["first"] = int(first)
     if last is not None:
         _section(new, "sequence")["last"] = int(last)
-    if sequence_plugin is not None:
-        _section(new, "plugins")["selected_sequence"] = str(sequence_plugin)
+    if detection_plugin is not None or correspondence_plugin is not None:
+        migrate_sequence_selection(new)  # one way of saying each choice in the saved file
+        plugins = _section(new, "plugins")
+        plugins.pop("selected_sequence", None)
+        if detection_plugin is not None:
+            plugins["selected_detection"] = str(detection_plugin)
+        if correspondence_plugin is not None:
+            plugins["selected_correspondence"] = str(correspondence_plugin)
     if output is not None:
         _section(new, "output")["store"] = output_store_value(output)
     if (tracker is not None and tracker != "default") or track:

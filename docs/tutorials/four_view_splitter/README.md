@@ -241,8 +241,8 @@ parameters → General → "Split images into 4?") the standard sequence
 (`default`) splits each frame in memory before detection. The old names still
 run, so older YAMLs and commands keep working:
 
-- `splitter_sequence` (and `ext_sequence_splitter`) runs the standard
-  sequence, and stops with a message if `ptv.splitter` is off;
+- `splitter_sequence` (and `ext_sequence_splitter`) is translated to the standard
+  detection, and a run stops with a message if `ptv.splitter` is off;
 - `splitter_tracking` (and `ext_tracker_splitter`) runs `fast_3d`, forward.
 
 You do not need to copy these into your experiment folder. If you need a

@@ -1,6 +1,7 @@
 # Split "sequence" into detection and correspondence; then preview caching and marimo forms
 
-Status: proposed 2026-12-05. The split itself is decided (user): detection and correspondence are
+Status: split implemented 2026-12-05 (user: accept changed results for the other methods; refuse
+old custom `Sequence` plugins; translate `selected_sequence`). The split itself is decided (user): detection and correspondence are
 different things and must be interchangeable, for example bubble detection with a correspondence
 that uses a completely different calibration model. Order: split, then plugin plan step 4
 (preview with stage caching), then step 1c (marimo forms).

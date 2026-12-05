@@ -9,7 +9,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, List, Tuple, Union
+from typing import Any, Callable, List, Tuple, Union
 
 # Third-party imports
 import numpy as np
@@ -797,9 +797,9 @@ def _save_before_run(exp) -> bool:
     return True
 
 
-def _selected_plugins(exp) -> tuple[str, str]:
-    """The sequence and tracking methods the YAML selects (``plugins.selected_sequence`` /
-    ``selected_tracking``), read as a batch run reads them, so the GUI runs what the batch runs."""
+def _selected_plugins(exp) -> tuple[str, str, str]:
+    """The detection, correspondence and tracking methods the YAML selects, read as a batch run
+    reads them, so the GUI runs what the batch runs."""
     from openptv2.batch.pyptv_batch import resolve_selected_plugins
 
     pm = getattr(exp, "pm", None)
@@ -809,12 +809,14 @@ def _selected_plugins(exp) -> tuple[str, str]:
 
 
 def run_sequence_plugin(exp) -> None:
-    """Save the YAML, then run the sequence method it selects (Main parameters, Sequence tab)."""
-    from openptv2.plugins import run_sequence_plugin as _run_sequence_plugin
+    """Save the YAML, then run the detection and correspondence methods it selects (Main
+    parameters, Sequence tab)."""
+    from openptv2.plugins import run_sequence
 
     if not _save_before_run(exp):
         return
-    _run_sequence_plugin(_selected_plugins(exp)[0], exp, source="gui")
+    detection, correspondence, _ = _selected_plugins(exp)
+    run_sequence(exp, detection, correspondence, source="gui")
 
 
 def run_tracking_plugin(exp) -> None:
@@ -823,7 +825,7 @@ def run_tracking_plugin(exp) -> None:
 
     if not _save_before_run(exp):
         return
-    _run_tracking_plugin(_selected_plugins(exp)[1], exp, source="gui")
+    _run_tracking_plugin(_selected_plugins(exp)[2], exp, source="gui")
 
 
 _IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")
@@ -1101,6 +1103,29 @@ def number_targets(targs: Any) -> None:
         target.set_pnr(row)
 
 
+def detect_frames(exp, find: Callable[[Any, int, list], list]) -> None:
+    """Run a detection method over the frame range: for each frame, ``find(stage, frame, images)``
+    returns the targets of every camera, which are numbered and written to the run store. ``stage``
+    carries the experiment's parameters (``pm``, ``cpar``, ``tpar``, ``ptv``, ``num_cams``, ...);
+    ``images`` are the camera images (splitter views, negative, masks already applied)."""
+    st = _stage_context(exp)
+    names = exp.target_filenames
+    _ensure_target_output_writable(names)
+    for frame in st.frames:
+        found = find(st, frame, read_frame_images(st.pm, st.image_names, st.num_cams, frame))
+        for cam, targs in enumerate(found):
+            number_targets(targs)
+            write_targets(targs, names[cam], frame, store=st.store)
+        print(f"Frame {frame}: {[len(t) for t in found]} particles per camera.")
+
+
+def find_particles(stage: Any, images: list) -> list:
+    """The standard particle search in each camera image: high-pass, threshold, size limits."""
+    size = stage.ptv.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE)
+    return [target_recognition(simple_highpass(image, stage.cpar, size), stage.tpar, cam, stage.cpar)
+            for cam, image in enumerate(images)]
+
+
 def py_detection_loop(exp) -> None:
     """The standard detection stage: find the particles in every camera image of the frame range and
     write them to the run store. Splitter mode and ``ptv.parallel_preprocess`` are handled here."""
@@ -1108,18 +1133,7 @@ def py_detection_loop(exp) -> None:
     if _parallel_requested(st.ptv):
         preprocess_and_detect_all_parallel(exp, zarr_store_path=str(st.store.store_path))
         return
-    names = exp.target_filenames
-    _ensure_target_output_writable(names)
-    size = st.ptv.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE)
-    for frame in st.frames:
-        images = read_frame_images(st.pm, st.image_names, st.num_cams, frame)
-        counts = []
-        for cam in range(st.num_cams):
-            targs = target_recognition(simple_highpass(images[cam], st.cpar, size), st.tpar, cam, st.cpar)
-            number_targets(targs)
-            write_targets(targs, names[cam], frame, store=st.store)
-            counts.append(len(targs))
-        print(f"Frame {frame}: {counts} particles per camera.")
+    detect_frames(exp, lambda stage, _frame, images: find_particles(stage, images))
 
 
 def require_targets(store: Any, frames: list, num_cams: int) -> None:
@@ -1178,7 +1192,7 @@ def py_sequence_loop(exp) -> None:
     """Detection, then correspondence: :func:`py_detection_loop` and :func:`py_correspondence_loop`.
     ``pft_version.Existing_Target`` keeps the targets in the store and only matches them."""
     pm = _resolve_experiment_params(exp)[0]
-    existing = bool(pm.get_parameter("pft_version").get("Existing_Target", False))
+    existing = bool((pm.parameters.get("pft_version") or {}).get("Existing_Target", False))
     if not existing:
         py_detection_loop(exp)
     py_correspondence_loop(exp, parallel=True if existing else None)

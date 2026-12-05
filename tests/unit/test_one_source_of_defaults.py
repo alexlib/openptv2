@@ -27,8 +27,8 @@ SRC = ROOT / "src" / "openptv2"
 
 #: (file, key): the same name as a model key, but not that YAML key
 OTHER_KEYS = {
-    ("plugins/bubble_sequence.py", "nnmin"),  # bubble_detection.nnmin
-    ("plugins/bubble_sequence.py", "nnmax"),
+    ("plugins/bubble_detection.py", "nnmin"),  # bubble_detection.nnmin
+    ("plugins/bubble_detection.py", "nnmax"),
     ("calibration_consistency.py", "first"),  # a function's own options dict
     # the options dict of a segmentation batch task, not the targ_rec section
     ("algorithms/segmentation.py", "gvthres"),

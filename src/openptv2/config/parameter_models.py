@@ -256,9 +256,11 @@ class MaskingParams(SectionModel):
 
 class PluginsParams(SectionModel):
     available_tracking: list[str] = ["default"]
-    available_sequence: list[str] = ["default"]
+    available_detection: list[str] = ["default"]
+    available_correspondence: list[str] = ["default"]
     selected_tracking: str = "default"
-    selected_sequence: str = "default"
+    selected_detection: str = "default"
+    selected_correspondence: str = "default"
 
 
 class ManOriPoint(SectionModel):
@@ -411,6 +413,72 @@ def validate_yaml(data: Any, where: Any) -> AllParams:
     except ValidationError as exc:
         lines = [f"  {'.'.join(str(p) for p in e['loc']) or 'file'}: {e['msg']}" for e in exc.errors()]
         raise InvalidParameters(f"{where} is not a valid parameter file:\n" + "\n".join(lines)) from exc
+
+
+#: names the old combined "sequence" stage was selected by -> the detection method each meant
+#: (all of them used what is now the standard correspondence)
+OLD_SEQUENCE_NAMES = {
+    "default": "default", "splitter_sequence": "default", "ext_sequence_splitter": "default",
+    "bubble_sequence": "bubble", "bubble": "bubble", "bubble_detection": "bubble", "ext_sequence_bubble": "bubble",
+    "contour_sequence": "contour", "ext_sequence_contour": "contour",
+    "rembg_sequence": "rembg", "ext_sequence_rembg": "rembg",
+    "rembg_contour_sequence": "rembg_contour", "ext_sequence_rembg_contour": "rembg_contour",
+}
+
+
+def detection_for_old_sequence(name: str, parameters: Mapping[str, Any]) -> str:
+    """The detection method an old sequence name meant; ValueError says why there is none."""
+    if name in ("splitter_sequence", "ext_sequence_splitter") and not (parameters.get("ptv") or {}).get("splitter"):
+        raise ValueError(
+            f"sequence plugin {name!r} is for splitter cameras, but ptv.splitter is off: turn the splitter on "
+            "(Main parameters, General), or select the standard detection ('default')")
+    if name not in OLD_SEQUENCE_NAMES:
+        raise ValueError(
+            f"{name!r} is an old combined sequence plugin. openptv2 runs detection and correspondence "
+            "separately: give the plugin a Detection class (do_detection) and, if it matches cameras its own way, "
+            "a Correspondence class (do_correspondence), then select it with plugins.selected_detection / "
+            "plugins.selected_correspondence (docs/developer_guide/custom_tracking_plugins.md)")
+    return OLD_SEQUENCE_NAMES[name]
+
+
+def migrate_sequence_selection(parameters: dict) -> None:
+    """Translate, in place, the old ``plugins.selected_sequence`` and ``pft_version.Existing_Target``
+    into ``plugins.selected_detection`` / ``selected_correspondence``, so the next save writes only
+    the new keys. A name that cannot be translated stays, and a run refuses it."""
+    plugins = parameters.get("plugins") if isinstance(parameters.get("plugins"), dict) else {}
+    pft = parameters.get("pft_version") if isinstance(parameters.get("pft_version"), dict) else {}
+    old = plugins.get("selected_sequence")
+    existing = bool(pft.get("Existing_Target"))
+    if old is None and not existing:
+        pft.pop("Existing_Target", None)
+        return
+    chosen = plugins.get("selected_detection")
+    if chosen is None:
+        try:
+            chosen = detection_for_old_sequence(old or "default", parameters)
+        except ValueError:
+            return
+        chosen = "existing" if existing else chosen
+    plugins.pop("selected_sequence", None)
+    plugins.pop("available_sequence", None)
+    plugins["selected_detection"] = chosen
+    plugins.setdefault("selected_correspondence", "default")
+    parameters["plugins"] = plugins
+    pft.pop("Existing_Target", None)
+
+
+def stage_selection(parameters: Mapping[str, Any]) -> tuple[str, str]:
+    """The (detection, correspondence) methods the parameters select; ValueError if they still name
+    an old sequence plugin that has no translation."""
+    if not isinstance(parameters, Mapping):
+        parameters = {}
+    copy = {k: dict(v) if isinstance(v, dict) else v for k, v in parameters.items()}
+    migrate_sequence_selection(copy)
+    plugins = copy.get("plugins") if isinstance(copy.get("plugins"), dict) else {}
+    if plugins.get("selected_sequence") is not None:
+        detection_for_old_sequence(plugins["selected_sequence"], copy)
+    return (plugins.get("selected_detection") or "default",
+            plugins.get("selected_correspondence") or "default")
 
 
 def splitter_warning(parameters: Mapping[str, Any]) -> str:

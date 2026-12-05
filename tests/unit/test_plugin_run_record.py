@@ -1,6 +1,6 @@
 """Every plugin run records what produced its results.
 
-After a sequence or tracking plugin runs, the run store holds which plugin
+After a detection, correspondence or tracking plugin runs, the run store holds which plugin
 ran (and which module), the openptv2 version, when, and the experiment's
 parameters at that moment, as TrackNTrace keeps the options with every
 result. docs/plans/2026-12-04-plugin-design-from-trackntrace.md, step 3.
@@ -11,7 +11,7 @@ import logging
 import pytest
 
 import openptv2
-from openptv2.plugins.loader import run_sequence_plugin, run_tracking_plugin
+from openptv2.plugins.loader import run_stage_plugin, run_tracking_plugin
 from openptv2.storage import RunStore
 
 pytestmark = pytest.mark.ci
@@ -24,12 +24,12 @@ class Tracking:
     def do_tracking(self):
         self.exp.ran.append("tracking")
 
-class Sequence:
+class Detection:
     writes = ()
     def __init__(self, ptv=None, exp=None):
         self.exp = exp
-    def do_sequence(self):
-        self.exp.ran.append("sequence")
+    def do_detection(self):
+        self.exp.ran.append("detection")
 '''
 
 FAILING = '''
@@ -94,12 +94,12 @@ def test_a_tracking_run_records_plugin_version_and_parameters(setup):
     assert run["time"] and run["duration_s"] >= 0.0
 
 
-def test_a_sequence_run_is_recorded_too(setup):
+def test_a_detection_run_is_recorded_too(setup):
     plugins, store = setup
     exp = _Exp(store, PARAMS)
-    run_sequence_plugin("my_linker", exp, plugins_dir=plugins)
+    run_stage_plugin("detection", "my_linker", exp, plugins_dir=plugins)
     run_tracking_plugin("my_linker", exp, plugins_dir=plugins)
-    assert [r["stage"] for r in store.read_plugin_runs()] == ["sequence", "tracking"]
+    assert [r["stage"] for r in store.read_plugin_runs()] == ["detection", "tracking"]
 
 
 def test_the_record_is_a_snapshot(setup):

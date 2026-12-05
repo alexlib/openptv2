@@ -105,7 +105,7 @@ def main(out: Path) -> None:
         select(ui, tab)
         shot(ui, name)
     select(ui, "Sequence")
-    mp.sequence_method = "bubble_sequence"
+    mp.detection_method = "bubble"
     shot(ui, "main_sequence_bubble.png")
     ui.dispose()
 

@@ -71,7 +71,7 @@ def render() -> str:
         MAIN_TIPS,
         REF_LABELS,
     )
-    from openptv2.plugins.loader import sequence_methods, tracking_methods
+    from openptv2.plugins.loader import stage_methods, tracking_methods
     from openptv2.plugins.yaml_only import YAML_ONLY
     from openptv2.tracking_setup import TRACKER_LIMITS_NOTES, TrackingLimits
 
@@ -91,14 +91,15 @@ def render() -> str:
     ]
     out += _dialog_tables(traits, MAIN_TABS, MAIN_TIPS, REF_LABELS)
 
-    out += ["## Sequence methods (Main parameters → Sequence → Method)", ""]
-    for name, m in sequence_methods(None).items():
-        out += [f"### {m.label}", "", f"Name in the YAML: `plugins.selected_sequence: {name}`.", "",
-                _cell(m.description), ""]
-        if m.model is not None:
-            out += [f"Options, in the `{m.section}:` section:", ""] + _model_table(m.model)
-        else:
-            out += ["No options of its own.", ""]
+    for stage, title in (("detection", "Detection"), ("correspondence", "Correspondence")):
+        out += [f"## {title} methods (Main parameters → Sequence → {title})", ""]
+        for name, m in stage_methods(stage, None).items():
+            out += [f"### {m.label}", "", f"Name in the YAML: `plugins.selected_{stage}: {name}`.", "",
+                    _cell(m.description), ""]
+            if m.model is not None:
+                out += [f"Options, in the `{m.section}:` section:", ""] + _model_table(m.model)
+            else:
+                out += ["No options of its own.", ""]
 
     out += ["## Tracking parameters", "", "### How far a particle can move between frames (all trackers)", "",
             "In the `track:` section.", ""]

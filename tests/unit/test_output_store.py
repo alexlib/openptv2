@@ -148,7 +148,7 @@ def test_a_batch_run_writes_to_the_named_store(tmp_path):
     assert not (work / "res" / "run.zarr").exists()
     store = RunStore(work / "res" / "run_b.zarr", mode="r")
     assert store.has_correspondences(10001) and store.has_linkage(10001, "ptv_is")
-    assert [r["stage"] for r in store.read_plugin_runs()] == ["sequence", "tracking"]
+    assert [r["stage"] for r in store.read_plugin_runs()] == ["detection", "correspondence", "tracking"]
 
 
 def test_the_parameter_model_checks_the_store_name():

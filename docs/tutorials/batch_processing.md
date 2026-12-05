@@ -20,7 +20,7 @@ uv run openptv2-batch <experiment_directory_or_yaml> <first_frame> <last_frame> 
   * `sequence`: Detection + correspondence only → `correspondences/` + `targets/`
   * `tracking`: Tracking only → reads existing `correspondences/`/`targets/` → writes `linkage/` + `trajectories/`/`traj` via `seal`
 * `--track3d`: the same as `--tracker fast_3d`.
-* `--sequence-plugin <name>` / `--tracking-plugin <name>`: Alternate strategy (`default`, `bubble_sequence`, `two_phase`, `fast_3d`, …). A splitter dataset needs no plugin: its YAML has `ptv.splitter: true` and the standard sequence splits each frame:
+* `--detection <name>` / `--correspondence <name>` / `--tracking-plugin <name>`: another method for a stage (`default`, `bubble`, `two_phase`, `fast_3d`, …); `--mode detect` or `--mode match` runs one of the first two alone. An old `--sequence-plugin` name is translated to its detection. A splitter dataset needs no plugin: its YAML has `ptv.splitter: true` and the standard detection splits each frame:
   ```bash
   uv run openptv2-batch test_data/test_splitter 1000001 1000002 --tracker fast_3d
   ```

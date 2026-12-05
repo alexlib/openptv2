@@ -184,13 +184,6 @@ class ParamHandler(Handler):
                 }
             )
 
-            # Update pft_version.par
-            if "pft_version" not in experiment.pm.parameters:
-                experiment.pm.parameters["pft_version"] = {}
-            experiment.pm.parameters["pft_version"]["Existing_Target"] = int(
-                main_params.Existing_Target
-            )
-
             # Update sequence.par
             base_name = [
                 main_params.Basename_1_Seq,
@@ -236,7 +229,7 @@ class ParamHandler(Handler):
                 }
             )
 
-            main_params.write_sequence_method()
+            main_params.write_stage_methods()
             main_params.write_extra_keys()
 
             # Save all changes to the YAML file through the experiment
@@ -425,6 +418,9 @@ class CalHandler(Handler):
 _SETUP_KEYS = ("postprocess", "holistic_rounds", "shared_correction", "epi_weight", "accel_gate")
 
 
+_STAGE_PICKERS = ("detection", "correspondence")
+
+
 def _plugins_dir(experiment):
     from pathlib import Path
 
@@ -438,7 +434,9 @@ def _methods(stage: str, experiment) -> dict:
     packages and those in the experiment's ``plugins/`` folder (beside the YAML)."""
     from openptv2.plugins import loader
 
-    listing = loader.tracking_methods if stage == "tracking" else loader.sequence_methods
+    def listing(folder):
+        return loader.tracking_methods(folder) if stage == "tracking" else loader.stage_methods(stage, folder)
+
     try:
         return listing(_plugins_dir(experiment))
     except Exception as exc:  # the dialog must open whatever a plugin folder holds
@@ -718,13 +716,36 @@ class Tracking_Params(HasTraits):
     )
 
 
+def _stage_group(stage: str, title: str, help_text: str) -> Group:
+    """The picker of one stage (detection or correspondence) with the chosen method's options."""
+    return Group(
+        Item(name=f"{stage}_method", label="Method:", editor=EnumEditor(name=f"object.{stage}_labels"),
+             tooltip=_wrapped(help_text)),
+        Item(name=f"{stage}_help", style="readonly", show_label=False),
+        Group(
+            Item(name=f"{stage}_options", style="custom", show_label=False, editor=InstanceEditor()),
+            label="Options of the chosen method",
+            show_border=True,
+            visible_when=f"{stage}_has_options",
+        ),
+        orientation="vertical",
+        show_border=True,
+        label=title,
+    )
+
+
 class Main_Params(HasTraits):
     # Sequence tab: the method (a sequence plugin) and its options, generated from what it declares
-    sequence_method = Enum("default")
-    sequence_labels = Dict()
-    sequence_help = Str()
-    sequence_options = Instance(HasTraits)
-    sequence_has_options = Bool(False)
+    detection_method = Enum("default")
+    detection_labels = Dict()
+    detection_help = Str()
+    detection_options = Instance(HasTraits)
+    detection_has_options = Bool(False)
+    correspondence_method = Enum("default")
+    correspondence_labels = Dict()
+    correspondence_help = Str()
+    correspondence_options = Instance(HasTraits)
+    correspondence_has_options = Bool(False)
 
     # Panel 1: General
     Num_Cam = Int(label="Number of cameras: ", tooltip=tip("Num_Cam"))
@@ -783,7 +804,6 @@ class Main_Params(HasTraits):
     Size_Cross = Int(label="Size of crosses (px)", tooltip=tip("Size_Cross"))
     Subtr_Mask = Bool(label="Subtract mask", tooltip=tip("Subtr_Mask"))
     Base_Name_Mask = Str(label="Base name for the mask", tooltip=tip("Base_Name_Mask"))
-    Existing_Target = Bool(label="Use existing_target files?", tooltip=tip("Existing_Target"))
     Negative = Bool(label="Negative images?", tooltip=tip("Negative"))
 
     # New panel 3: Sequence
@@ -895,7 +915,6 @@ class Main_Params(HasTraits):
         Group(
             Item(name="Subtr_Mask"),
             Item(name="Base_Name_Mask"),
-            Item(name="Existing_Target"),
             Item(name="HighPass"),
             Item(name="HighPass_Size", enabled_when="HighPass"),
             Item(name="Negative"),
@@ -907,22 +926,13 @@ class Main_Params(HasTraits):
     )
 
     Group4 = Group(
-        Group(
-            Item(name="sequence_method", label="Method:", editor=EnumEditor(name="object.sequence_labels"),
-                 tooltip=_wrapped("How the images of each frame become 2D particle positions and 3D points. "
-                                  "Standard for tracer particles (also with splitter cameras); the others "
-                                  "for bubbles or masked objects. [YAML: plugins.selected_sequence]")),
-            Item(name="sequence_help", style="readonly", show_label=False),
-            Group(
-                Item(name="sequence_options", style="custom", show_label=False, editor=InstanceEditor()),
-                label="Options of the chosen method",
-                show_border=True,
-                visible_when="sequence_has_options",
-            ),
-            orientation="vertical",
-            show_border=True,
-            label="Method",
-        ),
+        _stage_group("detection", "Detection: find the particles",
+                     "How the particles are found in the camera images of each frame. Standard for tracer "
+                     "particles (also with splitter cameras); others for bubbles or masked objects; 'Keep' to "
+                     "match particles already in the store. [YAML: plugins.selected_detection]"),
+        _stage_group("correspondence", "Correspondence: match the cameras",
+                     "How the particles of the cameras are matched into 3D positions. [YAML: "
+                     "plugins.selected_correspondence]"),
         Group(
             Item(name="Seq_First"),
             Item(name="Seq_Last"),
@@ -1080,8 +1090,6 @@ class Main_Params(HasTraits):
         self.Tol_Disc = int(targ_rec_params["disco"])
         self.Size_Cross = int(targ_rec_params["cr_sz"])
 
-        pft_version_params = pm.get_section("pft_version")
-        self.Existing_Target = bool(pft_version_params["Existing_Target"])
 
         sequence_params = pm.get_section("sequence")
         base_names = sequence_params["base_name"]
@@ -1125,7 +1133,7 @@ class Main_Params(HasTraits):
         HasTraits.__init__(self)
         self.experiment = experiment
         self._reload(experiment.get_n_cam(), experiment.pm)
-        self._init_sequence_method()
+        self._init_stage_methods()
         self._show_splitter_note()
         self.observe(lambda event: self._show_splitter_note(), "Splitter")
 
@@ -1136,7 +1144,7 @@ class Main_Params(HasTraits):
 
     def problems(self) -> list[str]:
         """What OK refuses, in the dialog and in the sequence method's options."""
-        found = list(self.sequence_options.problems())
+        found = [p for stage in _STAGE_PICKERS for p in getattr(self, f"{stage}_options").problems()]
         if self.Candidate_Limit == 1 or self.Candidate_Limit < 0:
             found.append("Epipolar candidates per dot: 0 (all) or at least 2")
         if self.HighPass_Size < 1:
@@ -1157,61 +1165,70 @@ class Main_Params(HasTraits):
             if key in values or value != default(section, key):
                 params[section] = {**values, key: value}
 
-    def _init_sequence_method(self) -> None:
-        """The sequence picker: the methods offered (built-ins, then plugins), the YAML's choice
-        (``plugins.selected_sequence``; an old name shows the method it runs)."""
-        from openptv2.plugins.loader import canonical_sequence_name
-
+    def _init_stage_methods(self) -> None:
+        """The detection and correspondence pickers: the methods offered (built-ins, then plugins)
+        and the YAML's choice (``plugins.selected_detection`` / ``selected_correspondence``)."""
         plugins = self.experiment.pm.parameters.get("plugins")
-        saved = (plugins.get("selected_sequence") if isinstance(plugins, dict) else None) or "default"
-        self.sequence_methods = _methods("sequence", self.experiment)
-        self.add_trait("sequence_method", Enum(*self.sequence_methods))
-        self.sequence_labels = _picker_labels(self.sequence_methods)
-        self._sequence_forms: dict = {}
-        chosen = canonical_sequence_name(str(saved))
-        if chosen not in self.sequence_methods:
-            print(f"Warning: sequence plugin {saved!r} is selected but not found; showing the standard "
-                  "method, which OK will save")
-            chosen = "default"
-        self._sequence_shown = chosen if chosen == canonical_sequence_name(str(saved)) else None
-        self.sequence_method = chosen
-        self._show_sequence(chosen)
-        self.observe(lambda event: self._show_sequence(event.new), "sequence_method")
+        plugins = plugins if isinstance(plugins, dict) else {}
+        old = plugins.get("selected_sequence")  # an old name without translation: OK replaces it
+        if old is not None:
+            print(f"Warning: plugins.selected_sequence {old!r} is an old combined sequence plugin, which no "
+                  "longer runs; choose the detection and correspondence methods, then OK")
+        self.stage_methods: dict = {}
+        self._stage_forms: dict = {}
+        self._stage_shown: dict = {}
+        for stage in _STAGE_PICKERS:
+            methods = _methods(stage, self.experiment)
+            self.stage_methods[stage] = methods
+            self.add_trait(f"{stage}_method", Enum(*methods))
+            setattr(self, f"{stage}_labels", _picker_labels(methods))
+            saved = str(plugins.get(f"selected_{stage}") or "default")
+            chosen = saved if saved in methods else "default"
+            if chosen != saved:
+                print(f"Warning: {stage} plugin {saved!r} is selected but not found; showing the standard "
+                      "method, which OK will save")
+            self._stage_shown[stage] = chosen if chosen == saved and old is None else None
+            setattr(self, f"{stage}_method", chosen)
+            self._show_stage(stage, chosen)
+            self.observe(lambda event, stage=stage: self._show_stage(stage, event.new), f"{stage}_method")
 
-    def sequence_form_for(self, name: str) -> ParamsForm:
-        if name not in self._sequence_forms:
-            m = self.sequence_methods[name]
+    def stage_form_for(self, stage: str, name: str) -> ParamsForm:
+        if (stage, name) not in self._stage_forms:
+            m = self.stage_methods[stage][name]
             section = self.experiment.pm.parameters.get(m.section)
-            self._sequence_forms[name] = ParamsForm(
+            self._stage_forms[stage, name] = ParamsForm(
                 m.model, shown_values(m.model, section if isinstance(section, dict) else {}),
                 title=_short_title(m.label),
             )
-        return self._sequence_forms[name]
+        return self._stage_forms[stage, name]
 
-    def _show_sequence(self, name: str) -> None:
-        if name not in getattr(self, "sequence_methods", {}):
+    def _show_stage(self, stage: str, name: str) -> None:
+        methods = getattr(self, "stage_methods", {}).get(stage, {})
+        if name not in methods:
             return
-        self.sequence_options = self.sequence_form_for(name)
-        self.sequence_has_options = self.sequence_methods[name].model is not None
-        self.sequence_help = _wrapped(self.sequence_methods[name].description)
+        setattr(self, f"{stage}_options", self.stage_form_for(stage, name))
+        setattr(self, f"{stage}_has_options", methods[name].model is not None)
+        setattr(self, f"{stage}_help", _wrapped(methods[name].description))
 
-    def write_sequence_method(self) -> None:
-        """Put the chosen method and its options into the parameters (saved with the rest). The
-        choice is written when it changed (an old name the user left alone stays), an option when
-        the YAML has it or it changed."""
+    def write_stage_methods(self) -> None:
+        """Put the chosen methods and their options into the parameters (saved with the rest): a
+        choice when it changed, an option when the YAML has it or it changed."""
         params = self.experiment.pm.parameters
-        name = self.sequence_method
-        if name != self._sequence_shown:
-            if not isinstance(params.get("plugins"), dict):
-                params["plugins"] = {}
-            params["plugins"]["selected_sequence"] = name
-        m = self.sequence_methods[name]
-        if m.model is not None:
-            section = params.get(m.section)
-            section = section if isinstance(section, dict) else {}
-            changed = values_to_write(m.model, section, self.sequence_form_for(name).values())
-            if changed:
-                params[m.section] = {**section, **changed}
+        for stage in _STAGE_PICKERS:
+            name = getattr(self, f"{stage}_method")
+            if name != self._stage_shown[stage]:
+                if not isinstance(params.get("plugins"), dict):
+                    params["plugins"] = {}
+                params["plugins"]["selected_detection"] = self.detection_method
+                params["plugins"]["selected_correspondence"] = self.correspondence_method
+                params["plugins"].pop("selected_sequence", None)
+            m = self.stage_methods[stage][name]
+            if m.model is not None:
+                section = params.get(m.section)
+                section = section if isinstance(section, dict) else {}
+                changed = values_to_write(m.model, section, self.stage_form_for(stage, name).values())
+                if changed:
+                    params[m.section] = {**section, **changed}
 
 
 # -----------------------------------------------------------------------------
