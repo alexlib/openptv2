@@ -345,6 +345,14 @@ def main(
                 res_path.mkdir(parents=True, exist_ok=True)
             # Run sequence step in parallel if requested
             if mode in ("both", "sequence"):
+                # the tracking results the sequence step makes stale go once,
+                # here, before the workers write (decision 13)
+                from openptv2.plugins.loader import clear_stale_for_sequence
+                from openptv2.storage import RunStore, find_existing_store
+
+                existing = find_existing_store(yaml_file)
+                if existing is not None:
+                    clear_stale_for_sequence(RunStore(existing, mode="a"), current_run())
                 ranges = chunk_ranges(seq_first, seq_last, n_processes)
                 logger.info(f"Frame chunks: {ranges}")
                 successful_chunks = 0

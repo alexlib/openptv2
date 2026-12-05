@@ -168,7 +168,19 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
    `from_input_store`. Such a YAML's own sequence step is refused. Also fixed:
    two_phase and `align_4cam` looked for the store from the working folder,
    not the YAML.
-7. Stale outputs cleared (13).
+7. Stale outputs cleared (13). **Done** on `feat/run-log`:
+   `RunStore.clear_tracking_results()` (every linkage, aligned positions,
+   ghost probabilities, holistic observations and sigmas, trajectory index
+   and caches) runs before every sequence run, once per run (a parallel
+   run's parent clears before its workers start); before a tracking run the
+   loader clears the linkage the tracker declares it writes (`ptv_is`, or
+   `linkage:<name>`), other trackers' linkage stays. What was cleared is
+   printed and logged (`clear_stale` in the run's stages). Found: two_phase
+   wrote only its run's frames, so a shorter rerun kept the old links of the
+   later frames. Not covered: a tracking-only rerun on a store whose
+   correspondences holistic tracking (`holistic_rounds` > 0, off by default)
+   already corrected starts from the corrected ones; `input.store` gives
+   every run the same starting correspondences.
 8. `criteria.candidate_limit` (15).
 9. GUI: save before run, changed-on-disk check (11, 12).
 10. Determinism test (14).

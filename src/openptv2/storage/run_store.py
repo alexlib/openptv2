@@ -1117,6 +1117,32 @@ class RunStore:
             del self.root[key]
             self._mark_unsealed()
 
+    def clear_tracking_results(self) -> list[str]:
+        """Remove everything tracking derived from the correspondences: every
+        linkage, the aligned positions, the ghost probabilities, the holistic
+        observations and point sigmas, the trajectory index and caches. A
+        sequence run calls this first (docs/plans/2026-12-04-yaml-source-of-
+        truth.md, decision 13): links left by an earlier run would point into
+        the new correspondences. Returns what was removed (``linkage/<name>``
+        or the group name), for the run log."""
+        cleared = [f"linkage/{name}" for name in self.linkage_names()]
+        for name in self.linkage_names():
+            self.clear_linkage(name)
+        for group in TRACKING_GROUPS:
+            if group == "linkage" or group not in self.root:
+                continue
+            if len(list(self.root[group].keys())) == 0:
+                continue
+            del self.root[group]
+            self._bs.pop(group, None)
+            cleared.append(group)
+            if group in self._GROUPS:
+                _require_group(self.root, group)
+        if cleared:
+            meta = self.root["meta"]
+            meta.attrs.update({"sealed": False, "source_hash": None})
+        return cleared
+
     def frames(self, source: Optional[str] = None) -> list[int]:
         """Sorted frame numbers present in the store.
 

@@ -203,6 +203,7 @@ def run_sequence_plugin(
 
     with logged_stage(exp, "sequence", name, source) as run:
         _refuse_sequence_with_input_store(exp)
+        clear_stale_for_sequence(_existing_store(exp), run)
         plugin = _construct(module.Sequence, ptv_module, exp)
         started, t0 = _now(), time.perf_counter()
         plugin.do_sequence()
@@ -308,6 +309,7 @@ def run_tracking_plugin(
         seeded = _seed_from_input_store(exp)
         if "correspondences" in declared_inputs(module.Tracking, "tracking"):
             check_correspondences(exp, seeded)
+        _clear_own_linkage(exp, module.Tracking, run)
         _maybe_align_store_4cam(exp, setup)
         plugin = _construct(module.Tracking, ptv_module, exp)
         started, t0 = _now(), time.perf_counter()
@@ -402,6 +404,51 @@ def declared_inputs(plugin_cls: Any, stage: str) -> tuple[str, ...]:
     else the stage's default (``DEFAULT_READS``)."""
     reads = getattr(plugin_cls, "reads", None)
     return tuple(reads) if reads is not None else DEFAULT_READS[stage]
+
+
+def _note_cleared(run: Any, store: Any, cleared: list[str]) -> None:
+    if not cleared:
+        return
+    print(f"Cleared results made stale by this run in {store.store_path}: {', '.join(cleared)}")
+    if run is not None:
+        run.stages.append({"stage": "clear_stale", "store": str(store.store_path), "cleared": cleared})
+
+
+def clear_stale_for_sequence(store: Any, run: Any = None) -> list[str]:
+    """Before a sequence run: remove the store's tracking results (decision 13),
+    once per run -- a parallel run's parent clears before its workers start,
+    and the workers, joining its run, don't clear what the others wrote."""
+    if store is None or not hasattr(store, "clear_tracking_results"):
+        return []
+    key = str(Path(store.store_path).resolve())
+    if run is not None and key in run.cleared:
+        return []
+    cleared: list[str] = store.clear_tracking_results()
+    if run is not None:
+        run.cleared.add(key)
+    _note_cleared(run, store, cleared)
+    return cleared
+
+
+def _clear_own_linkage(exp: Any, plugin_cls: Any, run: Any) -> None:
+    """Before a tracking run: remove the linkage the tracker writes (decision
+    13), so the frames it doesn't reach this time keep no links of an earlier,
+    longer run. Other trackers' linkage stays."""
+    store = _existing_store(exp)
+    if store is None or not hasattr(store, "linkage_names"):
+        return
+    names = [
+        "ptv_is" if out == "linkage" else out.split(":", 1)[1]
+        for out in declared_outputs(plugin_cls, "tracking")
+        if out == "linkage" or out.startswith("linkage:")
+    ]
+    present = set(store.linkage_names())
+    cleared = []
+    for name in names:
+        if name in present:
+            store.clear_linkage(name)
+            cleared.append(f"linkage/{name}")
+    _note_cleared(run, store, cleared)
 
 
 class MissingCorrespondencesError(PluginError):

@@ -53,6 +53,7 @@ class RunEntry:
     inputs: dict[str, Any]
     t0: float
     stages: list[dict[str, Any]] = field(default_factory=list)
+    cleared: set[str] = field(default_factory=set)  # stores whose stale results this run cleared
 
 
 _CURRENT: contextvars.ContextVar[RunEntry | None] = contextvars.ContextVar(

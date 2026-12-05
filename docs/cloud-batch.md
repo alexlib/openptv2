@@ -91,6 +91,11 @@ copies that store's targets and correspondences into its own store first,
 then tracks there; `res/run.zarr` is only read. A YAML with `input.store`
 runs no sequence step of its own.
 
+A sequence run removes the store's tracking results first (all linkage, the
+aligned positions, the trajectory cache), since they would point into the new
+correspondences; a tracking run removes its own earlier linkage first. What a
+run removed is printed and logged.
+
 ### The run log
 
 Every run — batch, parallel batch, a GUI button, or a script calling the plugin
