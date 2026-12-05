@@ -5,6 +5,7 @@ docs/gui-parameters-guide.md, docs/gui-parameter-reference.md: a hover tip on ev
 uses, and "Suggest from my data" for the tracker and the overlapping-particle options.
 """
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -51,7 +52,7 @@ def _items(group) -> list[str]:
 
 def test_every_field_of_main_parameters_has_a_tip():
     view = Main_Params.class_trait_view("Main_Params_View")
-    shown = {n for n in _items(view.content) if n and not n.startswith("sequence_")}
+    shown = {n for n in _items(view.content) if n and not n.startswith("sequence_") and n != "splitter_note"}
     assert shown == set(MAIN_TIPS), f"no tip: {shown - set(MAIN_TIPS)}; tip for a field not shown: {set(MAIN_TIPS) - shown}"
     assert {n for names in MAIN_TABS.values() for n in names} == set(MAIN_TIPS)
     traits = Main_Params.class_traits()
@@ -61,7 +62,7 @@ def test_every_field_of_main_parameters_has_a_tip():
 
 def test_every_field_of_calibration_parameters_has_a_tip():
     view = Calib_Params.class_trait_view("Calib_Params_View")
-    shown = {n for n in _items(view.content) if n and n != spring.name}
+    shown = {n for n in _items(view.content) if n and n not in (spring.name, "splitter_note")}
     assert shown == set(CAL_TIPS), f"no tip: {shown - set(CAL_TIPS)}; tip for a field not shown: {set(CAL_TIPS) - shown}"
     assert [n for names in CAL_TABS.values() for n in names] == list(dict.fromkeys(
         n for names in CAL_TABS.values() for n in names))
@@ -173,3 +174,39 @@ def test_suggest_measures_the_points_and_fills_the_dialog(tmp_path, monkeypatch)
     saved = yaml.safe_load(Path(exp.pm.yaml_path).read_text())
     assert saved["track"]["tracker"] == "two_phase" and saved["track"]["shared_correction"] is True
     assert saved["ptv"]["shared_pass"] is True
+
+
+def _track_keys_read(path: Path) -> set[str]:
+    """Keys a module reads from its ``track_cfg``."""
+    keys = set()
+    for n in ast.walk(ast.parse(path.read_text())):
+        var = key = None
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and n.args \
+                and isinstance(n.args[0], ast.Constant):
+            var, key = ast.unparse(n.func.value), n.args[0].value
+        elif isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant):
+            var, key = ast.unparse(n.value), n.slice.value
+        elif isinstance(n, ast.Compare) and isinstance(n.left, ast.Constant) \
+                and isinstance(n.ops[0], (ast.In, ast.NotIn)):
+            var, key = ast.unparse(n.comparators[0]), n.left.value
+        if var == "track_cfg" and isinstance(key, str):
+            keys.add(key)
+    return keys
+
+
+def test_every_key_an_offered_tracker_reads_has_a_field_or_is_listed():
+    from openptv2.config.parameter_models import section_models
+    from openptv2.plugins.yaml_only import YAML_ONLY
+
+    shown = set(section_models()["track"].model_fields)
+    for m in tracking_methods(None).values():
+        shown |= {s.name for s in field_specs(m.model)}
+    listed = {k.split(".", 1)[1] for k in YAML_ONLY}
+    src = ROOT / "src" / "openptv2"
+    read = set()
+    for name in ("plugins/two_phase_tracking.py", "plugins/default_tracking.py", "track_assisted.py", "holistic.py"):
+        read |= _track_keys_read(src / name)
+    read -= {"bidirectional"}  # set by the plugin from track.direction
+    assert not read - shown - listed, f"add a field, or list in plugins/yaml_only.py: {sorted(read - shown - listed)}"
+    assert not listed & shown, f"has a field now, remove from yaml_only: {sorted(listed & shown)}"
+    assert not listed - read, f"no longer read: {sorted(listed - read)}"

@@ -133,6 +133,24 @@ gives more candidates and, in dense data, more wrong links.
 
 Set the largest turn and velocity change too; it uses all eight limits.
 
+## Ghost points and confirmation (Two-phase)
+
+![Tracking parameters, Two-phase, Ghost points and confirmation](images/gui/tracking_two_phase_ghosts.png)
+
+The defaults suit sparse, noisy data. Change one only for a reason:
+
+| Field | Change it when |
+|---|---|
+| *Ghost limit to start a track* (0.2) | 0.15 if more than 45 % of the points are seen by only 3 cameras, 0.3 if fewer than 20 % |
+| *Track length before doubtful points* (3) | 6 when accuracy matters more than the number of points |
+| *Ghost probability from* | the blobs have no usable brightness: *ray distance and cameras only* |
+| *Confirmation tolerance* (auto) | dense or frame-skipped data: 0.3 |
+| *Confirm track ends* (on) | keep it on |
+| *Brightness change limit* (off) | frame-skipped or slow-camera data (steps of 0.2 mm or more): 0.5 |
+
+A few expert settings have no field; they are listed under
+[Set only in the YAML](gui-parameter-reference.md#set-only-in-the-yaml).
+
 ## Overlapping particles (merged blobs)
 
 When two particles overlap in a camera image, the detector sees one blob. Matching uses every
@@ -235,8 +253,9 @@ run *Fine tuning* after each, and keep a term only if the residuals drop clearly
 4. *interf* (window tilt): a camera looking through a flat window or a splitter that may be tilted,
    whose residuals stay high. On a real splitter rig it took one camera from 2.4 to 1.1 px.
 
-Keep *scale* and *shear* off for digital cameras; they are for old analog cameras. *Point number of
-orientation* is not used.
+Keep *scale* and *shear* off for digital cameras; they are for old analog cameras. 
+
+*Plane file names* (under *Combine preprocessed planes*) lists the planes to combine.
 
 *Calibrate with different Z* and *Combine preprocessed planes* are the multi-plane calibration (a flat
 target moved to known depths): the first saves the matched points of each plane, the second fits all
@@ -250,8 +269,7 @@ planes together ([plate calibration](plate-calibration-howto.md)).
 sees exactly two dots. Set *dumbbell scale* to the true distance between the two balls (it gives the
 calibration its scale). *dumbbell epsilon* drops frames whose length is off by more than that
 (0 keeps all). *Fixed camera* stays as it is (0 picks the one that saw the dumbbell most often).
-*Gradient descent factor* and *iterations per click* are not used by the current fit; *step size* only
-by the standalone dumbbell tool ([dumbbell recipe](recipes/dumbbell.md)).
+*Step size* is used only by the standalone dumbbell tool ([dumbbell recipe](recipes/dumbbell.md)).
 
 ![Calibration parameters, Shaking](images/gui/cal_shaking.png)
 
@@ -270,6 +288,8 @@ One sensor with four views (an image splitter):
   top-right, bottom-left, bottom-right). Only the image names of camera 1 are used.
 - Calibration parameters: tick *Split calibration image into 4?* (also in the calibration window).
   Calibration uses the same view order.
+- Both dialogs say so when the two switches disagree. That is right only if one side already has a
+  separate image per view.
 - The sequence method stays *Standard*. Try it on `test_data/test_splitter`.
 
 ## Regenerating this page's pictures and the reference

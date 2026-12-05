@@ -55,6 +55,7 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Base name for the mask | `masking.mask_base_name` | The background images, with %d for the camera number (e.g. img/background_%d.tif). |
 | Use existing_target files? | `pft_version.Existing_Target` | Read the detections from existing *_targets files instead of detecting again (e.g. targets made by another program). |
 | High pass filter | `ptv.hp_flag` | Remove slow brightness changes (uneven light) before detection. On for most images; off if the background is already black. |
+| High pass filter size (px) | `ptv.highpass_size` | Side [px] of the box whose mean is subtracted by the high-pass filter. A few times the particle diameter: smaller removes the particles' own light, larger leaves uneven background. Default 25. |
 | Negative images? | `ptv.negative` | The particles are dark on a bright background: invert the images first. |
 
 ### Sequence
@@ -69,6 +70,7 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Basename for 4. sequence | `sequence.base_name` | Image names of camera 4 (see camera 1). Not used in splitter mode. |
 | Parallel Pre-processing | `ptv.parallel_preprocess` | Read and filter the images of the frames in parallel processes (faster on long recordings; same result). |
 | Number of workers (0 for auto) | `ptv.num_workers` | Processes for the parallel preprocessing; 0 = as many as the computer has. |
+| Results store (.zarr) | `output.store` | The Zarr store holding this run's results, relative to the YAML's folder. Give each parameter set its own, or runs overwrite each other. Default res/run.zarr. |
 
 ### Observation Volume
 
@@ -91,6 +93,7 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | sum of gv | `criteria.csumg` | Smallest ratio (0-1) of the particle brightness in two cameras. |
 | min for weighted correlation | `criteria.corrmin` | Smallest total match quality to accept a combination of cameras; raise it to drop weak matches (ghosts), lower it to keep more points. |
 | eps0, epipolar band (mm) | `criteria.eps0` | Half-width of the band around the epipolar line in which candidates are searched [mm on the sensor]. A few times the calibration's reprojection error: too small misses matches, too large makes ghosts. |
+| Epipolar candidates per dot (0 = all) | `criteria.candidate_limit` | How many candidates along the epipolar line are kept per dot and camera pair, the best first. Default 200; 0 keeps all (slower, more memory). Raise it only for very dense images. |
 | Shared-blob second pass (recover overlapping particles) | `ptv.shared_pass` | Second matching pass for particles that overlap in an image (one blob holds two). More points and longer tracks when 'Suggest from my data' (Tracking parameters) reports 10 % shared blobs or more; nothing changes on clean data. +10-30 % matching time. |
 | Light check on 3-cam points (drop ghosts) | `ptv.light_check` | Drop points seen by all cameras but one when the missing camera shows no light there (a ghost). Goes with the shared-blob pass; removes 8-10 % of the points on real recordings, some of them real. |
 
@@ -184,6 +187,8 @@ Options, in the `track:` section:
 | Search radius [mm/frame] | `v_max` | `0.0 (off)` | How far a particle may move between frames. 0: the largest of the six displacement bounds of the search box. Set it to search a sphere of another size than the box. Allowed: >= 0. |
 | Image cost weight | `leaf_weight` | `1.0` | How much a link's score counts how well the 3D point projects onto the particles in the camera images (1) against its 3D distance alone (0). Keep 1 with a good calibration; lower it (0 to 0.5) when the calibration is poor (large reprojection error). Allowed: >= 0. |
 | Largest gap [steps] | `max_gap` | `2` | A track may miss this many steps and continue on its prediction; then it ends. 1 = no bridging, 2 bridges one missing frame. Raise to 3 when particles often drop out for a frame or two (weak light, overlaps). Allowed: >= 0. |
+| Backward search radius (0 = the same) | `bwd_v_max` | `0.0 (off)` | Search radius of the backward pass; a slightly wider one lets it reach fast particles the forward pass missed. Allowed: >= 0. |
+| Run both directions in parallel | `parallel_directions` | `False` | Run the forward and backward passes in two processes: faster, the same result. |
 
 *Overlapping particles*
 
@@ -203,6 +208,17 @@ Options, in the `track:` section:
 | Smallest tolerance after linking [mm/frame] | `vfc_post_min_tol` | `0.5` | After linking, a link is dropped when its motion differs from its neighbours' by more than 3 times their spread, and never for less than this. Allowed: >= 0. |
 | Start velocities from neighbours | `vfc_bootstrap` | `False` | Give the tracks that start in the first frame the velocity of their neighbourhood, so their first links are predicted too. Helps short recordings and fast flows. |
 | Fit the local velocity gradient | `vfc_affine` | `False` | Compare with a fit of the neighbours' motion that includes rotation and shear (no volume change) instead of their median. Better in vortices and shear layers; needs 6 neighbours. |
+
+*Ghost points and confirmation*
+
+| Field | YAML key | Default | What it does, when to change it |
+|---|---|---|---|
+| Ghost limit to start a track | `q_seed` | `0.2 (off)` | A point more likely than this to be a ghost cannot start a trajectory. 0.2 normally; 0.15 if more than 45 % of the points are seen by only 3 cameras; 0.3 if fewer than 20 %. 0: off. Allowed: >= 0, <= 1. |
+| Track length before doubtful points | `q_young` | `3` | A trajectory with fewer points than this cannot continue onto a doubtful point. 3 normally; 6 when accuracy matters more than the number of points. Allowed: >= 0. |
+| Ghost probability from | `q_model` | `rcm_blob` | What tells a ghost from a real point. Leave out the brightness if the blobs have no usable brightness. Allowed: one of `rcm_blob` (ray distance, cameras and blob brightness), `rcm` (ray distance and cameras only). |
+| Confirmation tolerance [mm/frame] | `confirm_tol` | `auto` | A link survives only if the next step continues within this change. auto: the tracker chooses (right for sparse, noisy data); 0.3 for dense or frame-skipped data; empty: no confirmation. |
+| Confirm track ends | `confirm_ends` | `True` | A track may not end by stepping onto a stranger. The most valuable part of the confirmation: keep it on. |
+| Brightness change limit (0 = off) | `blob_gate` | `0.0 (off)` | Refuse a link whose blob brightness changes by more than this (log units). 0.5 for frame-skipped or slow-camera data (steps of 0.2 mm or more); otherwise off. Allowed: >= 0. |
 
 ### Trackcorr (legacy algorithm: 2D search in the images)
 
@@ -250,6 +266,48 @@ Options, in the `track:` section:
 | Corrective passes (0 = off) | `corrective_passes` | `0` | After tracking, extend tracks into detections the sequence step left unused: each track end is predicted into the next frame and free blobs there are matched again. Longer tracks; 1 pass is usually enough. Needs the run store (not ASCII files). Allowed: >= 0. |
 | Release ghosts | `corrective_release_ghosts` | `True` | Blobs used only by points no track accepted (mostly ghosts) count as free, so a track can take them. |
 | Extend track ends too | `corrective_forward` | `True` | Extend tracks forward from where they end, not only backward from where they start. |
+
+## Set only in the YAML
+
+Expert settings without a field: there is no measured advice for choosing them. Everything else a run reads is in a dialog.
+
+| YAML key | What it does |
+|---|---|
+| `track.cost_mode` | how a candidate's distance is measured (default projected) |
+| `track.use_velocity` | predict with the track's velocity |
+| `track.allow_shared` | let several tracks claim one point |
+| `track.max_shared` | at most this many tracks on one point |
+| `track.share_tol` | how much worse a shared claim may be |
+| `track.max_group_size` | largest group solved exactly; larger ones greedily |
+| `track.confirm_auto` | automatic tolerance = this times the median change (default 8) |
+| `track.confirm_auto_max_neighbours` | use the automatic tolerance only up to this density |
+| `track.confirm_auto_min_ratio` | use it only when noise dominates by at least this ratio |
+| `track.confirm_auto_radius` | radius [mm] for the density above |
+| `track.noise_aware_confirm` | loosen the confirmation where the 3D point is uncertain |
+| `track.q_weight` | weight of the ghost probability in a link's score |
+| `track.vfc_weight` | weight of the neighbours' motion in a link's score |
+| `track.vfc_post_k` | outlier limit of the after-linking filter |
+| `track.vfc_post_reject_cold_start` | also filter a track's first link |
+| `track.vfc_affine_min_neighbors` | neighbours needed for the affine fit |
+| `track.vfc_bootstrap_grid_size` | bootstrap: grid cell [mm] |
+| `track.vfc_bootstrap_passes` | bootstrap: passes |
+| `track.vfc_bootstrap_shift_ratio` | bootstrap: accepted shift ratio |
+| `track.vfc_bootstrap_max_neighbors` | bootstrap: neighbours used |
+| `track.corrective_radius_px` | how close [px] a free blob must be to a track's prediction (default 3) |
+| `track.corrective_predictor` | poly or linear prediction |
+| `track.corrective_allow_shared_targets` | allow two tracks to take one blob |
+| `track.holistic_births` | create new points from unexplained blobs |
+| `track.holistic_birth_bright` | brightness needed for a new point |
+| `track.holistic_extend` | extend tracks between rounds |
+| `track.holistic_first_forward` | first round forward only |
+| `track.holistic_min_resid` | smallest image residual treated as unexplained |
+| `track.holistic_observations` | keep per-camera observations |
+| `track.holistic_partner_min_len` | shortest track used to split a blob |
+| `track.holistic_pixel_fit` | fit the blob pixels, not only centres |
+| `track.holistic_positions` | re-estimate 3D positions |
+| `track.holistic_refine_rounds` | refinement rounds |
+| `track.holistic_relink` | link again after each round |
+| `track.holistic_shared_only` | treat shared blobs only |
 
 ## Calibration parameters
 
@@ -320,7 +378,7 @@ Opened from the calibration window (*Edit calibration parameters*) or by right-c
 |---|---|---|
 | Calibrate with different Z | `examine.Examine_Flag` | Multi-plane calibration, step 1: a flat target recorded at several known depths. With this on, Fine tuning also writes the matched points of the current plane (.crd: image, .fix: known 3D) next to the .ori file (cal/cam1.tif.crd ...). Copy them to each plane's name (multi_planes.plane_name + camera number, e.g. cal/plane1_cam1.tif.crd) for step 2. |
 | Combine preprocessed planes | `examine.Combine_Flag` | Multi-plane calibration, step 2: Fine tuning fits all the planes listed in the multi_planes section of the YAML together, as one 3D target, from the .crd/.fix files of step 1. The .ori names must contain cam1, cam2, ... |
-| Point number of orientation | `orient.pnfo` | Not used by openptv2; kept for old parameter files. |
+| Plane file names (comma separated) | `multi_planes.plane_name` | Multi-plane calibration: the file name of each plane without the camera number, comma separated (cal/plane1_cam, cal/plane2_cam). Each needs <name><camera>.tif.fix and .tif.crd. multi_planes.n_planes is the number of names. |
 | cc | `orient.cc` | Fit the focal length (camera constant). Needs a target that spans depth (a 3D target or several planes): from one flat plane the focal length trades off with the distance to it. Usually fitted together with xh and yh. |
 | xh | `orient.xh` | Fit the principal point in x (where the optical axis meets the sensor). With cc and yh. |
 | yh | `orient.yh` | Fit the principal point in y. With cc and xh. |
@@ -339,10 +397,8 @@ Opened from the calibration window (*Edit calibration parameters*) or by right-c
 |---|---|---|
 | dumbbell epsilon (mm) | `dumbbell.dumbbell_eps` | Orientation from dumbbell: frames whose reconstructed dumbbell length differs from the true length by more than this [mm] are dropped. 0 keeps all. |
 | dumbbell scale (mm) | `dumbbell.dumbbell_scale` | Orientation from dumbbell: the true distance between the two balls [mm]. It sets the scale of the calibration; must be above 0. |
-| dumbbell gradient descent factor | `dumbbell.dumbbell_gradient_descent` | Not used by the current dumbbell fit (least squares); kept for old parameter files. |
 | weight for dumbbell penalty | `dumbbell.dumbbell_penalty_weight` | Orientation from dumbbell: how much a wrong dumbbell length counts against the image residuals. Larger keeps the scale closer to the true length; 0 ignores the length (no scale). |
 | step size through sequence | `dumbbell.dumbbell_step` | Use every n-th frame. Used by the standalone dumbbell tool only; the calibration window uses every frame of the sequence range. |
-| number of iterations per click | `dumbbell.dumbbell_niter` | Not used by the current dumbbell fit (least squares); kept for old parameter files. |
 | fixed camera (0=auto) | `dumbbell.dumbbell_fixed_camera` | Orientation from dumbbell: the camera that stays as it is, the reference for the others. 0 = the camera that saw both balls in the most frames. |
 
 ### Shaking calibration parameters

@@ -218,7 +218,7 @@ def test_the_form_layout_follows_the_declared_groups_and_rows():
 
     tabs = ParamsForm(TwoPhaseParams).default_traits_view().content.content[0]
     assert isinstance(tabs, Tabbed)
-    assert [g.label for g in tabs.content] == ["Linking", "Overlapping particles", "Spatial consensus"]
+    assert [g.label for g in tabs.content] == ["Linking", "Overlapping particles", "Spatial consensus", "Ghost points and confirmation"]
     rows = ParamsForm(TrackingLimits).default_traits_view().content.content[0].content
     assert sum(isinstance(r, HGroup) for r in rows) == 4  # x, y, z, turn
     assert isinstance(ParamsForm(None).default_traits_view().content.content[0], Group)

@@ -72,6 +72,7 @@ def render() -> str:
         REF_LABELS,
     )
     from openptv2.plugins.loader import sequence_methods, tracking_methods
+    from openptv2.plugins.yaml_only import YAML_ONLY
     from openptv2.tracking_setup import TRACKER_LIMITS_NOTES, TrackingLimits
 
     traits = Main_Params.class_traits()
@@ -109,6 +110,12 @@ def render() -> str:
         out += [f"### {m.label}", "", f"Name in the YAML: `track.tracker: {name}`.", "", _cell(m.description), ""]
         if m.model is not None:
             out += [f"Options, in the `{m.section}:` section:", ""] + _model_table(m.model)
+
+    out += ["## Set only in the YAML", "",
+            "Expert settings without a field: there is no measured advice for choosing them. Everything else "
+            "a run reads is in a dialog.", "", "| YAML key | What it does |", "|---|---|"]
+    out += [f"| `{key}` | {_cell(text)} |" for key, text in YAML_ONLY.items()]
+    out.append("")
 
     out += ["## Calibration parameters", "",
             "Opened from the calibration window (*Edit calibration parameters*) or by right-clicking the run in the main window.", ""]

@@ -68,7 +68,12 @@ MAIN_TIPS: dict[str, tuple[str, str]] = {
     "HighPass": ("ptv.hp_flag", "Remove slow brightness changes (uneven light) before detection. On for most "
                  "images; off if the background is already black."),
     "Negative": ("ptv.negative", "The particles are dark on a bright background: invert the images first."),
+    "HighPass_Size": ("ptv.highpass_size", "Side [px] of the box whose mean is subtracted by the high-pass "
+                      "filter. A few times the particle diameter: smaller removes the particles' own light, larger "
+                      "leaves uneven background. Default 25."),
     # Sequence
+    "Result_Store": ("output.store", "The Zarr store holding this run's results, relative to the YAML's folder. "
+                     "Give each parameter set its own, or runs overwrite each other. Default res/run.zarr."),
     "Seq_First": ("sequence.first", "First frame to process."),
     "Seq_Last": ("sequence.last", "Last frame to process. Try a few frames first, then the whole recording."),
     "Basename_1_Seq": ("sequence.base_name", "Image names of camera 1, with %d for the frame number "
@@ -99,6 +104,9 @@ MAIN_TIPS: dict[str, tuple[str, str]] = {
     "Tol_Band": ("criteria.eps0", "Half-width of the band around the epipolar line in which candidates are "
                  "searched [mm on the sensor]. A few times the calibration's reprojection error: too small "
                  "misses matches, too large makes ghosts."),
+    "Candidate_Limit": ("criteria.candidate_limit", "How many candidates along the epipolar line are kept per "
+                        "dot and camera pair, the best first. Default 200; 0 keeps all (slower, more memory). Raise "
+                        "it only for very dense images."),
     "Shared_Pass": ("ptv.shared_pass", "Second matching pass for particles that overlap in an image (one blob "
                     "holds two). More points and longer tracks when 'Suggest from my data' (Tracking parameters) "
                     "reports 10 % shared blobs or more; nothing changes on clean data. +10-30 % matching time."),
@@ -167,7 +175,9 @@ CAL_TIPS: dict[str, tuple[str, str]] = {
     "Combine_Flag": ("examine.Combine_Flag", "Multi-plane calibration, step 2: Fine tuning fits all the planes "
                      "listed in the multi_planes section of the YAML together, as one 3D target, from the "
                      ".crd/.fix files of step 1. The .ori names must contain cam1, cam2, ..."),
-    "point_number_of_orientation": ("orient.pnfo", "Not used by openptv2; kept for old parameter files."),
+    "plane_names": ("multi_planes.plane_name", "Multi-plane calibration: the file name of each plane without "
+                    "the camera number, comma separated (cal/plane1_cam, cal/plane2_cam). Each needs "
+                    "<name><camera>.tif.fix and .tif.crd. multi_planes.n_planes is the number of names."),
     "cc": ("orient.cc", "Fit the focal length (camera constant). Needs a target that spans depth (a 3D target "
            "or several planes): from one flat plane the focal length trades off with the distance to it. "
            "Usually fitted together with xh and yh."),
@@ -194,15 +204,11 @@ CAL_TIPS: dict[str, tuple[str, str]] = {
                      "length differs from the true length by more than this [mm] are dropped. 0 keeps all."),
     "dumbbell_scale": ("dumbbell.dumbbell_scale", "Orientation from dumbbell: the true distance between the "
                        "two balls [mm]. It sets the scale of the calibration; must be above 0."),
-    "dumbbell_gradient_descent": ("dumbbell.dumbbell_gradient_descent", "Not used by the current dumbbell fit "
-                                  "(least squares); kept for old parameter files."),
     "dumbbell_penalty_weight": ("dumbbell.dumbbell_penalty_weight", "Orientation from dumbbell: how much a "
                                 "wrong dumbbell length counts against the image residuals. Larger keeps the "
                                 "scale closer to the true length; 0 ignores the length (no scale)."),
     "dumbbell_step": ("dumbbell.dumbbell_step", "Use every n-th frame. Used by the standalone dumbbell tool "
                       "only; the calibration window uses every frame of the sequence range."),
-    "dumbbell_niter": ("dumbbell.dumbbell_niter", "Not used by the current dumbbell fit (least squares); "
-                       "kept for old parameter files."),
     "dumbbell_fixed_camera": ("dumbbell.dumbbell_fixed_camera", "Orientation from dumbbell: the camera that "
                               "stays as it is, the reference for the others. 0 = the camera that saw both "
                               "balls in the most frames."),
@@ -261,12 +267,13 @@ MAIN_TABS: dict[str, tuple[str, ...]] = {
     "Refractive Indices": ("Refr_Air", "Refr_Glass", "Refr_Water", "Thick_Glass"),
     "Particle recognition": ("Gray_Tresh_1", "Gray_Tresh_2", "Gray_Tresh_3", "Gray_Tresh_4", "Min_Npix", "Max_Npix",
                              "Min_Npix_x", "Max_Npix_x", "Min_Npix_y", "Max_Npix_y", "Sum_Grey", "Tol_Disc",
-                             "Size_Cross", "Subtr_Mask", "Base_Name_Mask", "Existing_Target", "HighPass", "Negative"),
+                             "Size_Cross", "Subtr_Mask", "Base_Name_Mask", "Existing_Target", "HighPass", "HighPass_Size",
+                             "Negative"),
     "Sequence": ("Seq_First", "Seq_Last", "Basename_1_Seq", "Basename_2_Seq", "Basename_3_Seq", "Basename_4_Seq",
-                 "Parallel_Preprocess", "Num_Workers"),
+                 "Parallel_Preprocess", "Num_Workers", "Result_Store"),
     "Observation Volume": ("Xmin", "Xmax", "Zmin1", "Zmin2", "Zmax1", "Zmax2"),
     "Criteria for correspondences": ("Min_Corr_nx", "Min_Corr_ny", "Min_Corr_npix", "Sum_gv", "Min_Weight_corr",
-                                     "Tol_Band", "Shared_Pass", "Light_Check"),
+                                     "Tol_Band", "Candidate_Limit", "Shared_Pass", "Light_Check"),
 }
 
 
@@ -280,10 +287,10 @@ CAL_TABS: dict[str, tuple[str, ...]] = {
                                    "max_npix_x", "max_npix_y", "tolerable_discontinuity", "sum_of_grey",
                                    "size_of_crosses", "sortgrid_radius"),
     "Manual pre-orientation": tuple(f"img_{n}_p{k}" for n in range(1, 5) for k in range(1, 5)),
-    "Calibration Orientation Param.": ("Examine_Flag", "Combine_Flag", "point_number_of_orientation", "cc", "xh",
+    "Calibration Orientation Param.": ("Examine_Flag", "Combine_Flag", "plane_names", "cc", "xh",
                                        "yh", "k1", "k2", "k3", "p1", "p2", "scale", "shear", "interf"),
-    "Dumbbell calibration parameters": ("dumbbell_eps", "dumbbell_scale", "dumbbell_gradient_descent",
-                                        "dumbbell_penalty_weight", "dumbbell_step", "dumbbell_niter",
+    "Dumbbell calibration parameters": ("dumbbell_eps", "dumbbell_scale",
+                                        "dumbbell_penalty_weight", "dumbbell_step",
                                         "dumbbell_fixed_camera"),
     "Shaking calibration parameters": ("shaking_first_frame", "shaking_last_frame", "shaking_max_num_points",
                                        "shaking_max_num_frames", "shaking_tol_px", "shaking_hold_cam"),

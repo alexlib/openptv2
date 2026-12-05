@@ -84,6 +84,8 @@ def main(out: Path) -> None:
     shot(ui, "tracking_two_phase_overlapping.png")
     select(ui, "Spatial consensus")
     shot(ui, "tracking_two_phase_consensus.png")
+    select(ui, "Ghost points and confirmation")
+    shot(ui, "tracking_two_phase_ghosts.png")
     tp.tracker = "fast_3d"
     shot(ui, "tracking_fast_3d.png")
     select(ui, "Corrective pass")

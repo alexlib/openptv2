@@ -13,7 +13,7 @@ graph TD
     A["1. Raw Image Detection<br>(hp_flag off)"] --> B["2. Seed Verification<br>(4 manual points)"]
     B --> C["3. Coarse Sortgrid Pass<br>(radius = 15 px)"]
     C --> D["4. Coarse Exterior Resection<br>(cc, xh, yh)"]
-    D --> E["5. Fine Sortgrid Pass<br>(radius = 5 px)"]
+    D --> E["5. Fine Sortgrid Pass<br>(radius = 8-10 px)"]
     E --> F["6. Flag Search & Joint Bundle Adjust<br>(RMS < 1.0 px, RCM < 0.1 mm)"]
 ```
 
@@ -31,7 +31,7 @@ graph TD
 - **The Solution**: 
   - First, execute a **coarse pass** at $\text{radius} = 15\text{ px}$. This captures $70\text{--}80$ target points across the entire plate.
   - Fit coarse exterior parameters (`cc`, `xh`, `yh`) to pull the camera pose into global alignment.
-  - Second, execute the **fine pass** at the target tight radius ($\text{radius} = 5\text{ px}$) to select the clean inlier set at subpixel precision.
+  - Second, execute the **fine pass** at the target radius ($\text{radius} = 8\text{--}10\text{ px}$, below half the dot spacing) to select the clean inlier set at subpixel precision. 5 px drops correct points: on `test_cavity` (dots 24-32 px apart) it kept 31 of the 43 points of camera 1.
 
 ### Step 4: Existing Orientation (`.ori`) Reuse
 - When re-calibrating or refining an existing dataset, **reuse the existing `.ori` files** as the initial guess.
@@ -73,6 +73,6 @@ On 4-view optical splitter rigs (`cal_splitter: true`):
 | Objective | Recommended Setting / Action |
 | :--- | :--- |
 | **Image Preprocessing** | Raw image detection (`hp_flag = 0`) |
-| **Sortgrid Radius** | Coarse ($15\text{ px}$) $\rightarrow$ Fine ($5\text{ px}$) |
+| **Sortgrid Radius** | Coarse ($15\text{ px}$) $\rightarrow$ Fine ($8\text{--}10\text{ px}$) |
 | **Outlier Rejection** | Drop worst reprojecting points until inlier $\text{RMS} \le 1.0\text{ px}$ |
 | **Quality Criteria** | Reprojection $\text{RMS} < 1.0\text{ px}$ AND $\text{RCM} < 0.10\text{ mm}$ |

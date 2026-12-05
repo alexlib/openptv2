@@ -23,7 +23,12 @@ from traitsui.api import (
     spring,
 )
 
-from openptv2.config.parameter_models import DEFAULT_SORTGRID_RADIUS, sortgrid_radius
+from openptv2.config.parameter_models import (
+    DEFAULT_SORTGRID_RADIUS,
+    default,
+    sortgrid_radius,
+    splitter_warning,
+)
 from openptv2.plugins.params import shown_values, values_to_write
 from openptv2.tracking_setup import (
     DIRECTION_LABELS,
@@ -67,7 +72,7 @@ class ParamHandler(Handler):
     def close(self, info, is_ok):
         """OK with a value the chosen sequence method refuses keeps the dialog open and says which."""
         if is_ok:
-            found = info.object.sequence_options.problems()
+            found = info.object.problems()
             if found:
                 _show_problems("Main parameters", found)
                 return False
@@ -232,6 +237,7 @@ class ParamHandler(Handler):
             )
 
             main_params.write_sequence_method()
+            main_params.write_extra_keys()
 
             # Save all changes to the YAML file through the experiment
             experiment.save_active()
@@ -363,12 +369,13 @@ class CalHandler(Handler):
                 calib_params.Combine_Flag
             )
 
+            calib_params.write_planes()
+
             # Update orient.par
             if "orient" not in experiment.pm.parameters:
                 experiment.pm.parameters["orient"] = {}
             experiment.pm.parameters["orient"].update(
                 {
-                    "pnfo": calib_params.point_number_of_orientation,
                     "cc": int(calib_params.cc),
                     "xh": int(calib_params.xh),
                     "yh": int(calib_params.yh),
@@ -404,10 +411,8 @@ class CalHandler(Handler):
                 {
                     "dumbbell_eps": calib_params.dumbbell_eps,
                     "dumbbell_scale": calib_params.dumbbell_scale,
-                    "dumbbell_gradient_descent": calib_params.dumbbell_gradient_descent,
                     "dumbbell_penalty_weight": calib_params.dumbbell_penalty_weight,
                     "dumbbell_step": calib_params.dumbbell_step,
-                    "dumbbell_niter": calib_params.dumbbell_niter,
                     "dumbbell_fixed_camera": calib_params.dumbbell_fixed_camera,
                 }
             )
@@ -762,6 +767,7 @@ class Main_Params(HasTraits):
 
     # New panel 2: ImageProcessing
     HighPass = Bool(label="High pass filter", tooltip=tip("HighPass"))
+    HighPass_Size = Int(label="High pass filter size (px)", tooltip=tip("HighPass_Size"))
     Gray_Tresh_1 = Int(label="1st image (0-255)", tooltip=tip("Gray_Tresh_1"))
     Gray_Tresh_2 = Int(label="2nd image (0-255)", tooltip=tip("Gray_Tresh_2"))
     Gray_Tresh_3 = Int(label="3rd image (0-255)", tooltip=tip("Gray_Tresh_3"))
@@ -789,6 +795,8 @@ class Main_Params(HasTraits):
     Basename_4_Seq = Str(label="Basename for 4. sequence", tooltip=tip("Basename_4_Seq"))
     Parallel_Preprocess = Bool(label="Parallel Pre-processing", tooltip=tip("Parallel_Preprocess"))
     Num_Workers = Int(label="Number of workers (0 for auto)", tooltip=tip("Num_Workers"))
+    Result_Store = Str(label="Results store (.zarr)", tooltip=tip("Result_Store"))
+    splitter_note = Str()
 
     # Panel 4: ObservationVolume
     Xmin = Float(label="Xmin (mm)", tooltip=tip("Xmin"))
@@ -805,6 +813,7 @@ class Main_Params(HasTraits):
     Sum_gv = Float(label="sum of gv", tooltip=tip("Sum_gv"))
     Min_Weight_corr = Float(label="min for weighted correlation", tooltip=tip("Min_Weight_corr"))
     Tol_Band = Float(label="eps0, epipolar band (mm)", tooltip=tip("Tol_Band"))
+    Candidate_Limit = Int(label="Epipolar candidates per dot (0 = all)", tooltip=tip("Candidate_Limit"))
     Shared_Pass = Bool(label="Shared-blob second pass (recover overlapping particles)", tooltip=tip("Shared_Pass"))
     Light_Check = Bool(label="Light check on 3-cam points (drop ghosts)", tooltip=tip("Light_Check"))
 
@@ -888,6 +897,7 @@ class Main_Params(HasTraits):
             Item(name="Base_Name_Mask"),
             Item(name="Existing_Target"),
             Item(name="HighPass"),
+            Item(name="HighPass_Size", enabled_when="HighPass"),
             Item(name="Negative"),
             orientation="horizontal",
         ),
@@ -930,6 +940,7 @@ class Main_Params(HasTraits):
             Item(name="Num_Workers"),
             orientation="horizontal",
         ),
+        Group(Item(name="Result_Store")),
         label="Sequence",
         orientation="vertical",
         show_border=True,
@@ -956,6 +967,7 @@ class Main_Params(HasTraits):
                 Item(name="Min_Corr_ny"),
                 Item(name="Sum_gv"),
                 Item(name="Tol_Band"),
+                Item(name="Candidate_Limit"),
                 orientation="vertical",
             ),
             orientation="horizontal",
@@ -971,7 +983,10 @@ class Main_Params(HasTraits):
     )
 
     Main_Params_View = View(
-        Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        VGroup(
+            Item(name="splitter_note", style="readonly", show_label=False, visible_when="splitter_note != ''"),
+            Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        ),
         resizable=True,
         width=0.5,
         height=0.3,
@@ -1097,6 +1112,10 @@ class Main_Params(HasTraits):
         self.Sum_gv = criteria_params["csumg"]
         self.Min_Weight_corr = criteria_params["corrmin"]
         self.Tol_Band = criteria_params["eps0"]
+        limit = criteria_params.get("candidate_limit", default("criteria", "candidate_limit"))
+        self.Candidate_Limit = 0 if limit is None else int(limit)
+        self.HighPass_Size = int(ptv_params.get("highpass_size", default("ptv", "highpass_size")))
+        self.Result_Store = str((pm.parameters.get("output") or {}).get("store", default("output", "store")))
 
         masking_params = pm.get_section("masking")
         self.Subtr_Mask = masking_params["mask_flag"]
@@ -1107,6 +1126,36 @@ class Main_Params(HasTraits):
         self.experiment = experiment
         self._reload(experiment.get_n_cam(), experiment.pm)
         self._init_sequence_method()
+        self._show_splitter_note()
+        self.observe(lambda event: self._show_splitter_note(), "Splitter")
+
+    def _show_splitter_note(self) -> None:
+        parameters = self.experiment.pm.parameters
+        self.splitter_note = _wrapped(splitter_warning(
+            {"ptv": {"splitter": self.Splitter}, "cal_ori": parameters.get("cal_ori")}))
+
+    def problems(self) -> list[str]:
+        """What OK refuses, in the dialog and in the sequence method's options."""
+        found = list(self.sequence_options.problems())
+        if self.Candidate_Limit == 1 or self.Candidate_Limit < 0:
+            found.append("Epipolar candidates per dot: 0 (all) or at least 2")
+        if self.HighPass_Size < 1:
+            found.append("High pass filter size: at least 1 px")
+        if not self.Result_Store.strip().endswith(".zarr"):
+            found.append("Results store: a name ending in .zarr")
+        return found
+
+    def write_extra_keys(self) -> None:
+        """The keys with a default: written when the YAML has them or the value differs."""
+        params = self.experiment.pm.parameters
+        for section, key, value in (
+            ("criteria", "candidate_limit", self.Candidate_Limit or None),
+            ("ptv", "highpass_size", self.HighPass_Size),
+            ("output", "store", self.Result_Store.strip()),
+        ):
+            values = params.get(section) or {}
+            if key in values or value != default(section, key):
+                params[section] = {**values, key: value}
 
     def _init_sequence_method(self) -> None:
         """The sequence picker: the methods offered (built-ins, then plugins), the YAML's choice
@@ -1375,8 +1424,9 @@ class Calib_Params(HasTraits):
 
     Examine_Flag = Bool(False, label="Calibrate with different Z", tooltip=cal_tip("Examine_Flag"))
     Combine_Flag = Bool(False, label="Combine preprocessed planes", tooltip=cal_tip("Combine_Flag"))
+    plane_names = Str(label="Plane file names (comma separated)", tooltip=cal_tip("plane_names"))
+    splitter_note = Str()
 
-    point_number_of_orientation = Int(label="Point number of orientation", tooltip=cal_tip("point_number_of_orientation"))
     cc = Bool(False, label="cc", tooltip=cal_tip("cc"))
     xh = Bool(False, label="xh", tooltip=cal_tip("xh"))
     yh = Bool(False, label="yh", tooltip=cal_tip("yh"))
@@ -1390,7 +1440,8 @@ class Calib_Params(HasTraits):
     interf = Bool(False, label="interf (fit glass-interface tilt)", tooltip=cal_tip("interf"))
 
     Group4_0 = Group(
-        Item(name="Examine_Flag"), Item(name="Combine_Flag"), show_border=True
+        Item(name="Examine_Flag"), Item(name="Combine_Flag"),
+        Item(name="plane_names", enabled_when="Combine_Flag"), show_border=True
     )
 
     Group4_1 = Group(
@@ -1428,7 +1479,6 @@ class Calib_Params(HasTraits):
     Group4 = Group(
         Group(
             Group4_0,
-            Item(name="point_number_of_orientation"),
             Group4_1,
             Group4_2,
             Group4_3,
@@ -1443,20 +1493,16 @@ class Calib_Params(HasTraits):
 
     dumbbell_eps = Float(label="dumbbell epsilon (mm)", tooltip=cal_tip("dumbbell_eps"))
     dumbbell_scale = Float(label="dumbbell scale (mm)", tooltip=cal_tip("dumbbell_scale"))
-    dumbbell_gradient_descent = Float(label="dumbbell gradient descent factor", tooltip=cal_tip("dumbbell_gradient_descent"))
     dumbbell_penalty_weight = Float(label="weight for dumbbell penalty", tooltip=cal_tip("dumbbell_penalty_weight"))
     dumbbell_step = Int(label="step size through sequence", tooltip=cal_tip("dumbbell_step"))
-    dumbbell_niter = Int(label="number of iterations per click", tooltip=cal_tip("dumbbell_niter"))
     dumbbell_fixed_camera = Int(label="fixed camera (0=auto)", tooltip=cal_tip("dumbbell_fixed_camera"))
 
     Group5 = HGroup(
         VGroup(
             Item(name="dumbbell_eps"),
             Item(name="dumbbell_scale"),
-            Item(name="dumbbell_gradient_descent"),
             Item(name="dumbbell_penalty_weight"),
             Item(name="dumbbell_step"),
-            Item(name="dumbbell_niter"),
             Item(name="dumbbell_fixed_camera"),
         ),
         spring,
@@ -1488,7 +1534,10 @@ class Calib_Params(HasTraits):
     )
 
     Calib_Params_View = View(
-        Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        VGroup(
+            Item(name="splitter_note", style="readonly", show_label=False, visible_when="splitter_note != ''"),
+            Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        ),
         buttons=["Undo", "OK", "Cancel"],
         handler=CalHandler(),
         title="Calibration Parameters",
@@ -1544,9 +1593,11 @@ class Calib_Params(HasTraits):
         examine_params = pm.get_section("examine")
         self.Examine_Flag = bool(examine_params["Examine_Flag"])
         self.Combine_Flag = bool(examine_params["Combine_Flag"])
+        planes = pm.parameters.get("multi_planes") or {}
+        names = list(planes.get("plane_name") or [])[: planes.get("n_planes") or None]
+        self.plane_names = ", ".join(str(n) for n in names)
 
         orient_params = pm.get_section("orient")
-        self.point_number_of_orientation = int(orient_params["pnfo"])
         self.cc = bool(orient_params["cc"])
         self.xh = bool(orient_params["xh"])
         self.yh = bool(orient_params["yh"])
@@ -1562,10 +1613,8 @@ class Calib_Params(HasTraits):
         dumbbell_params = pm.get_section("dumbbell")
         self.dumbbell_eps = dumbbell_params["dumbbell_eps"]
         self.dumbbell_scale = dumbbell_params["dumbbell_scale"]
-        self.dumbbell_gradient_descent = dumbbell_params["dumbbell_gradient_descent"]
         self.dumbbell_penalty_weight = dumbbell_params["dumbbell_penalty_weight"]
         self.dumbbell_step = int(dumbbell_params["dumbbell_step"])
-        self.dumbbell_niter = int(dumbbell_params["dumbbell_niter"])
         self.dumbbell_fixed_camera = int(
             dumbbell_params.get("dumbbell_fixed_camera", 0)
         )
@@ -1582,6 +1631,20 @@ class Calib_Params(HasTraits):
         HasTraits.__init__(self)
         self.experiment = experiment
         self._reload(experiment.get_n_cam(), experiment.pm)
+        self._show_splitter_note()
+        self.observe(lambda event: self._show_splitter_note(), "_cal_splitter")
+
+    def _show_splitter_note(self) -> None:
+        self.splitter_note = _wrapped(splitter_warning(
+            {"ptv": self.experiment.pm.parameters.get("ptv"), "cal_ori": {"cal_splitter": self._cal_splitter}}))
+
+    def write_planes(self) -> None:
+        """multi_planes from the list of names (its count is the list's length)."""
+        params = self.experiment.pm.parameters
+        names = [n.strip() for n in self.plane_names.split(",") if n.strip()]
+        section = params.get("multi_planes") or {}
+        if names or section:
+            params["multi_planes"] = {**section, "n_planes": len(names), "plane_name": names}
 
 
 # Experiment and Paramset classes moved to experiment.py for better separation of concerns

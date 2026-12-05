@@ -110,8 +110,6 @@ class DetectPlateParams(SectionModel):
 
 class DumbbellParams(SectionModel):
     dumbbell_eps: float = 3.0
-    dumbbell_gradient_descent: float = 0.05
-    dumbbell_niter: int = 500
     dumbbell_penalty_weight: float = 1.0
     dumbbell_scale: float = 25.0
     dumbbell_step: int = 1
@@ -140,7 +138,6 @@ class OrientParams(SectionModel):
     k3: int = 0
     p1: int = 0
     p2: int = 0
-    pnfo: int = 0
     scale: int = 0
     shear: int = 0
     xh: int = 0
@@ -257,12 +254,6 @@ class MaskingParams(SectionModel):
     mask_base_name: str = ""
 
 
-class UnsharpMaskParams(SectionModel):
-    flag: bool = False
-    size: int = 3
-    strength: float = 1.0
-
-
 class PluginsParams(SectionModel):
     available_tracking: list[str] = ["default"]
     available_sequence: list[str] = ["default"]
@@ -325,7 +316,6 @@ class AllParams(SectionModel):
     targ_rec: TargRecParams = TargRecParams()
     track: TrackParams = TrackParams()
     masking: MaskingParams = MaskingParams()
-    unsharp_mask: UnsharpMaskParams = UnsharpMaskParams()
     plugins: PluginsParams = PluginsParams()
     output: OutputParams = OutputParams()
     input: InputParams | None = None
@@ -421,6 +411,21 @@ def validate_yaml(data: Any, where: Any) -> AllParams:
     except ValidationError as exc:
         lines = [f"  {'.'.join(str(p) for p in e['loc']) or 'file'}: {e['msg']}" for e in exc.errors()]
         raise InvalidParameters(f"{where} is not a valid parameter file:\n" + "\n".join(lines)) from exc
+
+
+def splitter_warning(parameters: Mapping[str, Any]) -> str:
+    """A note when the run and the calibration disagree about splitting the image, else "".
+
+    Not an error: calibration images may already be cut into one file per view."""
+    run = bool((parameters.get("ptv") or {}).get("splitter"))
+    cal = bool((parameters.get("cal_ori") or {}).get("cal_splitter"))
+    if run == cal:
+        return ""
+    if run:
+        return ("Main parameters split the images into 4 views (ptv.splitter) but the calibration image is not "
+                "split (cal_ori.cal_splitter). Right only if each view has its own calibration image file.")
+    return ("The calibration image is split into 4 views (cal_ori.cal_splitter) but Main parameters do not "
+            "split the images (ptv.splitter). Right only if the recordings are already one file per view.")
 
 
 def sortgrid_radius(parameters: Mapping[str, Any]) -> int:

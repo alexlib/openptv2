@@ -17,7 +17,7 @@ from itertools import chain
 from typing import Any, Literal, Sequence, cast
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic.json_schema import JsonDict
 from scipy.optimize import linear_sum_assignment
 from scipy.sparse import coo_matrix
@@ -58,6 +58,11 @@ AUTO_MAX_NEIGHBOURS = 7.0
 AUTO_MIN_KINK_RATIO = 0.5
 
 
+def _confirm_is_auto(track_cfg: dict) -> bool:
+    """``confirm_tol`` absent or "auto": the tracker picks the tolerance itself."""
+    return bool(track_cfg.get("confirm_tol", "auto") == "auto")
+
+
 def resolve_confirm_auto(track_cfg: dict) -> float | None:
     """Multiplier of the median kink for the confirmation tolerance, or None.
 
@@ -66,7 +71,7 @@ def resolve_confirm_auto(track_cfg: dict) -> float | None:
     if "confirm_auto" in track_cfg:
         raw = track_cfg["confirm_auto"]
         return None if raw is None else float(raw)
-    if "confirm_tol" in track_cfg:
+    if not _confirm_is_auto(track_cfg):
         return None
     return DEFAULT_CONFIRM_AUTO
 
@@ -86,14 +91,14 @@ def search_radius(track_cfg: dict) -> float:
 def resolve_confirm(track_cfg: dict, v_max: float) -> tuple[float | None, bool, str]:
     """(confirm_tol, confirm_ends, note) from the ``track`` section.
 
-    Explicit ``confirm_tol`` (a number or null) always wins and keeps the old
-    ``confirm_ends`` default (False). Absent: 0.3 mm/frame with ``confirm_ends``
-    True when ``v_max`` is small, otherwise off with a note."""
-    if "confirm_tol" in track_cfg:
-        raw = track_cfg["confirm_tol"]
-        tol = None if raw is None else float(raw)
-        return tol, bool(track_cfg.get("confirm_ends", False)), ""
+    ``confirm_tol``: a number fixes the tolerance, null switches confirmation off, absent or
+    "auto": 0.3 mm/frame when ``v_max`` is small, otherwise off with a note (and the automatic
+    tolerance of :func:`resolve_confirm_auto` where the data allow it). ``confirm_ends`` is on
+    unless switched off."""
     ends = bool(track_cfg.get("confirm_ends", True))
+    if not _confirm_is_auto(track_cfg):
+        raw = track_cfg["confirm_tol"]
+        return (None if raw is None else float(raw)), ends, ""
     if v_max <= DEFAULT_CONFIRM_MAX_VMAX:
         return DEFAULT_CONFIRM_TOL, ends, ""
     return (
@@ -2326,6 +2331,7 @@ def track_store(
 
 
 _LINK: JsonDict = {"group": "Linking"}
+_GHOST: JsonDict = {"group": "Ghost points and confirmation"}
 _SHARED: JsonDict = {"group": "Overlapping particles"}
 _VFC: JsonDict = {"group": "Spatial consensus"}
 
@@ -2396,6 +2402,54 @@ class TwoPhaseParams(BaseModel):
                              description="Compare with a fit of the neighbours' motion that includes rotation and "
                                          "shear (no volume change) instead of their median. Better in vortices "
                                          "and shear layers; needs 6 neighbours.")
+    q_seed: float | None = Field(DEFAULT_Q_SEED, ge=0, le=1, title="Ghost limit to start a track",
+                                 json_schema_extra={**_GHOST, "none_as": 0.0},
+                                 description="A point more likely than this to be a ghost cannot start a "
+                                             "trajectory. 0.2 normally; 0.15 if more than 45 % of the points are "
+                                             "seen by only 3 cameras; 0.3 if fewer than 20 %. 0: off.")
+    q_young: int = Field(DEFAULT_Q_YOUNG, ge=0, title="Track length before doubtful points",
+                         json_schema_extra=_GHOST,
+                         description="A trajectory with fewer points than this cannot continue onto a doubtful "
+                                     "point. 3 normally; 6 when accuracy matters more than the number of points.")
+    q_model: Literal["rcm_blob", "rcm"] = Field(
+        cast(Literal["rcm_blob", "rcm"], DEFAULT_Q_MODEL), title="Ghost probability from",
+        json_schema_extra={**_GHOST, "choices": {"rcm_blob": "ray distance, cameras and blob brightness",
+                                                 "rcm": "ray distance and cameras only"}},
+        description="What tells a ghost from a real point. Leave out the brightness if the blobs have no "
+                    "usable brightness.")
+    confirm_tol: float | str | None = Field(
+        "auto", title="Confirmation tolerance [mm/frame]", json_schema_extra=_GHOST,
+        description="A link survives only if the next step continues within this change. auto: the tracker "
+                    "chooses (right for sparse, noisy data); 0.3 for dense or frame-skipped data; empty: no "
+                    "confirmation.")
+    confirm_ends: bool = Field(True, title="Confirm track ends", json_schema_extra=_GHOST,
+                               description="A track may not end by stepping onto a stranger. The most valuable "
+                                           "part of the confirmation: keep it on.")
+    blob_gate: float | None = Field(None, ge=0, title="Brightness change limit (0 = off)",
+                                    json_schema_extra={**_GHOST, "none_as": 0.0},
+                                    description="Refuse a link whose blob brightness changes by more than this "
+                                                "(log units). 0.5 for frame-skipped or slow-camera data (steps "
+                                                "of 0.2 mm or more); otherwise off.")
+    bwd_v_max: float | None = Field(None, ge=0, title="Backward search radius (0 = the same)",
+                                    json_schema_extra={**_LINK, "none_as": 0.0},
+                                    description="Search radius of the backward pass; a slightly wider one lets it "
+                                                "reach fast particles the forward pass missed.")
+    parallel_directions: bool = Field(False, title="Run both directions in parallel", json_schema_extra=_LINK,
+                                      description="Run the forward and backward passes in two processes: "
+                                                  "faster, the same result.")
+
+    @field_validator("confirm_tol")
+    @classmethod
+    def _tolerance(cls, value):
+        if value is None or value == "auto":
+            return value
+        try:
+            number = float(value)
+        except ValueError:
+            number = -1.0
+        if number <= 0:
+            raise ValueError('"auto", a number above 0, or empty (off)')
+        return number
 
 
 class Tracking:

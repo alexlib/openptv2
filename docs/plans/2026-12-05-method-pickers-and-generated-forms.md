@@ -171,3 +171,15 @@ Asked after a first GUI test: "so many parameters that even I do not know how to
   parameters field has no tip or a declared option no description.
 - Calibration parameters has tips too (`CAL_TIPS`; keys the current code does not read say so), and shows
   its splitter switch. The tracker, direction and sequence-method pickers have tips.
+
+## Follow-ups: no hidden settings (2026-12-05)
+
+- Fields for `multi_planes.plane_name` (n_planes = its length), `criteria.candidate_limit`,
+  `ptv.highpass_size`, `output.store`; a Two-phase tab "Ghost points and confirmation" plus the
+  backward radius and parallel directions.
+- `plugins/yaml_only.py` lists the expert keys without a field; a test fails when an offered
+  tracker reads a key that is neither in a form nor listed.
+- Removed: `unsharp_mask`, `orient.pnfo`, `dumbbell_gradient_descent`, `dumbbell_niter` (read by
+  nothing). `flagNewParticles` is used by trackcorr and became its option instead.
+- Both dialogs note when `ptv.splitter` and `cal_ori.cal_splitter` disagree; loading prints it.
+- Calibration best practices: fine sortgrid pass 8-10 px, not 5. Detection sliders have tips.

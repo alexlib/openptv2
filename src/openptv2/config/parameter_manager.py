@@ -5,7 +5,7 @@ import yaml
 from openptv2.plugins import discover_available_plugins as scan_plugins_dir
 
 from . import legacy_parameters as legacy_params
-from .parameter_models import AllParams, validate_yaml
+from .parameter_models import AllParams, splitter_warning, validate_yaml
 
 
 def _sha256(path: Path) -> str:
@@ -193,14 +193,6 @@ class ParameterManager:
         if "masking" not in self.parameters:
             self.parameters["masking"] = {"mask_flag": False, "mask_base_name": ""}
             print("Info: Added default masking parameters")
-        # Default unsharp mask parameters
-        if "unsharp_mask" not in self.parameters:
-            self.parameters["unsharp_mask"] = {
-                "flag": False,
-                "size": 3,
-                "strength": 1.0,
-            }
-            print("Info: Added default unsharp mask parameters")
 
         # Plugins — always use scan_plugins_dir (handles missing dir gracefully)
         self.parameters["plugins"] = scan_plugins_dir(dir_path.parent / "plugins")
@@ -316,6 +308,9 @@ class ParameterManager:
         self.yaml_path = Path(file_path).resolve()
         self.exp_path = self.yaml_path.parent
         self.loaded_sha256 = _sha256(self.yaml_path)
+        note = splitter_warning(self.parameters)
+        if note:
+            print(f"Warning: {note}")
 
         # A dataset with no manual-orientation seed yet (e.g. a fresh
         # calibration with no prior parameters/ directory) has no man_ori

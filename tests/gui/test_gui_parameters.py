@@ -123,7 +123,6 @@ def temp_experiment():
             },
             "examine": {"Examine_Flag": False, "Combine_Flag": False},
             "orient": {
-                "pnfo": 10,
                 "cc": 1,
                 "xh": 1,
                 "yh": 1,
@@ -145,10 +144,8 @@ def temp_experiment():
             "dumbbell": {
                 "dumbbell_eps": 0.1,
                 "dumbbell_scale": 1.0,
-                "dumbbell_gradient_descent": 0.1,
                 "dumbbell_penalty_weight": 1.0,
                 "dumbbell_step": 1,
-                "dumbbell_niter": 100,
                 "dumbbell_fixed_camera": -1,
             },
         }
@@ -214,7 +211,6 @@ def test_calib_params_binding(temp_experiment):
     assert calib_params.h_image_size == 1280
     assert calib_params.v_image_size == 1024
     assert calib_params.dumbbell_eps == 0.1
-    assert calib_params.dumbbell_niter == 100
 
     # Modify values
     calib_params.h_image_size = 1920
@@ -300,12 +296,10 @@ def test_calib_params_accepts_float_int_values(temp_experiment):
     exp.pm.parameters["ptv"]["imx"] = 1280.0
     exp.pm.parameters["detect_plate"]["gvth_1"] = 100.0
     exp.pm.parameters["dumbbell"]["dumbbell_step"] = 10.0
-    exp.pm.parameters["dumbbell"]["dumbbell_niter"] = 100.0
     cp = Calib_Params(exp)
     assert cp.h_image_size == 1280
     assert cp.grey_value_treshold_1 == 100
     assert cp.dumbbell_step == 10
-    assert cp.dumbbell_niter == 100
 
 
 def _yaml_of(exp):
