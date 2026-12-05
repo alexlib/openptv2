@@ -155,24 +155,36 @@ cp parameters_Run1.yaml parameters_vfc_on.yaml
 ```
 
 Add the block of section 3 to `parameters_vfc_on.yaml`. Leave
-`parameters_vfc_off.yaml` unchanged.
+`parameters_vfc_off.yaml` unchanged. Then add to both files:
+
+```yaml
+input:
+  store: res/run.zarr
+```
+
+`input.store` names the store whose detection and correspondences the YAML's
+tracking starts from: `res/run.zarr`, from the run of `parameters_Run1.yaml`
+(run it with `--mode sequence` or `--mode both` first if it hasn't run).
 
 ### 4.2 Run the tracker twice
 
 Each YAML gets its own store: `--output` writes `output.store` into the YAML
-(`res/<name>.zarr`), and `res/run.zarr` is left alone. A new store starts
-empty, so each run does both steps.
+(`res/<name>.zarr`). Each tracking run first copies the correspondences and
+the targets of `res/run.zarr` into its own store, then tracks; `res/run.zarr`
+is only read, so the detection step does not run again and both runs track
+the same correspondences.
 
 ```bash
 uv run openptv2-batch parameters_vfc_off.yaml 10000 10004 \
-    --mode both --tracking-plugin two_phase --output vfc_off.zarr
+    --mode tracking --tracking-plugin two_phase --output vfc_off.zarr
 
 uv run openptv2-batch parameters_vfc_on.yaml 10000 10004 \
-    --mode both --tracking-plugin two_phase --output vfc_on.zarr
+    --mode tracking --tracking-plugin two_phase --output vfc_on.zarr
 ```
 
-The frame range must be the same in both runs. The two YAMLs differ only in
-the tracking section, so both runs find the same correspondences.
+The frame range must be the same in both runs, and `res/run.zarr` must hold
+its correspondences: a run that misses frames stops and names them. A YAML
+with `input.store` runs no sequence step of its own.
 
 ### 4.3 Compare the two runs
 

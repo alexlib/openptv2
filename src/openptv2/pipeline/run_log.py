@@ -24,6 +24,7 @@ from __future__ import annotations
 import contextvars
 import hashlib
 import json
+import os
 import platform
 import sys
 import time
@@ -219,6 +220,24 @@ def logged_run(
         t0=time.perf_counter(),
     )
     yaml_sha = file_sha256(yp) if yp is not None else None
+    input_path = None
+    if yp is not None:
+        try:
+            from openptv2.storage.run_store import input_store
+
+            input_path = input_store(yp)
+        except Exception:  # a bad input.store: the run itself says so
+            input_path = None
+    written_by = store_written_by(Path(store), yp) if store is not None and yp is not None else None
+    if written_by is not None and store is not None and yp is not None:
+        warnings.warn(
+            StoreOverwriteWarning(
+                f"{Path(store).name} was last written by {written_by['yaml']} (run {written_by.get('run_id')}); "
+                f"this run of {yp.name} writes over it. To keep both results, give {yp.name} "
+                "another output.store."
+            ),
+            stacklevel=3,
+        )
     started = {
         "schema": SCHEMA,
         "run_id": entry.run_id,
@@ -233,6 +252,8 @@ def logged_run(
         "notes": list(getattr(overrides, "notes", None) or []),
         "previous_yaml": getattr(overrides, "previous_text", None),
         "store": _shown(Path(store), log_folder) if store is not None else None,
+        "input_store": _shown(input_path, log_folder) if input_path is not None else None,
+        "store_written_by": written_by,
         "frames": list(frames) if frames is not None else None,
         "steps": list(steps),
         "plugins": dict(plugins or {}),
@@ -252,6 +273,42 @@ def logged_run(
         _close(entry, "finished")
     finally:
         _CURRENT.reset(token)
+
+
+class StoreOverwriteWarning(UserWarning):
+    """A run writes over a store whose last run followed another YAML."""
+
+
+def yaml_from_store(yaml_path: Path | str, store: Path | str) -> str:
+    """The YAML's path seen from the store: the same when the experiment folder
+    is moved or synced elsewhere, unlike an absolute path."""
+    return Path(os.path.relpath(Path(yaml_path).resolve(), Path(store).resolve())).as_posix()
+
+
+def store_written_by(store: Path, yaml_path: Path) -> dict | None:
+    """The YAML of the store's last run, when it isn't ``yaml_path`` (decision
+    4); None when it is, or the store is new, or its runs don't say. Records
+    copied from an input store (``input.store``) don't count."""
+    if not store.is_dir():
+        return None
+    try:
+        from openptv2.storage import RunStore
+
+        records = RunStore(store, mode="r").read_plugin_runs()
+    except Exception:
+        return None
+    last = next((r for r in reversed(records) if r.get("yaml") and not r.get("from_input_store")), None)
+    if last is None:
+        return None
+    if "yaml_from_store" in last:
+        same = last["yaml_from_store"] == yaml_from_store(yaml_path, store)
+    elif Path(last["yaml"]).is_absolute():
+        same = Path(last["yaml"]).resolve() == Path(yaml_path).resolve()
+    else:  # an older record, relative to where that run started
+        same = Path(last["yaml"]).name == Path(yaml_path).name
+    if same:
+        return None
+    return {"yaml": str(last["yaml"]), "run_id": last.get("run_id"), "time": last.get("time")}
 
 
 @contextmanager

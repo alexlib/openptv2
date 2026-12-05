@@ -202,6 +202,7 @@ def run_sequence_plugin(
     from openptv2.pipeline import ptv as ptv_module
 
     with logged_stage(exp, "sequence", name, source) as run:
+        _refuse_sequence_with_input_store(exp)
         plugin = _construct(module.Sequence, ptv_module, exp)
         started, t0 = _now(), time.perf_counter()
         plugin.do_sequence()
@@ -230,18 +231,13 @@ def _maybe_align_store_4cam(exp: Any, setup: Any) -> None:
     """Align partial-camera (3-cam) points onto the 4-camera gauge before the tracker runs (opt-in:
     ``track.align_4cam``). The aligned positions are stored beside the measured ones, which stay as they were;
     with the option off, aligned positions left by an earlier run are removed so the run uses the measured ones."""
-    store = getattr(exp, "_store", None)
+    try:
+        store = _existing_store(exp)  # the YAML's store, not one guessed from the working folder
+    except Exception as exc:
+        _log.warning("align_4cam: cannot open the run store: %s", exc)
+        return
     if store is None:
-        zarr_path = Path("res") / "run.zarr"
-        if not zarr_path.exists():
-            return
-        try:
-            from openptv2.storage import RunStore
-
-            store = RunStore(zarr_path, mode="a")
-        except Exception as exc:
-            _log.warning("align_4cam: cannot open %s: %s", zarr_path, exc)
-            return
+        return
     if not hasattr(store, "clear_aligned_positions"):
         return
     if not getattr(setup, "align_4cam", False):
@@ -309,6 +305,9 @@ def run_tracking_plugin(
 
     ran = name if setup.custom else setup.tracker
     with logged_stage(exp, "tracking", ran, source) as run:
+        seeded = _seed_from_input_store(exp)
+        if "correspondences" in declared_inputs(module.Tracking, "tracking"):
+            check_correspondences(exp, seeded)
         _maybe_align_store_4cam(exp, setup)
         plugin = _construct(module.Tracking, ptv_module, exp)
         started, t0 = _now(), time.perf_counter()
@@ -387,6 +386,133 @@ DEFAULT_WRITES = {
     "sequence": ("correspondences", "targets"),
     "tracking": ("linkage",),
 }
+
+
+#: What a plugin of each stage reads from the run store, unless its class
+#: declares ``reads``: a tracker's correspondences must be there for every
+#: frame of the run (decision 6); ``reads = ()`` opts out.
+DEFAULT_READS = {
+    "sequence": (),
+    "tracking": ("correspondences",),
+}
+
+
+def declared_inputs(plugin_cls: Any, stage: str) -> tuple[str, ...]:
+    """What a plugin class reads from the run store: its ``reads`` attribute,
+    else the stage's default (``DEFAULT_READS``)."""
+    reads = getattr(plugin_cls, "reads", None)
+    return tuple(reads) if reads is not None else DEFAULT_READS[stage]
+
+
+class MissingCorrespondencesError(PluginError):
+    """A tracking run's store lacks the correspondences of frames it would track."""
+
+
+def _yaml_of(exp: Any) -> Path | None:
+    from openptv2.pipeline.ptv import run_store_root
+
+    root = Path(run_store_root(exp))
+    return root if root.is_file() else None
+
+
+def _frame_ranges(frames: list[int]) -> str:
+    parts, start = [], None
+    for i, f in enumerate(frames):
+        if start is None:
+            start = f
+        if i + 1 == len(frames) or frames[i + 1] != f + 1:
+            parts.append(str(start) if start == f else f"{start}-{f}")
+            start = None
+    return ", ".join(parts)
+
+
+def _refuse_sequence_with_input_store(exp: Any) -> None:
+    """A YAML with ``input.store`` tracks another store's sequence results; its
+    own sequence run would be replaced by them at the next tracking run."""
+    yaml_path = _yaml_of(exp)
+    if yaml_path is None:
+        return
+    from openptv2.storage.run_store import input_store
+
+    source = input_store(yaml_path)
+    if source is not None:
+        raise PluginError(
+            f"{yaml_path.name} reads its sequence results from input.store {source}; run the sequence "
+            "step with the YAML whose output.store that is, and only tracking with this one "
+            "(batch: --mode tracking)"
+        )
+
+
+def _seed_from_input_store(exp: Any) -> dict | None:
+    """For a YAML with ``input.store``: copy that store's sequence results into
+    this run's store (replacing it), so every tracking run starts from the same
+    correspondences and the input store is never written. None otherwise."""
+    yaml_path = _yaml_of(exp)
+    if yaml_path is None:
+        return None
+    from openptv2.storage.run_store import input_store, seed_store, store_target
+
+    source = input_store(yaml_path)
+    if source is None:
+        return None
+    if not source.is_dir():
+        raise MissingCorrespondencesError(
+            f"input.store {source} of {yaml_path.name} does not exist; run the sequence step with "
+            "the YAML that writes it first"
+        )
+    _check_store_frames(source, exp, f"run the sequence step with the YAML that writes {source.name} first")
+    target = store_target(yaml_path)
+    seeded = seed_store(source, target)
+    print(f"Copied the sequence results of {source} into {target}")
+    from openptv2.pipeline.run_log import current_run
+
+    run = current_run()
+    if run is not None:
+        run.stages.append({"stage": "copy_input_store", "from": str(source), "to": str(target)})
+    return seeded
+
+
+def _check_store_frames(store_path: Path, exp: Any, hint: str) -> None:
+    from openptv2.storage import RunStore
+
+    frames = _run_frames(exp)
+    if not frames:
+        return
+    store = RunStore(store_path, mode="r")
+    missing = [f for f in frames if not store.has_correspondences(f)]
+    if missing:
+        raise MissingCorrespondencesError(
+            f"store {store_path} has no correspondences for frames {_frame_ranges(missing)}; {hint}"
+        )
+
+
+def check_correspondences(exp: Any, seeded: dict | None = None) -> None:
+    """Stop a tracking run whose store has no correspondences for some of the
+    run's frames (decision 6): tracking an empty store would only log nothing."""
+    try:
+        frames = _run_frames(exp)
+    except Exception:  # an experiment without readable frame numbers: the tracker says
+        return
+    if not frames:
+        return
+    store = _existing_store(exp)
+    yaml_path = _yaml_of(exp)
+    name = yaml_path.name if yaml_path is not None else "this experiment"
+    hint = f"run the sequence step with {name} first"
+    if store is None:
+        from openptv2.pipeline.ptv import run_store_root
+        from openptv2.storage.run_store import store_target
+
+        raise MissingCorrespondencesError(
+            f"store {store_target(run_store_root(exp))} does not exist; {hint}"
+        )
+    if not hasattr(store, "has_correspondences"):
+        return
+    missing = [f for f in frames if not store.has_correspondences(f)]
+    if missing:
+        raise MissingCorrespondencesError(
+            f"store {store.store_path} has no correspondences for frames {_frame_ranges(missing)}; {hint}"
+        )
 
 
 def declared_outputs(plugin_cls: Any, stage: str) -> tuple[str, ...]:
@@ -514,8 +640,16 @@ def _record_plugin_run(
         if yaml_path is not None and Path(yaml_path).is_file():
             import hashlib
 
-            record["yaml"] = str(yaml_path)
+            from openptv2.pipeline.run_log import yaml_from_store
+
+            record["yaml"] = str(Path(yaml_path).resolve())
             record["yaml_sha256"] = hashlib.sha256(Path(yaml_path).read_bytes()).hexdigest()
+            store_path = getattr(store, "store_path", None)
+            if store_path is not None:
+                record["yaml_from_store"] = yaml_from_store(yaml_path, store_path)
+            seeded = store.meta.get("seeded_from") if stage == "tracking" else None
+            if seeded:
+                record["input_store"] = seeded.get("store")
         frames = _run_frames(exp)
         if frames:
             record["frames"] = [frames.start, frames.stop - 1]

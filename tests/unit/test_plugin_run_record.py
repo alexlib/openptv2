@@ -176,8 +176,12 @@ def test_the_record_names_the_yaml_and_the_frames_run(setup, tmp_path):
             return 20
 
     exp.spar = _Spar()
+    import numpy as np
+
+    for f in range(10, 21):  # what a tracker reads: a tracking run stops without it
+        store.write_correspondences(f, np.zeros((1, 3)), np.zeros((1, 2), int))
     run_tracking_plugin("my_linker", exp, plugins_dir=plugins)
     (run,) = store.read_plugin_runs()
-    assert run["yaml"] == str(yaml_file)
+    assert run["yaml"] == str(yaml_file.resolve())
     assert run["yaml_sha256"] == hashlib.sha256(yaml_file.read_bytes()).hexdigest()
     assert run["frames"] == [10, 20]

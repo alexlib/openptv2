@@ -73,7 +73,12 @@ def _run(runner, name, plugins, store):
 
 @pytest.fixture
 def store(tmp_path):
-    return RunStore(tmp_path / "res" / "run.zarr", mode="w")
+    import numpy as np
+
+    store = RunStore(tmp_path / "res" / "run.zarr", mode="w")
+    for f in FRAMES:  # what a tracker reads: a tracking run stops without it
+        store.write_correspondences(f, np.zeros((1, 3)), np.zeros((1, 2), int))
+    return store
 
 
 def test_a_tracker_that_writes_all_frames_passes(tmp_path, store):

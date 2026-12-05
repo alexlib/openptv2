@@ -126,6 +126,9 @@ uv run openptv2-batch <exp>/parameters_Run1.yaml 1 50 --mode both --tracking-plu
 ```
 
 `--output` is written into the YAML as `output.store`, the store the run writes.
+A YAML with `input.store: res/run.zarr` tracks (`--mode tracking`) from that
+store's correspondences: they are copied into its own store first, and
+`res/run.zarr` is only read.
 From Python: `from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="both", output="bench.zarr")`
 
 ---

@@ -14,7 +14,6 @@ from __future__ import annotations
 import warnings
 from dataclasses import dataclass
 from itertools import chain
-from pathlib import Path
 from typing import Any, Sequence, cast
 
 import numpy as np
@@ -2354,10 +2353,11 @@ class Tracking:
 
         store = getattr(self.exp, "_store", None)
         if store is None:
+            from openptv2.pipeline.ptv import run_store_root
             from openptv2.storage import RunStore
             from openptv2.storage.run_store import find_existing_store
 
-            zarr_path = find_existing_store(Path.cwd())
+            zarr_path = find_existing_store(run_store_root(self.exp))  # the YAML's output.store
             if zarr_path is not None:
                 store = RunStore(zarr_path, mode="a")
             else:

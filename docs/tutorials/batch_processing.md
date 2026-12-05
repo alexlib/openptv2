@@ -33,6 +33,8 @@ uv run openptv2-batch <experiment_directory_or_yaml> <first_frame> <last_frame> 
   ```
   Python API: `main(yaml, 1, 50, mode="both", tracking_plugin="two_phase", output="bench.zarr")`.
 
+  To track several YAMLs from one store's correspondences without running the sequence step again, give each YAML `input: {store: res/run.zarr}` and run `--mode tracking --output <its own>.zarr`: each tracking run copies the correspondences and targets into its own store first, and `res/run.zarr` is only read. A tracking run whose store (or input store) lacks the correspondences of some frames stops and names them.
+
 **Command-line values are written into the YAML.** A value given on the command line that differs from the YAML — `--tracker`/`--tracking-plugin`, `--direction`, `--holistic-rounds`, `--shared-correction`, `--align-4cam`, `--sequence-plugin`, `--output`, the frame range — is written into the YAML before the run, so the file always describes the results it last produced. Each change is printed, and `run_log.jsonl` keeps the old and new values and the file's previous text. `--mode`, `--workdir` and the number of processes are only logged. To keep a YAML as it is, run with a copy of it.
 
 ---

@@ -233,6 +233,19 @@ class OutputParams(SectionModel):
         return self
 
 
+class InputParams(SectionModel):
+    # the store whose sequence results (targets, correspondences) a tracking
+    # run of this YAML starts from, copied into output.store first; relative
+    # to the YAML's folder (absolute allowed). None: output.store's own.
+    store: str | None = None
+
+    @model_validator(mode="after")
+    def store_is_zarr(self) -> "InputParams":
+        if self.store is not None and not self.store.endswith(".zarr"):
+            raise ValueError(f"input.store must name a .zarr store, got {self.store!r}")
+        return self
+
+
 class AllParams(SectionModel):
     num_cams: int
     cal_ori: CalOriParams | None = None
@@ -254,6 +267,7 @@ class AllParams(SectionModel):
     unsharp_mask: UnsharpMaskParams = UnsharpMaskParams()
     plugins: PluginsParams = PluginsParams()
     output: OutputParams = OutputParams()
+    input: InputParams | None = None
     man_ori_coordinates: dict[str, Any] = {}
 
     model_config = {"extra": "allow"}

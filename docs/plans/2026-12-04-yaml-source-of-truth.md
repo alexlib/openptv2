@@ -150,6 +150,24 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
    correspondences needs the `input.store` key that decision 6 left for
    later.
 6. Warning when overwriting another YAML's store (4); tracking-only check (6).
+   **Done** on `feat/run-log`. The run log's opening (`logged_run`) compares
+   the store's last run record with the run's YAML and warns
+   (`StoreOverwriteWarning`), logging `store_written_by`. Unlike decision 4's
+   wording, a YAML is identified by its path seen from the store (recorded as
+   `yaml_from_store`), not its hash: the same YAML's hash changes with every
+   edit, and two YAMLs with the same content are still two runs; moving the
+   experiment folder changes nothing. A tracking run stops
+   (`MissingCorrespondencesError`) when its store lacks the correspondences of
+   any frame of the run; a tracker class may declare `reads = ()` to opt out.
+   **`input.store` added** (decision 6 left it for later; step 5 made it
+   needed): a tracking run of a YAML with `input.store` copies that store's
+   sequence results (no tracking groups) into its own store first, afresh
+   each run (holistic tracking rewrites correspondences, so reusing an old
+   copy would differ), swapping the copy in so a failure leaves the store as
+   it was; the input store is only read; the copied run records are marked
+   `from_input_store`. Such a YAML's own sequence step is refused. Also fixed:
+   two_phase and `align_4cam` looked for the store from the working folder,
+   not the YAML.
 7. Stale outputs cleared (13).
 8. `criteria.candidate_limit` (15).
 9. GUI: save before run, changed-on-disk check (11, 12).

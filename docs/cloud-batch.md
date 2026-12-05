@@ -75,6 +75,22 @@ the run left it. A YAML that would change but can't be written stops the run;
 run with a copy to keep a file as it is. `--mode`, `--workdir` and the number
 of processes are logged, not written.
 
+### Stores shared by several YAMLs
+
+Each YAML names its store in `output.store` (default `res/run.zarr`). Two
+YAMLs naming the same store share it: a run writes over a store whose last
+run followed another YAML with a warning naming that YAML, and the run log
+records it (`store_written_by`). To keep results apart, give each YAML its own
+store (`--output`).
+
+A tracking run (`--mode tracking`) needs the correspondences of every frame it
+tracks: a store that lacks some stops the run, naming the frames. To track
+several YAMLs from one store's correspondences, for example to compare
+trackers, give each of them `input: {store: res/run.zarr}`: its tracking run
+copies that store's targets and correspondences into its own store first,
+then tracks there; `res/run.zarr` is only read. A YAML with `input.store`
+runs no sequence step of its own.
+
 ### The run log
 
 Every run — batch, parallel batch, a GUI button, or a script calling the plugin

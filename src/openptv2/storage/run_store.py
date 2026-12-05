@@ -112,23 +112,88 @@ def _is_yaml(path: Path) -> bool:
     return path.suffix.lower() in (".yaml", ".yml") and path.is_file()
 
 
-def _named_store(yaml_path: Path) -> Optional[Path]:
-    """The store a YAML names in ``output.store``, relative to the YAML's folder
-    (absolute allowed), or None if it names none. The YAML is the run's only
-    source of truth (docs/plans/2026-12-04-yaml-source-of-truth.md)."""
+def _named_store(yaml_path: Path, section: str = "output") -> Optional[Path]:
+    """The store a YAML names in ``output.store`` (or ``input.store``), relative
+    to the YAML's folder (absolute allowed), or None if it names none. The YAML
+    is the run's only source of truth (docs/plans/2026-12-04-yaml-source-of-truth.md)."""
     import yaml
 
     data = yaml.safe_load(Path(yaml_path).read_text(encoding="utf-8")) or {}
-    output = data.get("output") if isinstance(data, dict) else None
-    name = output.get("store") if isinstance(output, dict) else None
+    sec = data.get(section) if isinstance(data, dict) else None
+    name = sec.get("store") if isinstance(sec, dict) else None
     if name is None:
         return None
     if not str(name).endswith(".zarr"):
         raise ValueError(
-            f"{Path(yaml_path).name}: output.store must name a .zarr store, got {name!r}"
+            f"{Path(yaml_path).name}: {section}.store must name a .zarr store, got {name!r}"
         )
     path = Path(str(name))
     return path if path.is_absolute() else Path(yaml_path).parent / path
+
+
+def input_store(yaml_path: Union[str, Path]) -> Optional[Path]:
+    """The store a YAML's tracking reads its sequence results from
+    (``input.store``), or None when it names none or names its own output
+    store: then tracking reads the output store, as always."""
+    yaml_path = Path(yaml_path)
+    if not _is_yaml(yaml_path):
+        return None
+    named = _named_store(yaml_path, "input")
+    if named is None or named.resolve() == store_target(yaml_path).resolve():
+        return None
+    return named
+
+
+#: What a tracking run writes (or a sequence run makes stale): left out when a
+#: store's sequence results are copied into another store.
+TRACKING_GROUPS = (
+    "linkage", "traj", "trajectories", "particle_table", "quality", "obs", "psigma",
+    "correspondences_aligned",
+)
+
+
+def seed_store(source: Union[str, Path], target: Union[str, Path]) -> dict:
+    """Replace ``target`` with a copy of ``source``'s sequence results (targets,
+    correspondences, calibrations, stats; no tracking results), for a tracking
+    run of a YAML with ``input.store``. The copy is made beside ``target`` and
+    swapped in, so a failure leaves ``target`` as it was; ``source`` is only
+    read. The copied run records are marked ``from_input_store``. Returns what
+    was copied (for the run log)."""
+    import shutil
+
+    source, target = Path(source), Path(target)
+    if not source.is_dir():
+        raise RunStoreError(f"input store {source} does not exist")
+    tmp = target.with_name(f".{target.name}.seeding")
+    old = target.with_name(f".{target.name}.replaced")
+    for leftover in (tmp, old):
+        if leftover.exists():
+            shutil.rmtree(leftover)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        source, tmp,
+        ignore=lambda folder, names: [n for n in names if Path(folder) == source and n in TRACKING_GROUPS],
+    )
+    try:
+        copy = RunStore(tmp, mode="a")
+        meta = copy.root["meta"]
+        runs = [dict(r, from_input_store=str(source)) for r in meta.attrs.get("plugin_runs", [])]
+        seeded = {
+            "store": str(source),
+            "sequence_runs": [r.get("run_id") for r in runs if r.get("stage") == "sequence"],
+        }
+        meta.attrs.update({"plugin_runs": runs, "sealed": False, "source_hash": None, "seeded_from": seeded})
+        del copy
+        if target.exists():
+            target.rename(old)
+        tmp.rename(target)
+    except BaseException:
+        if old.exists() and not target.exists():
+            old.rename(target)
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+    return seeded
 
 
 def _default_store(folder: Path) -> Path:
