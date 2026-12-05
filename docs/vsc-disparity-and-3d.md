@@ -108,6 +108,43 @@ found a high-order distortion model and a physical refraction model with similar
 prior on the refractive index to stop the fit from drifting. They judged 3D accuracy only against
 independent references (a displacement stage, the measured window angle, an in-air reconstruction).
 
+### What the literature says about the frame (read 2026-12-06)
+
+FT: full text read; ABS: abstract only.
+
+- **Wieneke's method** (patent US8120755, FT; Exp. Fluids 2008, ABS): the disparities are averaged at
+  the points of a fixed world grid, and the mapping is refitted so that each grid point projects onto
+  its image position plus the disparity. The world grid points stay where they are; triangulation is
+  redone every iteration. So the frame is the plate's.
+- **Wieneke 2018** (Meas. Sci. Technol. 29 084002, FT): "VSC actually changes the origin of the
+  coordinate system". By default it picks the global shift that minimises all corrections together;
+  when only one camera moved, that camera is left out, to keep the origin. Rotation is "not
+  considered". He recommends reference marks visible in the recordings to reset the coordinate system,
+  because the placement of the plate may not be accurate enough. Scale and deformation are not
+  discussed.
+- **Cornic et al. 2016** (ABS): self-calibration "induces a change in the world frame coordinates";
+  the velocity bias is small, but the absolute position "cannot be accurately recovered". They refit
+  only the exterior (pinhole) parameters.
+- **Michaelis et al., ISPIV 2021** (FT): a non-parametric correction field on a 3D grid reached an
+  average disparity of 0.02 px (largest 0.5 px), against 1 px without it, on a 4-camera pipe flow.
+  The checks were the wall velocity going to zero and even particle counts, **not an independent 3D
+  reference**. The often quoted "12 px reduced to 0.02 px" is from Michaelis & Wolf 2011 (ISPIV,
+  vibration correction), not read here.
+- **Novara et al., ISPIV 2019** (FT): per-image VSC removed errors of up to 120 px to below 0.1 px but
+  introduced "a significant unsteady shift of the origin", which they removed by anchoring to the
+  reflection of the model surface seen in the images.
+- **Schanz et al., ISPIV 2019** (FT): the disparity maps are built from **Shake-The-Box tracks**,
+  smoothed in time and projected back, against the refined image peaks, averaged in 10 × 10 px bins
+  (about 2000 entries each). That is, from particles, not from candidate matches with ghosts.
+- **Barta, Liberzon and Shnapp 2025** (FT): a polynomial (Soloff) model faithfully absorbs errors in
+  the assumed plate positions; correcting those positions by up to 2.8 mm strongly reduced the 3D
+  error. A flexible model inherits the world error of its target.
+
+No VSC paper found reports a measured 3D error against an independent reference before and after the
+correction. The claims of 0.01-0.02 px are disparity statistics plus checks that the flow looks right.
+The common deformation of all cameras that a disparity cannot see is left as the plate calibration set
+it, and is never checked.
+
 ## 5. Rules for openptv2's VSC
 
 1. **The calibration target sets the frame; VSC never moves it.** Correct with fixed points (section 4),
@@ -118,7 +155,10 @@ independent references (a displacement stage, the measured window angle, an in-a
    disparity, and refuse a correction that moves the volume by more than its noise.
 4. **Check 3D against something independent**: target points not used in the fit, a dumbbell or a scale
    bar seen during the experiment, or a translation stage. A disparity alone is not evidence.
-5. **Build the disparity maps from particles, not ghosts** (next section).
+5. **Build the disparity maps from particles, not ghosts** (next section): as Schanz et al. (2019) do,
+   from tracked particles, smoothed in time.
+6. **Use a physical datum in the images when there is one** (a wall, a reflection, reference marks), as
+   Novara et al. (2019) and Wieneke (2018) do, to put the origin back.
 
 ## 6. Ghosts in the disparity maps (step 1, first results)
 
