@@ -52,6 +52,7 @@ from openptv2.algorithms.orientation import (
 from openptv2.algorithms.parameters import ControlPar, MmNp
 from openptv2.algorithms.sortgrid import read_calblock, sortgrid
 from openptv2.algorithms.trafo import metric_to_pixel
+from openptv2.config.parameter_defaults import DEFAULT_SORTGRID_RADIUS
 
 # Distortion flag-sets tried per camera; lowest reprojection RMS wins.
 CANDIDATE_FLAGS: list[list[str]] = [
@@ -292,7 +293,7 @@ def _load_dataset_params(base: Path, calblock: Path) -> DatasetParams:
         y = yaml.safe_load(yaml_path.read_text())
         num_cams = int(y.get("num_cams") or y["ptv"].get("num_cams"))
         cpar = _cpar_from_ptv(y["ptv"], num_cams)
-        eps = int(y.get("sortgrid", {}).get("radius", 0))
+        eps = int((y.get("sortgrid") or {}).get("radius") or 0)
         mo = y.get("man_ori") or {}
         coords = y.get("man_ori_coordinates") or {}
         if eps and mo.get("nr") and coords:
@@ -315,7 +316,8 @@ def _load_dataset_params(base: Path, calblock: Path) -> DatasetParams:
             )
         # YAML present but lacks a usable seed/sortgrid -> fall back for those
         if not eps:
-            eps = int((base / "parameters" / "sortgrid.par").read_text().strip())
+            par_file = base / "parameters" / "sortgrid.par"
+            eps = int(par_file.read_text().strip()) if par_file.exists() else DEFAULT_SORTGRID_RADIUS
         ids_per_cam, clicks_per_cam = _seed_from_par(base, num_cams, calblock)
         return DatasetParams(
             cpar, num_cams, eps, ids_per_cam, clicks_per_cam, "yaml+par-seed"

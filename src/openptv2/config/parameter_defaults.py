@@ -190,6 +190,19 @@ DEFAULT_SHAKING = {
     "shaking_max_num_points": 10,
 }
 
+# Sortgrid (calibration only): how far [px] a detected dot of the calibration target may be from
+# the projected position of its known point. Not used for particle images. 10: the matches stop
+# growing at 8-10 px on test_cavity and test_splitter with a converged calibration, and a radius
+# above about half the dot spacing (here 24-38 px) lets two known points take one dot.
+DEFAULT_SORTGRID_RADIUS = 10
+
 DEFAULT_SORTGRID = {
-    "radius": 20,
+    "radius": DEFAULT_SORTGRID_RADIUS,
 }
+
+
+def sortgrid_radius(parameters: dict) -> int:
+    """The calibration's sortgrid radius [px]: ``sortgrid.radius`` of the YAML, the default if
+    it is missing or 0."""
+    value = (parameters.get("sortgrid") or {}).get("radius") or 0
+    return int(value) if int(value) > 0 else DEFAULT_SORTGRID_RADIUS

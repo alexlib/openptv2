@@ -27,6 +27,8 @@ from traits.api import Bool, Button, HasTraits, Instance, Int, Str
 from traitsui.api import HGroup, Item, ListEditor, VGroup, View
 
 from openptv2.calibration import Calibration
+from openptv2.calibration_diagnostics import check_sortgrid
+from openptv2.config.parameter_defaults import sortgrid_radius
 from openptv2.image_scaling import to_uint8
 from openptv2.imgcoord import image_coordinates
 from openptv2.orientation import (
@@ -795,7 +797,7 @@ class CalibrationGUI(HasTraits):
         # point onto a neighbouring detection -- the "shifted dots" symptom.
         # 0/missing -> a tight default: better to drop a marginal match than
         # mislabel it (raw orientation refines from the confident ones).
-        radius = int(self.get_parameter("sortgrid").get("radius", 0)) or 5
+        radius = sortgrid_radius(self.experiment.pm.parameters)
 
         print("_button_sort_grid_fired")
         print(f"Sortgrid search radius: {radius} px")
@@ -827,7 +829,14 @@ class CalibrationGUI(HasTraits):
             self.camera[i_cam]._plot.overlays = []
             self.camera[i_cam].plot_num_overlay(x, y, pnr)
 
-        self.status_text = "Sort grid finished."
+        checks = []
+        for i_cam in range(self.num_cams):
+            detected = [t.pos() for t in self.detections[i_cam]]
+            matched = [t.pos() for t in self.sorted_targs[i_cam] if t.pnr() != -999]
+            checks.append(check_sortgrid(np.array(detected), np.array(matched), radius))
+        self.status_text = f"Sort grid finished (radius {radius} px): " + "; ".join(
+            c.text(i + 1) for i, c in enumerate(checks))
+        print(self.status_text)
         self.pass_sortgrid = True
 
     def _button_raw_orient_fired(self):

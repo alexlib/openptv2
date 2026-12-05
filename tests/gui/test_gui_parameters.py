@@ -314,15 +314,17 @@ def _yaml_of(exp):
     return yaml.safe_load(Path(exp.active_params.yaml_path).read_text())
 
 
-def test_calib_params_sortgrid_radius_defaults_to_five_when_missing_or_zero(temp_experiment):
-    """No ``sortgrid`` section, or radius 0: the dialog shows 5, the fallback of the Sortgrid button."""
+def test_calib_params_sortgrid_radius_defaults_to_the_default_when_missing_or_zero(temp_experiment):
+    """No ``sortgrid`` section, or radius 0: the dialog shows the one default (10), which the Sortgrid button uses too."""
+    from openptv2.config.parameter_defaults import DEFAULT_SORTGRID_RADIUS
+
     exp = temp_experiment
     assert "sortgrid" not in exp.pm.parameters
-    assert Calib_Params(exp).sortgrid_radius == 5
+    assert Calib_Params(exp).sortgrid_radius == DEFAULT_SORTGRID_RADIUS == 10
     exp.pm.parameters["sortgrid"] = {"radius": 0}
-    assert Calib_Params(exp).sortgrid_radius == 5
+    assert Calib_Params(exp).sortgrid_radius == DEFAULT_SORTGRID_RADIUS
     exp.pm.parameters["sortgrid"] = {}
-    assert Calib_Params(exp).sortgrid_radius == 5
+    assert Calib_Params(exp).sortgrid_radius == DEFAULT_SORTGRID_RADIUS
 
 
 def test_calib_params_sortgrid_radius_is_read_from_the_parameters(temp_experiment):

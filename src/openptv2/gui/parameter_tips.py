@@ -150,10 +150,13 @@ CAL_TIPS: dict[str, tuple[str, str]] = {
     "sum_of_grey": ("detect_plate.sum_grey", "Smallest total brightness of a dot (sum of its grey values): "
                     "drops faint specks."),
     "size_of_crosses": ("detect_plate.size_cross", "Size of the crosses that mark detected dots [px]."),
-    "sortgrid_radius": ("sortgrid.radius", "Sortgrid: how far [px] from the projected position of a known "
-                        "point a detected dot may be to be matched to it. Start large (about 15) with a rough "
-                        "first guess and run Fine tuning, then Sortgrid again at 5 for a clean set of points. "
-                        "Too large matches neighbouring dots."),
+    "sortgrid_radius": ("sortgrid.radius", "Calibration only (particle images have their own settings). How far "
+                        "[px] a detected dot of the target may be from the projected position of its known point "
+                        "to be matched to it. About 3 times the error of the current camera guess, and below "
+                        "half the distance between neighbouring dots (Sortgrid prints it per camera): 8-10 px "
+                        "for a converged calibration on the test targets, about 15 while the first guess is "
+                        "rough. Too large: a known point whose dot was missed takes a neighbour ('used twice'). "
+                        "Too small: points near the edges are dropped. 0 or missing: 10."),
     # Manual pre-orientation: filled in below
     # Calibration Orientation Param.
     "Examine_Flag": ("examine.Examine_Flag", "Multi-plane calibration, step 1: a flat target recorded at "

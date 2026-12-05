@@ -6,6 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, model_validator
 
+from openptv2.config.parameter_defaults import DEFAULT_SORTGRID_RADIUS
+
 
 class SectionModel(BaseModel):
     """Base for all parameter sections.
@@ -158,7 +160,7 @@ class ShakingParams(SectionModel):
 
 
 class SortGridParams(SectionModel):
-    radius: int = 20
+    radius: int = DEFAULT_SORTGRID_RADIUS  # calibration only; 0 = the default
 
 
 class TargRecParams(SectionModel):

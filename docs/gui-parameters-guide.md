@@ -186,9 +186,21 @@ into 4?* is the calibration's splitter switch (see [Splitter cameras](#splitter-
 
 The image and pixel sizes are shared with the whole run (`ptv:` section). The thresholds and dot
 sizes are separate from those for particles, because the target's dots are larger and brighter. Check them
-with *Detection*: every dot of the target crossed, nothing else. *Sortgrid search radius*: start at
-about 15 px while the camera position is still a rough guess, run *Fine tuning*, then *Sortgrid*
-again at 5 px for a clean set of points ([calibration best practices](calibration_best_practices.md)).
+with *Detection*: every dot of the target crossed, nothing else.
+
+*Sortgrid search radius* (`sortgrid.radius`) is for the calibration target only; the particle
+images have their own settings in Main and Tracking parameters. It is how far a detected dot may be
+from the projected position of its known point. After each *Sortgrid* the status line gives, per
+camera, the points matched, how far apart the dots are and how many dots were used twice:
+
+- About 3 times the error of the current camera guess: about 15 px while the guess is rough
+  (after *Manual orient.*), then 8-10 px once *Fine tuning* has run.
+- Below half the dot spacing. Above it, a known point whose dot was missed takes a neighbouring
+  dot: on `test_data/test_splitter` (dots 33-38 px apart) 20 px already used dots twice.
+- Not too small: with a converged calibration of `test_data/test_cavity`, 5 px kept 31 of the
+  43 points of camera 1, 10 px all 43.
+
+0 or a missing key means 10 px ([calibration best practices](calibration_best_practices.md)).
 
 ![Calibration parameters, Manual pre-orientation](images/gui/cal_manual.png)
 
