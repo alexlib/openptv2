@@ -187,13 +187,16 @@ def logged_run(
     store: Path | str | None = None,
     command: list[str] | None = None,
     execution: dict[str, Any] | None = None,
+    overrides: Any = None,
 ) -> Iterator[RunEntry]:
     """Log one run around the ``with`` body; joins the run already being logged.
 
     ``yaml_path`` is the YAML the run follows (None: a script's run with no YAML
     file; then ``folder`` says where the log goes). ``params`` are the
     parameters the run uses (default: the YAML file's), from which the input
-    files are found.
+    files are found. ``overrides`` (a ``config.overrides.YamlOverrides``): what
+    the command line wrote into the YAML before the run; logged with each
+    key's old and new value, and the file's previous text when it changed.
     """
     outer = _CURRENT.get()
     if outer is not None:
@@ -215,6 +218,7 @@ def logged_run(
         inputs=input_files(params, log_folder, frames),
         t0=time.perf_counter(),
     )
+    yaml_sha = file_sha256(yp) if yp is not None else None
     started = {
         "schema": SCHEMA,
         "run_id": entry.run_id,
@@ -223,7 +227,11 @@ def logged_run(
         "source": source,
         "command": list(command) if command is not None else list(sys.argv),
         "yaml": _shown(yp, log_folder) if yp is not None else None,
-        "yaml_sha256": file_sha256(yp) if yp is not None else None,
+        "yaml_sha256": yaml_sha,
+        "yaml_sha256_before": getattr(overrides, "sha256_before", None) or yaml_sha,
+        "overrides": dict(getattr(overrides, "changes", None) or {}),
+        "notes": list(getattr(overrides, "notes", None) or []),
+        "previous_yaml": getattr(overrides, "previous_text", None),
         "store": _shown(Path(store), log_folder) if store is not None else None,
         "frames": list(frames) if frames is not None else None,
         "steps": list(steps),

@@ -176,10 +176,16 @@ def run_batch(
             YAML ``plugins.selected_sequence`` selection
         tracking_plugin: Tracking plugin name; None (default) uses the
             YAML ``plugins.selected_tracking`` selection
-        output: Output zarr store name under res/ (e.g. "run_two_phase.zarr").
-            None (default) uses "run.zarr".
-        track_overrides: ``direction`` / ``holistic_rounds`` that win over the YAML's
-            ``track`` section (command line ``--direction``, ``--holistic-rounds``).
+        output: The output store (``output.store``): a bare name such as
+            "run_two_phase.zarr" goes under res/, a path is relative to the
+            YAML's folder. None (default): the YAML's.
+        track_overrides: ``direction`` / ``holistic_rounds`` / ... ``track`` keys
+            (command line ``--direction``, ``--holistic-rounds``, ...).
+
+    Every value given here that differs from the YAML is written into the YAML
+    before the run (``openptv2.config.overrides``), so the file describes the
+    results it last produced; the run log keeps the old values. ``track3d``
+    means ``tracking_plugin="fast_3d"``.
 
     Raises:
         ProcessingError: If processing fails
@@ -198,21 +204,39 @@ def run_batch(
         # Change to experiment directory
         os.chdir(exp_path)
 
+        if mode not in ("both", "sequence", "tracking"):
+            raise ProcessingError(
+                f"Unknown mode: {mode}. Use 'both', 'sequence', or 'tracking'."
+            )
+        if track3d:
+            if tracking_plugin not in (None, "default", "fast_3d"):
+                raise ProcessingError(
+                    f"--track3d means --tracker fast_3d, but --tracker {tracking_plugin} was given"
+                )
+            print("--track3d means --tracker fast_3d")
+            tracking_plugin = "fast_3d"
+
+        from openptv2.config.overrides import write_overrides
+
+        overrides = write_overrides(
+            yaml_path,
+            tracker=tracking_plugin,
+            sequence_plugin=sequence_plugin,
+            output=output,
+            first=seq_first,
+            last=seq_last,
+            track=track_overrides,
+        )
+        for key, change in overrides.changes.items():
+            print(f"YAML {yaml_path.name}: {key}: {change['old']!r} -> {change['new']!r}")
+        for note in overrides.notes:
+            print(f"Note: {note}")
+
         proc_exp = build_processing_experiment(yaml_path, seq_first, seq_last)
 
         sequence_plugin, tracking_plugin = resolve_selected_plugins(
             proc_exp.pm, sequence_plugin, tracking_plugin
         )
-
-        if track3d:
-            proc_exp.track3d = True
-        if track_overrides:
-            proc_exp.pm.parameters.setdefault("track", {}).update(track_overrides)
-
-        if mode not in ("both", "sequence", "tracking"):
-            raise ProcessingError(
-                f"Unknown mode: {mode}. Use 'both', 'sequence', or 'tracking'."
-            )
         steps = ["sequence", "tracking"] if mode == "both" else [mode]
         from openptv2.pipeline.run_log import logged_run
         from openptv2.storage.run_store import store_target
@@ -225,14 +249,10 @@ def run_batch(
             frames=(seq_first, seq_last),
             plugins={"sequence": sequence_plugin, "tracking": tracking_plugin},
             store=store_target(yaml_path),
-            execution={
-                "mode": mode,
-                "track3d": track3d,
-                "track_overrides": dict(track_overrides or {}),
-                "output": output,
-            },
+            execution={"mode": mode},
+            overrides=overrides,
         ):
-            _run_steps(proc_exp, yaml_path, exp_path, mode, sequence_plugin, tracking_plugin, output)
+            _run_steps(proc_exp, yaml_path, exp_path, mode, sequence_plugin, tracking_plugin)
 
         print("Batch processing completed successfully")
 
@@ -253,7 +273,6 @@ def _run_steps(
     mode: str,
     sequence_plugin: str,
     tracking_plugin: str,
-    output: str | None,
 ) -> None:
     """The steps of one batch run, in the experiment folder."""
     # default_naming (res/rt_is, res/ptv_is, res/added) is relative to
@@ -289,19 +308,6 @@ def _run_steps(
         except Exception as exc:
             print(f"Warning: seal failed: {exc}")
 
-    # If --output specified, copy result to output path
-    if output:
-        import shutil
-
-        from openptv2.storage import find_existing_store
-
-        _zarr_default = find_existing_store(yaml_path)
-        output_path = Path("res") / output
-        if _zarr_default is not None:
-            if output_path.exists():
-                shutil.rmtree(output_path)
-            shutil.copytree(_zarr_default, output_path)
-            print(f"Output copied to: {output_path}")
 
 
 def main(
@@ -462,8 +468,9 @@ def parse_command_line_args(
         "-o",
         default=None,
         help=(
-            "Output zarr store path (relative to experiment dir). "
-            "Default: res/run.zarr. Use this to avoid overwriting existing results."
+            "Output store, written into the YAML as output.store: a bare name "
+            "(run_b.zarr) goes under res/, a path is relative to the YAML's "
+            "folder. Default: the YAML's output.store (res/run.zarr)."
         ),
     )
     parser.add_argument(

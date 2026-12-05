@@ -298,7 +298,23 @@ def main(
         # Resolve the plugin selection once (CLI wins, else the YAML
         # plugins.selected_* saved by the GUI) and pass NAMES to the
         # workers — plugin instances never cross process boundaries.
+        # Command-line values that differ from the YAML are written into it
+        # first, once, here in the parent -- never by the workers.
+        from openptv2.config.overrides import write_overrides
         from openptv2.config.parameter_manager import ParameterManager
+
+        overrides = write_overrides(
+            yaml_file,
+            tracker=tracking_plugin,
+            sequence_plugin=sequence_plugin,
+            first=seq_first,
+            last=seq_last,
+            track=track_overrides,
+        )
+        for key, change in overrides.changes.items():
+            logger.info(f"YAML {yaml_file.name}: {key}: {change['old']!r} -> {change['new']!r}")
+        for note in overrides.notes:
+            logger.info(f"Note: {note}")
 
         pm = ParameterManager()
         pm.from_yaml(yaml_file)
@@ -319,11 +335,8 @@ def main(
             frames=(seq_first, seq_last),
             plugins={"sequence": sequence_plugin, "tracking": tracking_plugin},
             store=store_target(yaml_file),
-            execution={
-                "mode": mode,
-                "processes": n_processes,
-                "track_overrides": dict(track_overrides or {}),
-            },
+            execution={"mode": mode, "processes": n_processes},
+            overrides=overrides,
         ):
             # Create results directory if it doesn't exist
             res_path = exp_path / "res"
@@ -390,8 +403,9 @@ def main(
                         seq_first,
                         seq_last,
                         mode="tracking",
-                        tracking_plugin=tracking_plugin,
-                        track_overrides=track_overrides,
+                        # already written into the YAML above: pass nothing,
+                        # or a name resolved from the YAML would be written back
+                        # as if the command line had given it
                     )
                     logger.info("Tracking step completed successfully.")
                 except Exception as e:

@@ -35,8 +35,8 @@ openptv2-batch /data/exp1/parameters_Run1.yaml 10001 10004  # explicit range
 openptv2-batch /data/exp1 --mode both                     # dir; both=seq+track
 ```
 
-`--mode {both,sequence,tracking}` selects the steps; `--track3d` uses 3D segment
-tracking. Output (`ptv_is.*`, `rt_is.*`, `added.*`) is written to the
+`--mode {both,sequence,tracking}` selects the steps; `--track3d` is the same as
+`--tracker fast_3d`. Output (`ptv_is.*`, `rt_is.*`, `added.*`) is written to the
 experiment's `res/` directory. The run is verbose by default — per-frame
 correspondences and per-step tracking links/lost are printed to stdout.
 
@@ -63,13 +63,27 @@ matching run in the same process — this also holds per worker in the
 parallel runner (`python -m openptv2.batch.pyptv_batch_parallel <yaml>
 <first> <last> <n_processes>`), which splits the frame range into chunks.
 
+### Command-line values are written into the YAML
+
+The YAML is the run's only source of truth. A command-line value that differs
+from the YAML — `--tracker`/`--tracking-plugin`, `--direction`,
+`--holistic-rounds`, `--shared-correction`, `--align-4cam`,
+`--sequence-plugin`, `--output` (`output.store`; a bare name goes under
+`res/`), the frame range — is written into the YAML before the run, once, by
+the parent process (never by parallel workers). The GUI then opens the YAML as
+the run left it. A YAML that would change but can't be written stops the run;
+run with a copy to keep a file as it is. `--mode`, `--workdir` and the number
+of processes are logged, not written.
+
 ### The run log
 
 Every run — batch, parallel batch, a GUI button, or a script calling the plugin
 loader — appends two JSON lines to `run_log.jsonl` in the YAML's folder: a
 `started` line before anything runs and a `finished` (or `failed`, with the
 error) line after, sharing one `run_id`. The started line holds the command,
-the YAML path and SHA-256, the output store, frames, steps, plugins, versions,
+the YAML path and SHA-256 (before and after the command line's values were
+written, each changed key with its old and new value, and the previous YAML
+text when it changed), the output store, frames, steps, plugins, versions,
 and the SHA-256 of the calibration files (`.ori`, `.addpar`), background masks
 and ROI polygons the run reads (images: name pattern and count). The log sits
 outside the store, so it survives the store being overwritten; the store's own

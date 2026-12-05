@@ -293,10 +293,10 @@ See `C:\Users\alex\Downloads\aorta_phantom\wp1\copy_trajectories.py` and `docs/z
 2. **Batch**:
    ```bash
    uv run openptv2-batch <exp_or_yaml> <first> <last> --mode both
-   # Benchmark without overwriting:
-   uv run openptv2-batch <exp> 1 50 --mode tracking --tracking-plugin two_phase --output bench_two_phase.zarr
+   # Benchmark without overwriting res/run.zarr (writes output.store into the YAML):
+   uv run openptv2-batch <exp>/parameters_Run1.yaml 1 50 --mode both --tracking-plugin two_phase --output bench_two_phase.zarr
    ```
-   API: `from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="tracking", output="bench.zarr")` (`src/openptv2/batch/pyptv_batch.py:264`)
+   API: `from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="both", output="bench.zarr")`
 
 ---
 

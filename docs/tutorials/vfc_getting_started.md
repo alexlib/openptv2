@@ -159,20 +159,20 @@ Add the block of section 3 to `parameters_vfc_on.yaml`. Leave
 
 ### 4.2 Run the tracker twice
 
-The `--output` option keeps the result of `res/run.zarr` and writes the new
-result to `res/<name>.zarr`.
+Each YAML gets its own store: `--output` writes `output.store` into the YAML
+(`res/<name>.zarr`), and `res/run.zarr` is left alone. A new store starts
+empty, so each run does both steps.
 
 ```bash
 uv run openptv2-batch parameters_vfc_off.yaml 10000 10004 \
-    --mode tracking --tracking-plugin two_phase --output vfc_off.zarr
+    --mode both --tracking-plugin two_phase --output vfc_off.zarr
 
 uv run openptv2-batch parameters_vfc_on.yaml 10000 10004 \
-    --mode tracking --tracking-plugin two_phase --output vfc_on.zarr
+    --mode both --tracking-plugin two_phase --output vfc_on.zarr
 ```
 
-The frame range must be the same in both runs. The `--mode tracking` mode
-uses the correspondences and the targets of the store, so the detection step
-does not run again.
+The frame range must be the same in both runs. The two YAMLs differ only in
+the tracking section, so both runs find the same correspondences.
 
 ### 4.3 Compare the two runs
 

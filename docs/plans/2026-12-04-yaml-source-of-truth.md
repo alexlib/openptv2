@@ -133,7 +133,22 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
    (`mask_<cam>.txt`, read by every run) are hashed. Input files are found
    from the parameters the run uses; until step 9 the GUI's may differ from
    the file, whose hash is what the log shows.
-5. Batch overrides written to the YAML (5-7).
+5. Batch overrides written to the YAML (5-7). **Done** on `feat/run-log`:
+   `openptv2.config.overrides.write_overrides`. Unlike the stated assumption,
+   it edits the raw YAML (only the overridden keys change, plus
+   `output.store` when missing) instead of re-saving through the GUI's
+   writer, which would also rewrite unrelated keys; a tracker choice goes
+   through `apply_tracking_setup`, as the Tracking dialog writes it. Written
+   atomically (temporary file, then rename). `--output` with a bare name means
+   `res/<name>`, as the old copy did. `--track3d` used to set an attribute
+   nothing read (it had no effect); it now means `--tracker fast_3d`.
+   `openptv track` now passes the tracker flags too. The batch tests' session
+   datasets are writable copies, so no test rewrites a committed YAML.
+   **Consequence:** `--mode tracking --output new.zarr` (documented for
+   benchmarks and the VFC tutorial) now tracks in an empty store; the docs
+   now say `--mode both`. Running several YAMLs' trackers on one store's
+   correspondences needs the `input.store` key that decision 6 left for
+   later.
 6. Warning when overwriting another YAML's store (4); tracking-only check (6).
 7. Stale outputs cleared (13).
 8. `criteria.candidate_limit` (15).

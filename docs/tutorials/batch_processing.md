@@ -19,20 +19,21 @@ uv run openptv2-batch <experiment_directory_or_yaml> <first_frame> <last_frame> 
   * `both` (Default): Full pipeline → `res/run.zarr` (targets, correspondences, linkage, trajectories)
   * `sequence`: Detection + correspondence only → `correspondences/` + `targets/`
   * `tracking`: Tracking only → reads existing `correspondences/`/`targets/` → writes `linkage/` + `trajectories/`/`traj` via `seal`
-* `--track3d`: 3D segment tracking.
+* `--track3d`: the same as `--tracker fast_3d`.
 * `--sequence-plugin <name>` / `--tracking-plugin <name>`: Alternate strategy (`default`, `two_phase`, `hybrid_deltat_3d`, …). Example for splitter:
   ```bash
   uv run openptv2-batch test_data/test_splitter 1000001 1000002 \
     --sequence-plugin splitter_sequence --tracking-plugin splitter_tracking
   ```
   See [Plugins tutorial](plugins.md).
-* `--output <name>` (**New**): Copy result to `res/<name>` without overwriting `res/run.zarr`. Example benchmark-safe runs:
+* `--output <name>`: the store the run writes, saved in the YAML as `output.store`. A bare name goes under `res/` (`bench.zarr` → `res/bench.zarr`); a path is relative to the YAML's folder. A new store starts empty, so run both steps into it:
   ```bash
-  uv run openptv2-batch <exp> 1 50 --mode tracking --tracking-plugin default --output bench_default.zarr
-  uv run openptv2-batch <exp> 1 50 --mode tracking --tracking-plugin two_phase --output bench_two_phase.zarr
-  # res/run.zarr preserved, outputs in bench_*.zarr
+  uv run openptv2-batch <exp>/parameters_Run1.yaml 1 50 --mode both --tracking-plugin two_phase --output bench_two_phase.zarr
+  # res/run.zarr is left alone; the YAML now names res/bench_two_phase.zarr
   ```
-  Python API: `main(yaml, 1, 50, mode="tracking", tracking_plugin="two_phase", output="bench.zarr")` (`src/openptv2/batch/pyptv_batch.py:264`).
+  Python API: `main(yaml, 1, 50, mode="both", tracking_plugin="two_phase", output="bench.zarr")`.
+
+**Command-line values are written into the YAML.** A value given on the command line that differs from the YAML — `--tracker`/`--tracking-plugin`, `--direction`, `--holistic-rounds`, `--shared-correction`, `--align-4cam`, `--sequence-plugin`, `--output`, the frame range — is written into the YAML before the run, so the file always describes the results it last produced. Each change is printed, and `run_log.jsonl` keeps the old and new values and the file's previous text. `--mode`, `--workdir` and the number of processes are only logged. To keep a YAML as it is, run with a copy of it.
 
 ---
 

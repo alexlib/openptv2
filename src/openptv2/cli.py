@@ -69,6 +69,8 @@ def main():
                 tracking_plugin,
                 output,
             ) = parse_command_line_args(sys.argv[2:])
+            from openptv2.tracking_setup import tracker_overrides_from_argv
+
             batch_main(
                 yaml_file,
                 first_frame,
@@ -78,6 +80,7 @@ def main():
                 sequence_plugin=sequence_plugin,
                 tracking_plugin=tracking_plugin,
                 output=output,
+                track_overrides=tracker_overrides_from_argv(sys.argv[2:]),
             )
 
         except Exception as e:
