@@ -124,7 +124,15 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
    two built-in trackers take other settings first.
 3. `output.store` and the one resolver (1-3, 7). **Done** on
    `feat/output-store` (stacked on #73).
-4. Run log, GUI and batch, input hashes (8-10).
+4. Run log, GUI and batch, input hashes (8-10). **Done** on `feat/run-log`
+   (stacked on step 3): `openptv2.pipeline.run_log`. The plugin loader logs
+   every stage it runs, so a script's run is logged too (`source: library`);
+   batch and the GUI's entry points open the run first (`batch`, `gui`) and
+   the stages join it; parallel workers join the parent's run and write
+   nothing. Besides the files the YAML names, the ROI polygons
+   (`mask_<cam>.txt`, read by every run) are hashed. Input files are found
+   from the parameters the run uses; until step 9 the GUI's may differ from
+   the file, whose hash is what the log shows.
 5. Batch overrides written to the YAML (5-7).
 6. Warning when overwriting another YAML's store (4); tracking-only check (6).
 7. Stale outputs cleared (13).

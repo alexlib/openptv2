@@ -29,7 +29,7 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
-from typing import List, Tuple, Union
+from typing import Any, List, Tuple, Union
 
 from openptv2.batch.pyptv_batch import (
     build_processing_experiment,
@@ -57,6 +57,7 @@ def run_sequence_chunk(
     seq_first: int,
     seq_last: int,
     sequence_plugin: str = "default",
+    run: Any = None,
 ) -> Tuple[int, int]:
     """Run sequence processing for a chunk of frames in a separate process.
 
@@ -71,6 +72,8 @@ def run_sequence_chunk(
         seq_last: Last frame number in the chunk
         sequence_plugin: Sequence plugin name (resolved by the parent from
             the YAML ``plugins.selected_sequence`` or the CLI)
+        run: The parent's run-log entry; the chunk is part of that run and
+            logs nothing of its own
 
     Returns:
         Tuple of (seq_first, seq_last) indicating the processed range
@@ -98,9 +101,11 @@ def run_sequence_chunk(
         # default_naming output files are written relative to cwd
         Path("res").mkdir(exist_ok=True)
 
+        from openptv2.pipeline.run_log import joined_run
         from openptv2.plugins import run_sequence_plugin
 
-        run_sequence_plugin(sequence_plugin, proc_exp, exp_path / "plugins")
+        with joined_run(run):
+            run_sequence_plugin(sequence_plugin, proc_exp, exp_path / "plugins")
 
         logger.info(f"Worker process completed: frames {seq_first} to {seq_last}")
         return (seq_first, seq_last)
@@ -301,77 +306,97 @@ def main(
             pm, sequence_plugin, tracking_plugin
         )
         logger.info(f"Plugins: sequence={sequence_plugin}, tracking={tracking_plugin}")
-        # Create results directory if it doesn't exist
-        res_path = exp_path / "res"
-        if not res_path.exists():
-            logger.info("Creating 'res' directory")
-            res_path.mkdir(parents=True, exist_ok=True)
-        # Run sequence step in parallel if requested
-        if mode in ("both", "sequence"):
-            ranges = chunk_ranges(seq_first, seq_last, n_processes)
-            logger.info(f"Frame chunks: {ranges}")
-            successful_chunks = 0
-            failed_chunks = 0
-            # Use 'fork' on Unix-like systems to avoid pytest execution/import issues in spawned processes
-            import platform
+        # One run in the run log, written by this process only: the workers'
+        # stages join it (fork) and the tracking step's run_batch joins it.
+        from openptv2.pipeline.run_log import current_run, logged_run
+        from openptv2.storage.run_store import store_target
 
-            start_method = "fork" if platform.system() != "Windows" else "spawn"
-            ctx = multiprocessing.get_context(start_method)
-            with ProcessPoolExecutor(
-                max_workers=n_processes, mp_context=ctx
-            ) as executor:
-                future_to_range = {
-                    executor.submit(
-                        run_sequence_chunk,
+        with logged_run(
+            yaml_file,
+            source="batch",
+            steps=["sequence", "tracking"] if mode == "both" else [mode],
+            params=pm.parameters,
+            frames=(seq_first, seq_last),
+            plugins={"sequence": sequence_plugin, "tracking": tracking_plugin},
+            store=store_target(yaml_file),
+            execution={
+                "mode": mode,
+                "processes": n_processes,
+                "track_overrides": dict(track_overrides or {}),
+            },
+        ):
+            # Create results directory if it doesn't exist
+            res_path = exp_path / "res"
+            if not res_path.exists():
+                logger.info("Creating 'res' directory")
+                res_path.mkdir(parents=True, exist_ok=True)
+            # Run sequence step in parallel if requested
+            if mode in ("both", "sequence"):
+                ranges = chunk_ranges(seq_first, seq_last, n_processes)
+                logger.info(f"Frame chunks: {ranges}")
+                successful_chunks = 0
+                failed_chunks = 0
+                # Use 'fork' on Unix-like systems to avoid pytest execution/import issues in spawned processes
+                import platform
+
+                start_method = "fork" if platform.system() != "Windows" else "spawn"
+                ctx = multiprocessing.get_context(start_method)
+                with ProcessPoolExecutor(
+                    max_workers=n_processes, mp_context=ctx
+                ) as executor:
+                    future_to_range = {
+                        executor.submit(
+                            run_sequence_chunk,
+                            yaml_file,
+                            chunk_first,
+                            chunk_last,
+                            sequence_plugin,
+                            current_run(),
+                        ): (chunk_first, chunk_last)
+                        for chunk_first, chunk_last in ranges
+                    }
+                    for future in as_completed(future_to_range):
+                        chunk_range = future_to_range[future]
+                        try:
+                            result = future.result()
+                            logger.info(
+                                f"✓ Completed chunk: frames {result[0]} to {result[1]}"
+                            )
+                            successful_chunks += 1
+                        except Exception as e:
+                            logger.error(
+                                f"✗ Failed chunk: frames {chunk_range[0]} to {chunk_range[1]} - {e}"
+                            )
+                            failed_chunks += 1
+                total_chunks = len(ranges)
+                elapsed_time = time.time() - start_time
+                logger.info("Parallel sequence processing completed:")
+                logger.info(f"  Total chunks: {total_chunks}")
+                logger.info(f"  Successful: {successful_chunks}")
+                logger.info(f"  Failed: {failed_chunks}")
+                logger.info(f"  Total processing time: {elapsed_time:.2f} seconds")
+                if failed_chunks > 0:
+                    raise ProcessingError(
+                        f"{failed_chunks} out of {total_chunks} chunks failed"
+                    )
+            # Run tracking step if requested (serial, for now)
+            if mode in ("both", "tracking"):
+                logger.info("Starting tracking step (serial, not parallelized)")
+                try:
+                    from .pyptv_batch import run_batch
+
+                    run_batch(
                         yaml_file,
-                        chunk_first,
-                        chunk_last,
-                        sequence_plugin,
-                    ): (chunk_first, chunk_last)
-                    for chunk_first, chunk_last in ranges
-                }
-                for future in as_completed(future_to_range):
-                    chunk_range = future_to_range[future]
-                    try:
-                        result = future.result()
-                        logger.info(
-                            f"✓ Completed chunk: frames {result[0]} to {result[1]}"
-                        )
-                        successful_chunks += 1
-                    except Exception as e:
-                        logger.error(
-                            f"✗ Failed chunk: frames {chunk_range[0]} to {chunk_range[1]} - {e}"
-                        )
-                        failed_chunks += 1
-            total_chunks = len(ranges)
-            elapsed_time = time.time() - start_time
-            logger.info("Parallel sequence processing completed:")
-            logger.info(f"  Total chunks: {total_chunks}")
-            logger.info(f"  Successful: {successful_chunks}")
-            logger.info(f"  Failed: {failed_chunks}")
-            logger.info(f"  Total processing time: {elapsed_time:.2f} seconds")
-            if failed_chunks > 0:
-                raise ProcessingError(
-                    f"{failed_chunks} out of {total_chunks} chunks failed"
-                )
-        # Run tracking step if requested (serial, for now)
-        if mode in ("both", "tracking"):
-            logger.info("Starting tracking step (serial, not parallelized)")
-            try:
-                from .pyptv_batch import run_batch
-
-                run_batch(
-                    yaml_file,
-                    seq_first,
-                    seq_last,
-                    mode="tracking",
-                    tracking_plugin=tracking_plugin,
-                    track_overrides=track_overrides,
-                )
-                logger.info("Tracking step completed successfully.")
-            except Exception as e:
-                logger.error(f"Tracking step failed: {e}")
-                raise ProcessingError(f"Tracking step failed: {e}")
+                        seq_first,
+                        seq_last,
+                        mode="tracking",
+                        tracking_plugin=tracking_plugin,
+                        track_overrides=track_overrides,
+                    )
+                    logger.info("Tracking step completed successfully.")
+                except Exception as e:
+                    logger.error(f"Tracking step failed: {e}")
+                    raise ProcessingError(f"Tracking step failed: {e}")
     except (ValueError, ProcessingError) as e:
         logger.error(f"Parallel processing failed: {e}")
         raise

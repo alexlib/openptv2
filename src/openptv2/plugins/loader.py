@@ -186,8 +186,12 @@ def resolve_plugin_module(
     )
 
 
-def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) -> None:
-    """Instantiate and run a sequence plugin's ``Sequence.do_sequence()``."""
+def run_sequence_plugin(
+    name: str, exp: Any, plugins_dir: Path | None = None, *, source: str = "library"
+) -> None:
+    """Instantiate and run a sequence plugin's ``Sequence.do_sequence()``.
+
+    ``source`` names who started the run in the run log (``gui``, ``batch``, ``library``)."""
     if plugins_dir is None:
         plugins_dir = Path.cwd() / "plugins"
 
@@ -197,11 +201,13 @@ def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
 
     from openptv2.pipeline import ptv as ptv_module
 
-    plugin = _construct(module.Sequence, ptv_module, exp)
-    started, t0 = _now(), time.perf_counter()
-    plugin.do_sequence()
-    _record_plugin_run(exp, "sequence", name, name, module, started, t0)
-    _check_declared_outputs(exp, "sequence", name, module.Sequence)
+    with logged_stage(exp, "sequence", name, source) as run:
+        plugin = _construct(module.Sequence, ptv_module, exp)
+        started, t0 = _now(), time.perf_counter()
+        plugin.do_sequence()
+        _note_stage(run, "sequence", name, module, t0)
+        _record_plugin_run(exp, "sequence", name, name, module, started, t0)
+        _check_declared_outputs(exp, "sequence", name, module.Sequence)
 
 
 # The three kept trackers and the module that runs each (docs/trackers.md).
@@ -268,12 +274,15 @@ def _maybe_align_store_4cam(exp: Any, setup: Any) -> None:
         _log.warning("align_4cam failed, the run uses the measured positions: %s", exc)
 
 
-def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) -> None:
+def run_tracking_plugin(
+    name: str, exp: Any, plugins_dir: Path | None = None, *, source: str = "library"
+) -> None:
     """Run the tracker for this experiment.
 
     ``name`` is "default" (the YAML decides: ``track.tracker``, default ``two_phase``), one of
     ``two_phase`` / ``trackcorr`` / ``fast_3d``, an old tracker name (translated, with a
-    warning), or the name of a custom plugin. See ``openptv2.tracking_setup``.
+    warning), or the name of a custom plugin. See ``openptv2.tracking_setup``. ``source``: as for
+    ``run_sequence_plugin``.
     """
     from openptv2.tracking_setup import resolve_tracking_setup
 
@@ -296,16 +305,67 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     if not hasattr(module, "Tracking"):
         raise PluginError(f"Tracking plugin {name!r} has no Tracking class")
 
-    _maybe_align_store_4cam(exp, setup)
-
     from openptv2.pipeline import ptv as ptv_module
 
-    plugin = _construct(module.Tracking, ptv_module, exp)
-    started, t0 = _now(), time.perf_counter()
-    plugin.do_tracking()
     ran = name if setup.custom else setup.tracker
-    _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
-    _check_declared_outputs(exp, "tracking", ran, module.Tracking)
+    with logged_stage(exp, "tracking", ran, source) as run:
+        _maybe_align_store_4cam(exp, setup)
+        plugin = _construct(module.Tracking, ptv_module, exp)
+        started, t0 = _now(), time.perf_counter()
+        plugin.do_tracking()
+        _note_stage(run, "tracking", ran, module, t0, requested=name)
+        _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
+        _check_declared_outputs(exp, "tracking", ran, module.Tracking)
+
+
+def logged_stage(exp: Any, stage: str, plugin: str, source: str = "library") -> Any:
+    """Log this stage as a run in the experiment's run_log.jsonl, or join the run
+    already being logged (a batch run). A context manager yielding the run, or
+    None for a run that follows no YAML file (a script's in-memory experiment):
+    there is nothing to tie it to, so it isn't logged."""
+    from contextlib import nullcontext
+
+    from openptv2.pipeline.ptv import run_store_root
+    from openptv2.pipeline.run_log import current_run, logged_run
+
+    root = Path(run_store_root(exp))
+    if not root.is_file() and current_run() is None:
+        return nullcontext(None)
+    try:
+        frames = _run_frames(exp)
+    except Exception:  # an experiment without readable frame numbers
+        frames = None
+    try:
+        from openptv2.storage.run_store import store_target
+
+        store: Path | None = store_target(root)
+    except Exception:  # an ambiguous folder: the run itself says so
+        store = None
+    return logged_run(
+        root if root.is_file() else None,
+        source=source,
+        steps=[stage],
+        params=_experiment_params(exp),
+        folder=root.parent if root.is_file() else root,
+        frames=(frames.start, frames.stop - 1) if frames else None,
+        plugins={stage: plugin},
+        store=store,
+    )
+
+
+def _note_stage(run: Any, stage: str, plugin: str, module: Any, t0: float, requested: str | None = None) -> None:
+    """What actually ran, for the run log's closing line."""
+    if run is None:
+        return
+    note = {
+        "stage": stage,
+        "plugin": plugin,
+        "module": getattr(module, "__name__", str(module)),
+        "duration_s": round(time.perf_counter() - t0, 3),
+    }
+    if requested is not None and requested != plugin:
+        note["requested"] = requested
+    run.stages.append(note)
 
 
 def _existing_store(exp: Any) -> Any:
@@ -459,6 +519,12 @@ def _record_plugin_run(
         frames = _run_frames(exp)
         if frames:
             record["frames"] = [frames.start, frames.stop - 1]
+        from openptv2.pipeline.run_log import current_run
+
+        run = current_run()
+        if run is not None:  # the run log's id, and the same input hashes
+            record["run_id"] = run.run_id
+            record["inputs"] = run.inputs
         record_run(record)
     except Exception as exc:
         _log.warning("could not record the %s run of plugin %r in the run store: %s", stage, plugin, exc)

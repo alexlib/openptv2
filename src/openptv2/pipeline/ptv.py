@@ -828,7 +828,7 @@ def run_sequence_plugin(exp) -> None:
     """Load and run the sequence plugin selected in ``exp.plugins.sequence_alg``."""
     from openptv2.plugins import run_sequence_plugin as _run_sequence_plugin
 
-    _run_sequence_plugin(exp.plugins.sequence_alg, exp)
+    _run_sequence_plugin(exp.plugins.sequence_alg, exp, source="gui")
 
 
 def run_tracking_plugin(exp) -> None:
@@ -852,7 +852,7 @@ def run_tracking_plugin(exp) -> None:
     if not selected:
         selected = exp.plugins.track_alg
 
-    _run_tracking_plugin(selected, exp)
+    _run_tracking_plugin(selected, exp, source="gui")
 
 
 _IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")

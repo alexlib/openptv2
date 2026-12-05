@@ -209,56 +209,30 @@ def run_batch(
         if track_overrides:
             proc_exp.pm.parameters.setdefault("track", {}).update(track_overrides)
 
-        # default_naming (res/rt_is, res/ptv_is, res/added) is relative to
-        # cwd and used by every sequence/tracking plugin, so the output
-        # directory must exist before any of them run.
-        Path("res").mkdir(exist_ok=True)
-
-        from openptv2.plugins import run_sequence_plugin, run_tracking_plugin
-
-        plugins_dir = exp_path / "plugins"
         if mode not in ("both", "sequence", "tracking"):
             raise ProcessingError(
                 f"Unknown mode: {mode}. Use 'both', 'sequence', or 'tracking'."
             )
-        if mode in ("both", "sequence"):
-            print(f"Running sequence plugin: {sequence_plugin}")
-            run_sequence_plugin(sequence_plugin, proc_exp, plugins_dir)
-        if mode in ("both", "tracking"):
-            print(f"Running tracking plugin: {tracking_plugin}")
-            run_tracking_plugin(tracking_plugin, proc_exp, plugins_dir)
+        steps = ["sequence", "tracking"] if mode == "both" else [mode]
+        from openptv2.pipeline.run_log import logged_run
+        from openptv2.storage.run_store import store_target
 
-            # Seal: walk linkage -> trajectories/ cache
-            try:
-                from openptv2.storage import RunStore, find_existing_store
-                from openptv2.storage.seal import seal
-
-                zarr_path = find_existing_store(yaml_path)  # the YAML's output.store
-                if zarr_path is not None:
-                    store = RunStore(zarr_path, mode="a")
-                    # Read min_length from YAML tracking params
-                    _track_cfg = proc_exp.pm.parameters.get(
-                        "tracking", proc_exp.pm.parameters.get("track", {})
-                    )
-                    _min_length = int(_track_cfg.get("min_trajectory_length", 5))
-                    info = seal(store, min_length=_min_length)
-                    print(f"Sealed: {info}")
-            except Exception as exc:
-                print(f"Warning: seal failed: {exc}")
-
-        # If --output specified, copy result to output path
-        if output:
-            import shutil
-
-            from openptv2.storage import find_existing_store
-
-            _zarr_default = find_existing_store(yaml_path)
-            output_path = Path("res") / output
-            if _zarr_default is not None:
-                if output_path.exists():
-                    shutil.rmtree(output_path)
-                shutil.copytree(_zarr_default, output_path)
-                print(f"Output copied to: {output_path}")
+        with logged_run(
+            yaml_path,
+            source="batch",
+            steps=steps,
+            params=proc_exp.pm.parameters,
+            frames=(seq_first, seq_last),
+            plugins={"sequence": sequence_plugin, "tracking": tracking_plugin},
+            store=store_target(yaml_path),
+            execution={
+                "mode": mode,
+                "track3d": track3d,
+                "track_overrides": dict(track_overrides or {}),
+                "output": output,
+            },
+        ):
+            _run_steps(proc_exp, yaml_path, exp_path, mode, sequence_plugin, tracking_plugin, output)
 
         print("Batch processing completed successfully")
 
@@ -270,6 +244,64 @@ def run_batch(
     finally:
         # Restore original working directory
         os.chdir(original_cwd)
+
+
+def _run_steps(
+    proc_exp: Any,
+    yaml_path: Path,
+    exp_path: Path,
+    mode: str,
+    sequence_plugin: str,
+    tracking_plugin: str,
+    output: str | None,
+) -> None:
+    """The steps of one batch run, in the experiment folder."""
+    # default_naming (res/rt_is, res/ptv_is, res/added) is relative to
+    # cwd and used by every sequence/tracking plugin, so the output
+    # directory must exist before any of them run.
+    Path("res").mkdir(exist_ok=True)
+
+    from openptv2.plugins import run_sequence_plugin, run_tracking_plugin
+
+    plugins_dir = exp_path / "plugins"
+    if mode in ("both", "sequence"):
+        print(f"Running sequence plugin: {sequence_plugin}")
+        run_sequence_plugin(sequence_plugin, proc_exp, plugins_dir)
+    if mode in ("both", "tracking"):
+        print(f"Running tracking plugin: {tracking_plugin}")
+        run_tracking_plugin(tracking_plugin, proc_exp, plugins_dir)
+
+        # Seal: walk linkage -> trajectories/ cache
+        try:
+            from openptv2.storage import RunStore, find_existing_store
+            from openptv2.storage.seal import seal
+
+            zarr_path = find_existing_store(yaml_path)  # the YAML's output.store
+            if zarr_path is not None:
+                store = RunStore(zarr_path, mode="a")
+                # Read min_length from YAML tracking params
+                _track_cfg = proc_exp.pm.parameters.get(
+                    "tracking", proc_exp.pm.parameters.get("track", {})
+                )
+                _min_length = int(_track_cfg.get("min_trajectory_length", 5))
+                info = seal(store, min_length=_min_length)
+                print(f"Sealed: {info}")
+        except Exception as exc:
+            print(f"Warning: seal failed: {exc}")
+
+    # If --output specified, copy result to output path
+    if output:
+        import shutil
+
+        from openptv2.storage import find_existing_store
+
+        _zarr_default = find_existing_store(yaml_path)
+        output_path = Path("res") / output
+        if _zarr_default is not None:
+            if output_path.exists():
+                shutil.rmtree(output_path)
+            shutil.copytree(_zarr_default, output_path)
+            print(f"Output copied to: {output_path}")
 
 
 def main(
