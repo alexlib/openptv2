@@ -23,7 +23,7 @@ from traitsui.api import (
     spring,
 )
 
-from openptv2.config.parameter_defaults import DEFAULT_SORTGRID_RADIUS, sortgrid_radius
+from openptv2.config.parameter_models import DEFAULT_SORTGRID_RADIUS, sortgrid_radius
 from openptv2.plugins.params import shown_values, values_to_write
 from openptv2.tracking_setup import (
     DIRECTION_LABELS,

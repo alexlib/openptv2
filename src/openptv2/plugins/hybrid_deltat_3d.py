@@ -268,7 +268,7 @@ class Tracking:
         from openptv2.tracking_presets import unified_angle_deg, unified_velocity_bound
 
         dvxmax = unified_velocity_bound(track_cfg)
-        dacc = float(track_cfg.get("dacc", 50.0))
+        dacc = float(track_cfg["dacc"])
         max_angle_deg = unified_angle_deg(track_cfg, default_deg=45.0)
         stride = int(track_cfg.get("stride", 5))
         refine_gate = float(track_cfg.get("refine_gate_mm", 0.8))

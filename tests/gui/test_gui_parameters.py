@@ -316,7 +316,7 @@ def _yaml_of(exp):
 
 def test_calib_params_sortgrid_radius_defaults_to_the_default_when_missing_or_zero(temp_experiment):
     """No ``sortgrid`` section, or radius 0: the dialog shows the one default (10), which the Sortgrid button uses too."""
-    from openptv2.config.parameter_defaults import DEFAULT_SORTGRID_RADIUS
+    from openptv2.config.parameter_models import DEFAULT_SORTGRID_RADIUS
 
     exp = temp_experiment
     assert "sortgrid" not in exp.pm.parameters

@@ -165,7 +165,7 @@ In the `track:` section.
 | Largest turn [gon] | `angle` | `120.0` | Largest change of direction between two steps of a track, in gon (100 = right angle, 200 = reversing). Used by trackcorr, and by fast_3d with its limit switch on. |
 | Largest velocity change [mm/frame] | `dacc` | `5.5` | Largest change of the displacement between two steps of a track. Used by trackcorr, and by fast_3d with its limit switch on. Too tight loses true links: take it loose, from a first run. |
 
-- **two_phase**: Two-phase uses only the largest of the six displacement bounds, as its search radius. The largest turn and velocity change are not used (it confirms links with the next frames).
+- **two_phase**: Two-phase searches a sphere: its radius is the largest of the six displacement bounds, or its own 'Search radius' option if set. The largest turn and velocity change are not used (it confirms links with the next frames).
 - **trackcorr**: Trackcorr uses all eight: the box around the predicted position, the largest turn and the largest velocity change.
 - **fast_3d**: Fast 3D uses the six displacement bounds. The largest turn and velocity change count only with 'Limit by largest turn and velocity change' (its options, below).
 
@@ -181,6 +181,7 @@ Options, in the `track:` section:
 
 | Field | YAML key | Default | What it does, when to change it |
 |---|---|---|---|
+| Search radius [mm/frame] | `v_max` | `0.0 (off)` | How far a particle may move between frames. 0: the largest of the six displacement bounds of the search box. Set it to search a sphere of another size than the box. Allowed: >= 0. |
 | Image cost weight | `leaf_weight` | `1.0` | How much a link's score counts how well the 3D point projects onto the particles in the camera images (1) against its 3D distance alone (0). Keep 1 with a good calibration; lower it (0 to 0.5) when the calibration is poor (large reprojection error). Allowed: >= 0. |
 | Largest gap [steps] | `max_gap` | `2` | A track may miss this many steps and continue on its prediction; then it ends. 1 = no bridging, 2 bridges one missing frame. Raise to 3 when particles often drop out for a frame or two (weak light, overlaps). Allowed: >= 0. |
 
@@ -216,6 +217,7 @@ Options, in the `track:` section:
 | Field | YAML key | Default | What it does, when to change it |
 |---|---|---|---|
 | Post-process | `postprocess` | `True` | After linking, keep a link only if it is found from both ends (reciprocity) and bridge short gaps. Keep it on; switch off only to compare with raw links. |
+| Add particles | `flagNewParticles` | `True` | Where a track's prediction finds unused detections in the images but no 3D point, add a new point there. Part of the legacy algorithm; keep on to reproduce old OpenPTV results. |
 
 *Corrective pass*
 

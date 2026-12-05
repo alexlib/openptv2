@@ -9,6 +9,8 @@ import logging
 from enum import Enum
 from typing import Any, Dict
 
+from openptv2.config.parameter_models import require
+
 _log = logging.getLogger(__name__)
 
 _LEGACY_PRESETS = frozenset({
@@ -163,8 +165,7 @@ def infer_preset(
     if track_mode == 1:
         return TrackingPreset.PRIORITY_SEGMENT_3D.value
 
-    postprocess = bool(track_params.get("postprocess", False))
-    if postprocess:
+    if track_params.get("postprocess"):
         return TrackingPreset.FULL_MULTIPASS.value
 
     return TrackingPreset.PRIORITY_SEGMENT_3D.value
@@ -347,12 +348,9 @@ def unified_velocity_bound(track_params: Dict[str, Any]) -> float:
     dvxmin/dvxmax, dvymin/dvymax, dvzmin/dvzmax search box, for a tracker that
     searches a sphere (such as proPTV, MyPTV, Kalman-Hungarian) rather than
     trackcorr's per-axis box."""
-    dvxmax = float(track_params.get("dvxmax", 10.0))
-    dvxmin = float(track_params.get("dvxmin", -dvxmax))
-    dvymax = float(track_params.get("dvymax", dvxmax))
-    dvymin = float(track_params.get("dvymin", -dvymax))
-    dvzmax = float(track_params.get("dvzmax", dvxmax))
-    dvzmin = float(track_params.get("dvzmin", -dvzmax))
+    box = require("track", track_params, ("dvxmin", "dvxmax", "dvymin", "dvymax", "dvzmin", "dvzmax"))
+    dvxmin, dvxmax, dvymin, dvymax, dvzmin, dvzmax = (
+        float(box[k]) for k in ("dvxmin", "dvxmax", "dvymin", "dvymax", "dvzmin", "dvzmax"))
 
     return max(
         abs(dvxmax),

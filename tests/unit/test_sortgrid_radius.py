@@ -11,12 +11,11 @@ import numpy as np
 import pytest
 
 from openptv2.calibration_diagnostics import check_sortgrid
-from openptv2.config.parameter_defaults import (
-    DEFAULT_SORTGRID,
+from openptv2.config.parameter_models import (
     DEFAULT_SORTGRID_RADIUS,
+    SortGridParams,
     sortgrid_radius,
 )
-from openptv2.config.parameter_models import SortGridParams
 
 pytestmark = pytest.mark.ci
 
@@ -24,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_one_default_everywhere():
-    assert SortGridParams().radius == DEFAULT_SORTGRID["radius"] == DEFAULT_SORTGRID_RADIUS == 10
+    assert SortGridParams().radius == DEFAULT_SORTGRID_RADIUS == 10
     assert sortgrid_radius({}) == 10
     assert sortgrid_radius({"sortgrid": None}) == 10
     assert sortgrid_radius({"sortgrid": {"radius": 0}}) == 10

@@ -5,7 +5,7 @@ import yaml
 from openptv2.plugins import discover_available_plugins as scan_plugins_dir
 
 from . import legacy_parameters as legacy_params
-from .parameter_models import AllParams
+from .parameter_models import AllParams, validate_yaml
 
 
 def _sha256(path: Path) -> str:
@@ -297,27 +297,22 @@ class ParameterManager:
     def from_yaml(self, file_path):
         """Load parameters from a YAML file.
 
-        When the file validates against AllParams, the stored dict is the
+        The file must validate against AllParams: a wrong value raises
+        :class:`InvalidParameters` naming the key. The stored dict is the
         model's dump: values coerced to the declared field types (the fix for
         the Int-trait-receives-float class of GUI bug). exclude_unset keeps
         the dump limited to what the YAML actually contains — absent sections
         and keys stay absent (the plugins section in particular must not be
         invented; availability is a runtime fact). Unknown keys survive
-        (extra="allow" on all section models). On validation failure the raw
-        data is kept and a warning printed — same tolerant behavior as before.
+        (extra="allow" on all section models) and are listed in a warning.
         """
         file_path = Path(file_path)
         with file_path.open("r") as f:
             data = yaml.safe_load(f)
 
-        self.num_cams = data.get("num_cams")
-        try:
-            model = AllParams.model_validate(data)
-            self.parameters = model.model_dump(exclude_unset=True)
-            self.num_cams = model.num_cams
-        except Exception as exc:
-            print(f"Warning: parameter validation failed ({file_path}): {exc}")
-            self.parameters = data
+        model = validate_yaml(data, file_path)
+        self.parameters = model.model_dump(exclude_unset=True)
+        self.num_cams = model.num_cams
         self.yaml_path = Path(file_path).resolve()
         self.exp_path = self.yaml_path.parent
         self.loaded_sha256 = _sha256(self.yaml_path)

@@ -19,6 +19,7 @@ from skimage.util import img_as_ubyte
 # Backend imports from openptv2 (dual-engine: optv or algorithms)
 from openptv2.calibration import Calibration
 from openptv2.config.parameter_manager import ParameterManager
+from openptv2.config.parameter_models import default, require
 from openptv2.correspondences import MatchedCoords, correspondences, sync_target_tnr
 from openptv2.image_processing import preprocess_image
 from openptv2.orientation import point_positions
@@ -60,7 +61,7 @@ from openptv2.trajectory_roi import trajectory_roi_mask
 
 # Constants
 DEFAULT_FRAME_NUM = 123456789
-DEFAULT_HIGHPASS_FILTER_SIZE = 25
+DEFAULT_HIGHPASS_FILTER_SIZE = default("ptv", "highpass_size")
 DEFAULT_NO_FILTER = 0
 SHORT_BASE = "cam"  # Use this as the short base for camera file naming
 
@@ -426,6 +427,7 @@ def _populate_cpar(
     if len([x for x in img_cal_list if x is not None]) < num_cams:
         raise ValueError("img_cal_list is too short")
 
+    require("ptv", ptv_params)
     cpar = ControlParams(num_cams)
     # Set required parameters directly from the dictionary, no defaults
     cpar.set_image_size((ptv_params["imx"], ptv_params["imy"]))
@@ -442,7 +444,7 @@ def _populate_cpar(
     else:
         cpar.set_pair_flag(False)
     # allcam wins over pairs (except 2-cam rigs where pairs ARE all cams).
-    if bool(ptv_params.get("allcam_flag", False)) and num_cams > 2:
+    if bool(ptv_params["allcam_flag"]) and num_cams > 2:
         cpar.set_pair_flag(False)
     cpar.set_tiff_flag(ptv_params["tiff_flag"])
     cpar.set_chfield(ptv_params["chfield"])
@@ -460,19 +462,8 @@ def _populate_cpar(
 
 
 def _populate_spar(seq_params: dict, num_cams: int) -> SequenceParams:
-    """Populate a SequenceParams object from a dictionary.
-
-    Raises ValueError if required sequence parameters are missing.
-    No default values are provided to avoid silent failures.
-    """
-    required_params = ["first", "last", "base_name"]
-    missing_params = [param for param in required_params if param not in seq_params]
-
-    if missing_params:
-        raise ValueError(
-            f"Missing required sequence parameters: {missing_params}. "
-            f"Available parameters: {list(seq_params.keys())}"
-        )
+    """Populate a SequenceParams object from the sequence section."""
+    require("sequence", seq_params)
 
     base_name_list = seq_params["base_name"]
 
@@ -493,7 +484,8 @@ def _populate_spar(seq_params: dict, num_cams: int) -> SequenceParams:
 
 
 def _populate_vpar(crit_params: dict) -> VolumeParams:
-    """Populate a VolumeParams object from a dictionary."""
+    """Populate a VolumeParams object from the criteria section."""
+    require("criteria", crit_params)
     vpar = VolumeParams()
     vpar.set_X_lay(crit_params["X_lay"])
     vpar.set_Zmin_lay(crit_params["Zmin_lay"])
@@ -511,37 +503,18 @@ def _populate_vpar(crit_params: dict) -> VolumeParams:
     # default 200, null: none): every run that reads its criteria applies it,
     # so a limit a script or an earlier run set never carries over.
     from openptv2.algorithms.correspondences import set_candidate_limit
-    from openptv2.algorithms.epi import MAXCAND
 
-    set_candidate_limit(crit_params.get("candidate_limit", int(MAXCAND)))
+    set_candidate_limit(crit_params.get("candidate_limit", default("criteria", "candidate_limit")))
 
     return vpar
 
 
 def _populate_track_par(track_params: dict) -> TrackingParams:
-    """Populate a TrackingParams object from a dictionary.
+    """Populate a TrackingParams object from the track section.
 
-    Raises ValueError if required tracking parameters are missing.
-    No default values are provided to avoid silent tracking failures.
+    The search box is required (parameter_models.TrackParams.run_requires): it is never assumed.
     """
-    required_params = [
-        "dvxmin",
-        "dvxmax",
-        "dvymin",
-        "dvymax",
-        "dvzmin",
-        "dvzmax",
-        "angle",
-        "dacc",
-        "flagNewParticles",
-    ]
-    missing_params = [param for param in required_params if param not in track_params]
-
-    if missing_params:
-        raise ValueError(
-            f"Missing required tracking parameters: {missing_params}. "
-            f"Available parameters: {list(track_params.keys())}"
-        )
+    require("track", track_params)
 
     track_par = TrackingParams()
     track_par.set_dvxmin(track_params["dvxmin"])
@@ -552,7 +525,7 @@ def _populate_track_par(track_params: dict) -> TrackingParams:
     track_par.set_dvzmax(track_params["dvzmax"])
     track_par.set_dangle(track_params["angle"])
     track_par.set_dacc(track_params["dacc"])
-    track_par.set_add(track_params["flagNewParticles"])
+    track_par.set_add(track_params.get("flagNewParticles", default("track", "flagNewParticles")))
     return track_par
 
 
@@ -566,7 +539,7 @@ def _populate_tpar(targ_params: dict, num_cams: int) -> TargetParams:
     tpar = TargetParams(num_cams)
     # Handle both 'targ_rec' and 'detect_plate' parameter variants
     if "targ_rec" in targ_params:
-        params = targ_params["targ_rec"]
+        params = require("targ_rec", targ_params["targ_rec"])
         tpar.set_grey_thresholds(params["gvthres"])
         tpar.set_pixel_count_bounds((params["nnmin"], params["nnmax"]))
         tpar.set_xsize_bounds((params["nxmin"], params["nxmax"]))
@@ -575,15 +548,8 @@ def _populate_tpar(targ_params: dict, num_cams: int) -> TargetParams:
         tpar.set_max_discontinuity(params["disco"])
         tpar.set_cross_size(params.get("cr_sz", 2))
     elif "detect_plate" in targ_params:
-        params = targ_params["detect_plate"]
         # Convert detect_plate keys to TargetParams fields
-        # Ensure all required grey thresholds are present
-        required_gvth_keys = ["gvth_1", "gvth_2", "gvth_3", "gvth_4"]
-        missing_keys = [k for k in required_gvth_keys if k not in params]
-        if missing_keys:
-            raise ValueError(
-                f"Missing required grey threshold keys in detect_plate: {missing_keys}"
-            )
+        params = require("detect_plate", targ_params["detect_plate"])
         tpar.set_grey_thresholds(
             [
                 params["gvth_1"],
@@ -592,23 +558,6 @@ def _populate_tpar(targ_params: dict, num_cams: int) -> TargetParams:
                 params["gvth_4"],
             ]
         )
-        # Remove default values - all parameters must be explicitly provided
-        required_detect_keys = [
-            "min_npix",
-            "max_npix",
-            "min_npix_x",
-            "max_npix_x",
-            "min_npix_y",
-            "max_npix_y",
-            "sum_grey",
-            "tol_dis",
-        ]
-        missing_detect_keys = [k for k in required_detect_keys if k not in params]
-        if missing_detect_keys:
-            raise ValueError(
-                f"Missing required detect_plate keys: {missing_detect_keys}"
-            )
-
         tpar.set_pixel_count_bounds((params["min_npix"], params["max_npix"]))
         tpar.set_xsize_bounds((params["min_npix_x"], params["max_npix_x"]))
         tpar.set_ysize_bounds((params["min_npix_y"], params["max_npix_y"]))

@@ -187,7 +187,7 @@ class TestPopulateTrackPar:
         track_params = {}
 
         # Should raise ValueError for missing required parameters
-        with pytest.raises(ValueError, match="Missing required tracking parameters"):
+        with pytest.raises(ValueError, match="Missing required track parameters"):
             _populate_track_par(track_params)
 
     def test_populate_track_par_partial_params(self):
@@ -199,7 +199,7 @@ class TestPopulateTrackPar:
         }
 
         # Should raise ValueError for missing required parameters
-        with pytest.raises(ValueError, match="Missing required tracking parameters"):
+        with pytest.raises(ValueError, match="Missing required track parameters"):
             _populate_track_par(track_params)
 
     def test_populate_track_par_full_params(self):

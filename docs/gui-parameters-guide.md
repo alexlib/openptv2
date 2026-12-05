@@ -8,6 +8,20 @@ the GUI to see what it does, its default and its YAML key; every field is also l
 The numbers quoted here come from the benchmark and the real recordings in
 [Particle trackers](trackers.md) and the [tracking parameters guide](tracking_parameters_guide.md).
 
+## Where a value comes from
+
+One rule, for the GUI and the batch command alike:
+
+- **The YAML file is the truth.** What it says is what a run uses.
+- **Values that depend on your rig or data are never assumed:** image and pixel size, refractive
+  indices, thresholds and particle sizes, the observation volume and matching criteria, the frame
+  range and image names, and the search box. A run that misses one stops and names it, for
+  example `Missing required track parameters: track.dacc`. What an empty dialog shows for them is
+  only a starting value; it counts once you press OK and it is in the YAML.
+- **Every other key has one default,** the one the dialog and the
+  [reference](gui-parameter-reference.md) show.
+- A value of the wrong kind (`imx: wide`) stops the load and names the key.
+
 ## The order of work
 
 1. **Main parameters → General**: number of cameras, calibration files, refractive indices.

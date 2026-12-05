@@ -25,6 +25,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from openptv2.algorithms import consensus_kernels as _consensus_kernels
+from openptv2.config.parameter_models import require
 from openptv2.tracking_postprocess import confirm_link_tuples as _confirm_links
 from openptv2.tracking_postprocess import kink_statistics as _kink_statistics
 
@@ -68,6 +69,18 @@ def resolve_confirm_auto(track_cfg: dict) -> float | None:
     if "confirm_tol" in track_cfg:
         return None
     return DEFAULT_CONFIRM_AUTO
+
+
+_BOX = ("dvxmin", "dvxmax", "dvymin", "dvymax", "dvzmin", "dvzmax")
+
+
+def search_radius(track_cfg: dict) -> float:
+    """two_phase's search radius [mm/frame]: ``track.v_max`` if set, else the largest of the
+    six displacement bounds of the search box (docs/trackers.md)."""
+    if track_cfg.get("v_max"):
+        return float(track_cfg["v_max"])
+    box = require("track", track_cfg, _BOX)
+    return max(abs(float(box[k])) for k in _BOX)
 
 
 def resolve_confirm(track_cfg: dict, v_max: float) -> tuple[float | None, bool, str]:
@@ -2113,7 +2126,7 @@ def track_store(
     re-tracks a store it built itself.
     """
     leaf_weight = float(track_cfg.get("leaf_weight", 1.0))
-    v_max = float(track_cfg.get("v_max", track_cfg.get("dvxmax", 15.5)))
+    v_max = search_radius(track_cfg)
     use_velocity = bool(track_cfg.get("use_velocity", True))
     cost_mode = str(track_cfg.get("cost_mode", "projected"))
     max_gap = int(track_cfg.get("max_gap", 2))
@@ -2323,6 +2336,11 @@ class TwoPhaseParams(BaseModel):
 
     The defaults are right for most data: change one only for a reason the description names."""
 
+    v_max: float | None = Field(None, ge=0, title="Search radius [mm/frame]",
+                                json_schema_extra={**_LINK, "none_as": 0.0},
+                                description="How far a particle may move between frames. 0: the largest of the six "
+                                            "displacement bounds of the search box. Set it to search a sphere "
+                                            "of another size than the box.")
     leaf_weight: float = Field(1.0, ge=0, title="Image cost weight", json_schema_extra=_LINK,
                                description="How much a link's score counts how well the 3D point projects onto "
                                            "the particles in the camera images (1) against its 3D distance alone "

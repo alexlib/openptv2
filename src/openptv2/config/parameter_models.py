@@ -1,12 +1,30 @@
-"""Pydantic v2 models for parameter validation."""
+"""The parameter models: the one place where a YAML key has a default.
+
+The rule:
+
+- The experiment YAML is the truth. What it says is what a run uses.
+- A key listed in a section's ``run_requires`` depends on the rig or the data (image size, search
+  box, thresholds). A run never invents it: reading it with :func:`require` fails and names the
+  key. The values below for such keys are only what a new experiment or an empty dialog starts
+  with; they reach a run only after they are written into the YAML.
+- Every other key has exactly one default, the one declared here (or, for a plugin's own
+  options, in its ``Params``). Code reads it with :func:`default`, never with its own literal.
+
+tests/unit/test_one_source_of_defaults.py enforces both.
+"""
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, ClassVar
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, ValidationError, model_validator
 
-from openptv2.config.parameter_defaults import DEFAULT_SORTGRID_RADIUS
+# Sortgrid (calibration only): how far [px] a detected dot of the calibration target may be from
+# the projected position of its known point. Not used for particle images. 10: the matches stop
+# growing at 8-10 px on test_cavity and test_splitter with a converged calibration, and a radius
+# above about half the dot spacing (here 24-38 px) lets two known points take one dot.
+DEFAULT_SORTGRID_RADIUS = 10
 
 
 class SectionModel(BaseModel):
@@ -18,8 +36,13 @@ class SectionModel(BaseModel):
 
     model_config = {"extra": "allow"}
 
+    #: keys a run cannot do without: they have no usable default (see the module docstring)
+    run_requires: ClassVar[tuple[str, ...]] = ()
+
 
 class CalOriParams(SectionModel):
+    run_requires: ClassVar[tuple[str, ...]] = ("fixp_name", "img_cal_name", "img_ori")
+
     chfield: int = 0
     fixp_name: str = ""
     img_cal_name: list[str] = []
@@ -40,6 +63,9 @@ class CalOriParams(SectionModel):
 
 
 class CriteriaParams(SectionModel):
+    run_requires: ClassVar[tuple[str, ...]] = (
+        "X_lay", "Zmin_lay", "Zmax_lay", "eps0", "cn", "cnx", "cny", "csumg", "corrmin")
+
     X_lay: list[float] = [-40.0, 40.0]
     Zmax_lay: list[float] = [20.0, 20.0]
     Zmin_lay: list[float] = [-20.0, -20.0]
@@ -63,6 +89,10 @@ class CriteriaParams(SectionModel):
 
 
 class DetectPlateParams(SectionModel):
+    run_requires: ClassVar[tuple[str, ...]] = (
+        "gvth_1", "gvth_2", "gvth_3", "gvth_4", "min_npix", "max_npix", "min_npix_x", "max_npix_x",
+        "min_npix_y", "max_npix_y", "sum_grey", "tol_dis")
+
     gvth_1: int = 10
     gvth_2: int = 10
     gvth_3: int = 10
@@ -98,7 +128,7 @@ class ManOriParams(SectionModel):
 
 
 class MultiPlanesParams(SectionModel):
-    n_planes: int = 1
+    n_planes: int = 0
     plane_name: list[str] = []
 
 
@@ -122,6 +152,10 @@ class PftVersionParams(SectionModel):
 
 
 class PtvParams(SectionModel):
+    run_requires: ClassVar[tuple[str, ...]] = (
+        "imx", "imy", "pix_x", "pix_y", "hp_flag", "allcam_flag", "tiff_flag", "chfield",
+        "mmp_n1", "mmp_n2", "mmp_n3", "mmp_d", "img_cal")
+
     allcam_flag: bool = False
     pair_flag: bool = False
     triangulation: str = "lsq"
@@ -144,9 +178,15 @@ class PtvParams(SectionModel):
     splitter_order: list[int] = [0, 1, 3, 2]
     shared_pass: bool | float = False
     light_check: bool | float = False
+    highpass_size: int = 25  # box [px] of the high-pass filter (hp_flag)
+    negative: bool = False  # dark particles on a bright background
+    parallel_preprocess: bool = False
+    num_workers: int = 0  # 0: as many as the computer has
 
 
 class SequenceParams(SectionModel):
+    run_requires: ClassVar[tuple[str, ...]] = ("first", "last", "base_name")
+
     base_name: list[str] = []
     first: int = 0
     last: int = 0
@@ -156,7 +196,9 @@ class ShakingParams(SectionModel):
     shaking_first_frame: int = 0
     shaking_last_frame: int = 0
     shaking_max_num_frames: int = 5
-    shaking_max_num_points: int = 10
+    shaking_max_num_points: int = 400
+    shaking_tol_px: float = 2.0
+    shaking_hold_cam: int = 0  # 0: automatic
 
 
 class SortGridParams(SectionModel):
@@ -164,6 +206,9 @@ class SortGridParams(SectionModel):
 
 
 class TargRecParams(SectionModel):
+    run_requires: ClassVar[tuple[str, ...]] = (
+        "gvthres", "disco", "nnmin", "nnmax", "nxmin", "nxmax", "nymin", "nymax", "sumg_min")
+
     cr_sz: int = 2
     disco: int = 100
     gvthres: list[int] = []
@@ -177,6 +222,10 @@ class TargRecParams(SectionModel):
 
 
 class TrackParams(SectionModel):
+    # the search box: it depends on the flow, so a run never assumes it
+    run_requires: ClassVar[tuple[str, ...]] = (
+        "dvxmin", "dvxmax", "dvymin", "dvymax", "dvzmin", "dvzmax", "angle", "dacc")
+
     # the tracker setup (docs/trackers.md)
     tracker: str = "two_phase"      # two_phase | trackcorr | fast_3d
     direction: str = "both"         # forward | both
@@ -191,8 +240,7 @@ class TrackParams(SectionModel):
     dvymin: float = -15.5
     dvzmax: float = 15.5
     dvzmin: float = -15.5
-    flagNewParticles: bool = True
-    track_mode: int = 1
+    flagNewParticles: bool = True  # trackcorr: add particles where it predicts one
     postprocess: bool = True
     leaf_weight: float = 1.0
     vfc_mode: str = "off"
@@ -270,7 +318,7 @@ class AllParams(SectionModel):
     multi_planes: MultiPlanesParams = MultiPlanesParams()
     orient: OrientParams = OrientParams()
     pft_version: PftVersionParams = PftVersionParams()
-    ptv: PtvParams
+    ptv: PtvParams = PtvParams()
     sequence: SequenceParams = SequenceParams()
     shaking: ShakingParams = ShakingParams()
     sortgrid: SortGridParams = SortGridParams()
@@ -324,3 +372,59 @@ class AllParams(SectionModel):
                 f"cal_ori.img_cal_name length {len(self.cal_ori.img_cal_name)} != num_cams {n}"
             )
         return self
+
+
+def section_models() -> dict[str, type[SectionModel]]:
+    """YAML section name -> its model."""
+    out: dict[str, type[SectionModel]] = {}
+    for name, field in AllParams.model_fields.items():
+        for a in getattr(field.annotation, "__args__", (field.annotation,)):
+            if isinstance(a, type) and issubclass(a, SectionModel):
+                out[name] = a
+    return out
+
+
+def default(section: str, key: str) -> Any:
+    """The default of an optional key. A required key has none: asking for it is a bug."""
+    model = section_models()[section]
+    if key in model.run_requires:
+        raise KeyError(f"{section}.{key} is required in the YAML; it has no default")
+    return model.model_fields[key].get_default(call_default_factory=True)
+
+
+class MissingParameters(KeyError, ValueError):
+    """The YAML lacks keys a run needs. (Both a KeyError and a ValueError: older callers catch either.)"""
+
+    def __str__(self) -> str:
+        return str(self.args[0])
+
+
+def require(section: str, values: Mapping[str, Any] | None, keys: tuple[str, ...] | None = None) -> Mapping[str, Any]:
+    """``values`` (the YAML section), if it has every required key; else :class:`MissingParameters`."""
+    keys = section_models()[section].run_requires if keys is None else keys
+    missing = [k for k in keys if (values or {}).get(k) is None]
+    if missing:
+        raise MissingParameters(
+            f"Missing required {section} parameters: " + ", ".join(f"{section}.{k}" for k in missing)
+            + " (set them in the parameter dialogs or the YAML)")
+    return values or {}
+
+
+class InvalidParameters(ValueError):
+    """The YAML holds a value the parameter models refuse."""
+
+
+def validate_yaml(data: Any, where: Any) -> AllParams:
+    """The validated model of a YAML's content; :class:`InvalidParameters` naming every bad key."""
+    try:
+        return AllParams.model_validate(data)
+    except ValidationError as exc:
+        lines = [f"  {'.'.join(str(p) for p in e['loc']) or 'file'}: {e['msg']}" for e in exc.errors()]
+        raise InvalidParameters(f"{where} is not a valid parameter file:\n" + "\n".join(lines)) from exc
+
+
+def sortgrid_radius(parameters: Mapping[str, Any]) -> int:
+    """The calibration's sortgrid radius [px]: ``sortgrid.radius`` of the YAML, the default if
+    it is missing or 0."""
+    value = (parameters.get("sortgrid") or {}).get("radius")
+    return int(value) if value and int(value) > 0 else DEFAULT_SORTGRID_RADIUS

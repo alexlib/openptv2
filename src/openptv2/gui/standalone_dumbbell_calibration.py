@@ -27,6 +27,7 @@ from typing import Sequence
 import numpy as np
 from scipy.optimize import least_squares
 
+from openptv2.config.parameter_models import default
 from openptv2.gui import ptv
 from openptv2.gui.parameter_manager import ParameterManager
 from openptv2.gui.ptv_calibration import dumbbell_ba_jac_sparsity, dumbbell_ba_residuals
@@ -164,7 +165,8 @@ def run_dumbbell_calibration(
 
     db_length = dumbbell.get("dumbbell_scale")
     db_weight = dumbbell.get("dumbbell_penalty_weight")
-    db_eps = float(dumbbell.get("dumbbell_eps") or 0.0)
+    db_eps = dumbbell.get("dumbbell_eps")  # 0 in the YAML: keep all frames
+    db_eps = float(default("dumbbell", "dumbbell_eps") if db_eps is None else db_eps)
     if db_length is None or float(db_length) <= 0:
         raise ValueError("dumbbell.dumbbell_scale must be > 0")
     if db_weight is None or float(db_weight) < 0:

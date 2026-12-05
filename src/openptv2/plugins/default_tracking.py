@@ -18,8 +18,8 @@ _LINK: JsonDict = {"group": "Linking"}
 _CORR: JsonDict = {"group": "Corrective pass"}
 
 
-class TrackcorrParams(BaseModel):
-    """The ``track`` keys of trackcorr (docs/trackers.md)."""
+class _CorrectiveParams(BaseModel):
+    """The ``track`` keys trackcorr and fast_3d share."""
 
     postprocess: bool = Field(True, title="Post-process", json_schema_extra=_LINK,
                               description="After linking, keep a link only if it is found from both ends "
@@ -38,7 +38,16 @@ class TrackcorrParams(BaseModel):
                                                  "from where they start.")
 
 
-class Fast3DParams(TrackcorrParams):
+class TrackcorrParams(_CorrectiveParams):
+    """The ``track`` keys of trackcorr (docs/trackers.md)."""
+
+    flagNewParticles: bool = Field(True, title="Add particles", json_schema_extra=_LINK,
+                                   description="Where a track's prediction finds unused detections in the images "
+                                               "but no 3D point, add a new point there. Part of the legacy "
+                                               "algorithm; keep on to reproduce old OpenPTV results.")
+
+
+class Fast3DParams(_CorrectiveParams):
     """The ``track`` keys of fast_3d (docs/trackers.md)."""
 
     epi_weight: float = Field(0.0, ge=0, title="Epipolar penalty (0 = off)", json_schema_extra=_LINK,

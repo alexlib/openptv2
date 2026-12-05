@@ -477,4 +477,4 @@ def test_track_store_survives_a_frame_without_particles(tmp_path):
             rows[:, 0] = np.arange(len(pts))
             rows[:, 1:3] = pts[:, :2]
             store.write_targets(cam, frame, rows)
-    track_store(store, [1, 2, 3], {"dvxmax": 2.0}, None, None)
+    track_store(store, [1, 2, 3], {"v_max": 2.0}, None, None)

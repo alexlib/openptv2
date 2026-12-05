@@ -512,10 +512,12 @@ def main():
             yaml_file = Path(args.yaml_file).resolve()
             exp_path = yaml_file.parent
 
+            from openptv2.config.parameter_models import require
+
             pm = ParameterManager()
             pm.from_yaml(yaml_file)
-            seq_cfg = pm.parameters.get("sequence", {})
-            first, last = int(seq_cfg.get("first", 0)), int(seq_cfg.get("last", 0))
+            seq_cfg = require("sequence", pm.parameters.get("sequence"))
+            first, last = int(seq_cfg["first"]), int(seq_cfg["last"])
             track_cfg = pm.parameters.get("track", {})
 
             print(f"Step 1/2: running static tracking pass on {yaml_file} ...")

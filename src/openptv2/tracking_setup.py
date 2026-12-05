@@ -53,8 +53,9 @@ TRACKER_DESCRIPTIONS: dict[str, str] = {
 }
 # What the search box means for each tracker, shown under it (docs/trackers.md, "Settings: shared, and per tracker").
 TRACKER_LIMITS_NOTES: dict[str, str] = {
-    "two_phase": "Two-phase uses only the largest of the six displacement bounds, as its search radius. The "
-                 "largest turn and velocity change are not used (it confirms links with the next frames).",
+    "two_phase": "Two-phase searches a sphere: its radius is the largest of the six displacement bounds, or "
+                 "its own 'Search radius' option if set. The largest turn and velocity change are not used (it "
+                 "confirms links with the next frames).",
     "trackcorr": "Trackcorr uses all eight: the box around the predicted position, the largest turn and the "
                  "largest velocity change.",
     "fast_3d": "Fast 3D uses the six displacement bounds. The largest turn and velocity change count only with "
@@ -328,7 +329,7 @@ def apply_tracking_setup(
     the old direction keys, so a saved YAML has one way of saying each thing."""
     track = dict(track_params)
     plugins = dict(plugins_params or {})
-    for old in ("run_backward", "backward", "bidirectional", "preset", "trackcorr_engine"):
+    for old in ("run_backward", "backward", "bidirectional", "preset", "trackcorr_engine", "track_mode"):
         track.pop(old, None)
     track["tracker"] = setup.tracker
     track["direction"] = setup.direction
@@ -341,13 +342,6 @@ def apply_tracking_setup(
         track["accel_gate"] = bool(setup.accel_gate)
     # keep the plugin selection in step with the tracker (older readers look at it)
     plugins["selected_tracking"] = setup.tracker
-    # the engine flags the kernels still read
-    if setup.tracker == "trackcorr":
-        track["track_mode"], track["flagNewParticles"] = 0, True
-    elif setup.tracker == "fast_3d":
-        track["track_mode"], track["flagNewParticles"] = 1, False
-    else:
-        track["track_mode"], track["flagNewParticles"] = 1, True
     return track, plugins
 
 

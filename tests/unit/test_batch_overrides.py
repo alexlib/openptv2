@@ -93,7 +93,7 @@ def test_a_tracker_is_written_as_the_tracking_dialog_writes_it(tmp_path):
     track = yaml.safe_load(y.read_text())["track"]
     plugins = yaml.safe_load(y.read_text())["plugins"]
     assert track["tracker"] == "fast_3d" and plugins["selected_tracking"] == "fast_3d"
-    assert track["track_mode"] == 1 and track["flagNewParticles"] is False  # what the kernels read
+    assert "track_mode" not in track and "flagNewParticles" not in track  # no values derived from the tracker
     assert track["dvxmin"] == -1.0
     assert ov.changes["track.tracker"] == {"old": None, "new": "fast_3d"}
     # the same tracker again changes nothing

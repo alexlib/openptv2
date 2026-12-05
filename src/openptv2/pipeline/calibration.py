@@ -17,6 +17,7 @@ from scipy import sparse
 from scipy.optimize import least_squares, minimize
 
 from openptv2.calibration import Calibration
+from openptv2.config.parameter_models import default
 from openptv2.parameters import ControlParams
 from openptv2.tracking_framebuf import TargetArray
 from openptv2.transforms import convert_arr_pixel_to_metric
@@ -545,7 +546,8 @@ def calib_dumbbell(cal_gui) -> None:
     dumbbell_params = pm.get_parameter("dumbbell") or {}
     db_length = dumbbell_params.get("dumbbell_scale")
     db_weight = dumbbell_params.get("dumbbell_penalty_weight")
-    db_eps = float(dumbbell_params.get("dumbbell_eps") or 0.0)
+    db_eps = dumbbell_params.get("dumbbell_eps")  # 0 in the YAML: keep all frames
+    db_eps = float(default("dumbbell", "dumbbell_eps") if db_eps is None else db_eps)
     fixed_cam_param = int(dumbbell_params.get("dumbbell_fixed_camera") or 0)
     if db_length is None or float(db_length) <= 0:
         raise ValueError("dumbbell.dumbbell_scale must be > 0")

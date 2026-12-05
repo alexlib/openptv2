@@ -28,7 +28,7 @@ from traitsui.api import HGroup, Item, ListEditor, VGroup, View
 
 from openptv2.calibration import Calibration
 from openptv2.calibration_diagnostics import check_sortgrid
-from openptv2.config.parameter_defaults import sortgrid_radius
+from openptv2.config.parameter_models import default, sortgrid_radius
 from openptv2.image_scaling import to_uint8
 from openptv2.imgcoord import image_coordinates
 from openptv2.orientation import (
@@ -1288,8 +1288,8 @@ class CalibrationGUI(HasTraits):
             if max_frames and len(frames) > int(max_frames):
                 idx = np.linspace(0, len(frames) - 1, int(max_frames)).astype(int)
                 frames = [frames[i] for i in idx]
-        max_particles = int(shk.get("shaking_max_num_points") or 400)
-        tol_px = float(shk.get("shaking_tol_px") or 2.0)
+        max_particles = int(shk.get("shaking_max_num_points") or default("shaking", "shaking_max_num_points"))
+        tol_px = float(shk.get("shaking_tol_px") or default("shaking", "shaking_tol_px"))
         # 0 in the dialog selects "auto" (cleanest camera); 1..N is 1-indexed
         raw_hold = int(shk.get("shaking_hold_cam", 0) or 0)
         hold_cam: int | str = "auto" if raw_hold <= 0 else (raw_hold - 1)

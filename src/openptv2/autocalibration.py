@@ -52,7 +52,7 @@ from openptv2.algorithms.orientation import (
 from openptv2.algorithms.parameters import ControlPar, MmNp
 from openptv2.algorithms.sortgrid import read_calblock, sortgrid
 from openptv2.algorithms.trafo import metric_to_pixel
-from openptv2.config.parameter_defaults import DEFAULT_SORTGRID_RADIUS
+from openptv2.config.parameter_models import DEFAULT_SORTGRID_RADIUS, default, require
 
 # Distortion flag-sets tried per camera; lowest reprojection RMS wins.
 CANDIDATE_FLAGS: list[list[str]] = [
@@ -231,6 +231,8 @@ class DatasetParams:
 
 def _cpar_from_ptv(ptv: dict, num_cams: int) -> ControlPar:
     """Build a ControlPar from a YAML 'ptv' block (same fields as the .par reader)."""
+    require("ptv", ptv, ("imx", "imy", "pix_x", "pix_y", "hp_flag", "allcam_flag", "tiff_flag", "chfield",
+                         "mmp_n1", "mmp_n2", "mmp_n3", "mmp_d"))
     mm = MmNp(
         nlay=1,
         n1=float(ptv["mmp_n1"]),
@@ -240,15 +242,15 @@ def _cpar_from_ptv(ptv: dict, num_cams: int) -> ControlPar:
     )
     return ControlPar(
         num_cams=num_cams,
-        hp_flag=int(ptv.get("hp_flag", 0)),
-        allCam_flag=int(ptv.get("allcam_flag", 0)),
-        pair_flag=int(bool(ptv.get("pair_flag", ptv.get("use_pairs", False)))),
-        tiff_flag=int(ptv.get("tiff_flag", 1)),
+        hp_flag=int(ptv["hp_flag"]),
+        allCam_flag=int(ptv["allcam_flag"]),
+        pair_flag=int(bool(ptv.get("pair_flag", ptv.get("use_pairs", default("ptv", "pair_flag"))))),
+        tiff_flag=int(ptv["tiff_flag"]),
         imx=int(ptv["imx"]),
         imy=int(ptv["imy"]),
         pix_x=float(ptv["pix_x"]),
         pix_y=float(ptv["pix_y"]),
-        chfield=int(ptv.get("chfield", 0)),
+        chfield=int(ptv["chfield"]),
         mm=mm,
     )
 
@@ -293,7 +295,8 @@ def _load_dataset_params(base: Path, calblock: Path) -> DatasetParams:
         y = yaml.safe_load(yaml_path.read_text())
         num_cams = int(y.get("num_cams") or y["ptv"].get("num_cams"))
         cpar = _cpar_from_ptv(y["ptv"], num_cams)
-        eps = int((y.get("sortgrid") or {}).get("radius") or 0)
+        radius = (y.get("sortgrid") or {}).get("radius")
+        eps = int(radius) if radius else 0  # 0: not in the YAML, look for sortgrid.par
         mo = y.get("man_ori") or {}
         coords = y.get("man_ori_coordinates") or {}
         if eps and mo.get("nr") and coords:
@@ -339,25 +342,21 @@ def _tpar_from_dataset(base: Path) -> Any:
     yaml_path = _find_yaml(base)
     if yaml_path is not None:
         y = yaml.safe_load(yaml_path.read_text()) or {}
-        tr = y.get("targ_rec") or y.get("detect_plate") or {}
+        section = "targ_rec" if y.get("targ_rec") else "detect_plate"
+        tr = y.get(section) or {}
         if tr:
-            gvthres = tr.get("gvthres") or [
-                tr.get("gvth_1", 10),
-                tr.get("gvth_2", 10),
-                tr.get("gvth_3", 10),
-                tr.get("gvth_4", 10),
-            ]
+            require(section, tr)
+            if section == "targ_rec":
+                names = ("disco", "nnmin", "nnmax", "nxmin", "nxmax", "nymin", "nymax", "sumg_min", "cr_sz")
+                gvthres = tr["gvthres"]
+            else:
+                names = ("tol_dis", "min_npix", "max_npix", "min_npix_x", "max_npix_x", "min_npix_y",
+                         "max_npix_y", "sum_grey", "size_cross")
+                gvthres = [tr[f"gvth_{i}"] for i in range(1, 5)]
+            v = [int(tr[k] if k in tr else default(section, k)) for k in names]
             return TargetPar(
-                discont=int(tr.get("disco", tr.get("tol_dis", 100))),
-                nnmin=int(tr.get("nnmin", tr.get("min_npix", 4))),
-                nnmax=int(tr.get("nnmax", tr.get("max_npix", 100))),
-                nxmin=int(tr.get("nxmin", tr.get("min_npix_x", 2))),
-                nxmax=int(tr.get("nxmax", tr.get("max_npix_x", 100))),
-                nymin=int(tr.get("nymin", tr.get("min_npix_y", 2))),
-                nymax=int(tr.get("nymax", tr.get("max_npix_y", 100))),
-                sumg_min=int(tr.get("sumg_min", tr.get("sum_grey", 100))),
-                cr_sz=int(tr.get("cr_sz", tr.get("size_cross", 2))),
-                gvthres=list(map(int, gvthres)),
+                gvthres=list(map(int, gvthres)), discont=v[0], nnmin=v[1], nnmax=v[2], nxmin=v[3],
+                nxmax=v[4], nymin=v[5], nymax=v[6], sumg_min=v[7], cr_sz=v[8],
             )
     par = base / "parameters" / "targ_rec.par"
     if par.exists():
@@ -1064,17 +1063,9 @@ def suggest_eps0(base, cpar, cals, *, sweep=None, gt_radius=3.0):
         gt.append(ids)
 
     corrected = correct_frame(frm, cals, cpar, 0.0001)
-    base_vpar = dict(
-        X_lay=crit.get("X_lay", [-100, 100]),
-        Zmin_lay=crit.get("Zmin_lay", [-100, -100]),
-        Zmax_lay=crit.get("Zmax_lay", [100, 100]),
-        cn=crit.get("cn", 0.0),
-        cnx=crit.get("cnx", 0.0),
-        cny=crit.get("cny", 0.0),
-        csumg=crit.get("csumg", 0.0),
-        corrmin=crit.get("corrmin", 0.0),
-    )
-    current = float(crit.get("eps0", 0.05)) or 0.05
+    require("criteria", crit)
+    base_vpar = {k: crit[k] for k in ("X_lay", "Zmin_lay", "Zmax_lay", "cn", "cnx", "cny", "csumg", "corrmin")}
+    current = float(crit["eps0"]) or 0.05
     if sweep is None:
         sweep = list(np.geomspace(current * 0.2, current * 8.0, 15))
 
