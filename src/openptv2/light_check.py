@@ -20,6 +20,8 @@ from typing import Any, Callable
 
 import numpy as np
 
+from openptv2.correspondences import sync_target_tnr
+
 #: a 3-camera point is kept when the light in its missing view reaches this many noise units
 DEFAULT_Z_MIN = 6.0
 #: radius (px) within which the peak is taken, window half-size, and the radius beyond which pixels are background
@@ -153,6 +155,7 @@ def apply_light_check(
         store.write_correspondences(f, pos[keep], ids[keep])
         if rcm is not None and len(rcm) == len(pos):
             store.write_rcm(f, rcm[keep])
+        sync_target_tnr(store, f, ids[keep], len(cals))  # rows were renumbered
     if skipped:
         warnings.warn(
             f"light check skipped {len(skipped)} of {len(list(frames))} frames because their images could not be read "

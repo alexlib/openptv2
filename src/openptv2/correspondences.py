@@ -482,12 +482,25 @@ def _correspondence_worker_chunk(
         else:
             raise ValueError("Either targets_data or zarr_store_path must be provided")
 
-        pos_3d, cam_target_ids = match_frame_correspondences(
-            detections, cpar, cals, vpar, method=method, shared_pass=shared_pass
+        pos_3d, cam_target_ids, rcm = match_frame_correspondences(
+            detections, cpar, cals, vpar, method=method, shared_pass=shared_pass, return_rcm=True
         )
-        results.append((frame, pos_3d, cam_target_ids))
+        results.append((frame, pos_3d, cam_target_ids, rcm))
 
     return results
+
+
+def write_frame_matches(store: Any, frame: int, pos_3d: Any, cam_target_ids: Any, rcm: Any, n_cams: int) -> tuple:
+    """Store one frame's matching: the trajectory ROI, the 3D points and their camera targets, the ray miss
+    distances (row-aligned), and the targets' pointers to the points. Returns the kept ``(pos, ids, rcm)``."""
+    pos, ids, rcm = np.asarray(pos_3d), np.asarray(cam_target_ids), np.asarray(rcm, dtype=np.float64)
+    keep = trajectory_roi_mask(pos)
+    if keep is not None:
+        pos, ids, rcm = pos[keep], ids[keep], rcm[keep]
+    store.write_correspondences(frame=frame, pos_3d=pos, cam_target_ids=ids)
+    store.write_rcm(frame=frame, rcm=rcm)
+    sync_target_tnr(store, frame, ids, n_cams)
+    return pos, ids, rcm
 
 
 def sync_target_tnr(store: Any, frame: int, cam_target_ids: Any, n_cams: int) -> None:
@@ -561,14 +574,15 @@ def match_correspondences_batch_parallel(
         n_workers = max(1, min(n_workers, num_frames))
 
     results = {}
+    ray_miss = {}
 
     # If single worker or single frame, run directly without multiprocessing overhead
     if n_workers <= 1:
         chunk_results = _correspondence_worker_chunk(
             frames_list, targets, cpar, cals, vpar, zarr_store_path, method, shared_pass
         )
-        for frame, pos_3d, cam_target_ids in chunk_results:
-            results[frame] = (pos_3d, cam_target_ids)
+        for frame, pos_3d, cam_target_ids, rcm in chunk_results:
+            results[frame], ray_miss[frame] = (pos_3d, cam_target_ids), rcm
     else:
         # Split frames into roughly equal contiguous chunks
         chunk_size = (num_frames + n_workers - 1) // n_workers
@@ -599,9 +613,8 @@ def match_correspondences_batch_parallel(
                 futures.append(fut)
 
             for fut in futures:
-                chunk_results = fut.result()
-                for frame, pos_3d, cam_target_ids in chunk_results:
-                    results[frame] = (pos_3d, cam_target_ids)
+                for frame, pos_3d, cam_target_ids, rcm in fut.result():
+                    results[frame], ray_miss[frame] = (pos_3d, cam_target_ids), rcm
 
     # Write to store if requested
     if write_to_store and zarr_store_path is not None:
@@ -610,14 +623,9 @@ def match_correspondences_batch_parallel(
         store = RunStore(zarr_store_path, mode="a")
         for frame in frames_list:
             if frame in results:
-                pos_3d, cam_target_ids = results[frame]
-                # Same trajectory ROI as the serial sequence loop (this path used to ignore it)
-                keep = trajectory_roi_mask(pos_3d)
-                if keep is not None:
-                    pos_3d, cam_target_ids = pos_3d[keep], np.asarray(cam_target_ids)[keep]
-                    results[frame] = (pos_3d, cam_target_ids)
-                store.write_correspondences(frame, pos_3d, cam_target_ids)
-                sync_target_tnr(store, frame, cam_target_ids, len(cals))
+                pos_3d, cam_target_ids, _ = write_frame_matches(
+                    store, frame, *results[frame], ray_miss[frame], len(cals))
+                results[frame] = (pos_3d, cam_target_ids)
 
     return results
 
@@ -628,6 +636,7 @@ __all__ = [
     "match_frame_correspondences",
     "match_correspondences_batch_parallel",
     "sync_target_tnr",
+    "write_frame_matches",
     "shared_blob_pass",
     "shared_pass_from_params",
 ]

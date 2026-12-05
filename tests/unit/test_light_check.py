@@ -122,6 +122,8 @@ def test_fewer_than_four_cameras_never_filters():
 
 
 class FakeStore:
+    root: dict = {}  # no stored targets
+
     def __init__(self, data, rcm):
         self.data, self.rcm = dict(data), dict(rcm)
 
