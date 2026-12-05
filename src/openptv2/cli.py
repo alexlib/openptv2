@@ -31,6 +31,7 @@ def print_help():
         "  recommend           Analyse a dataset and recommend a tracker & parameters"
     )
     print(
+        "  preview             Run a few frames, rerunning only what a change affects\n"
         "  warmup              Auto-calibrate tracker/params on a frame window before tracking"
     )
     print(
@@ -87,6 +88,15 @@ def main():
 
         except Exception as e:
             print(f"Tracking command failed: {e}")
+            sys.exit(1)
+
+    elif command == "preview":
+        try:
+            from openptv2.batch.preview import main as preview_main
+
+            preview_main(sys.argv[2:])
+        except Exception as e:
+            print(f"Preview failed: {e}")
             sys.exit(1)
 
     elif command == "benchmark-tracking":

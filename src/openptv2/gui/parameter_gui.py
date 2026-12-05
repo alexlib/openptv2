@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from traits.api import (
     Bool,
     Button,
@@ -514,6 +516,10 @@ class Tracking_Params(HasTraits):
     options = Instance(HasTraits)
     has_options = Bool(False)
     suggest = Button("Suggest from my data")
+    preview = Button("Preview on a few frames")
+    preview_frames = Int(5)
+    preview_text = Str()
+    has_preview = Bool(False)
     advice = Str()
     has_advice = Bool(False)
 
@@ -628,7 +634,36 @@ class Tracking_Params(HasTraits):
     def save(self) -> None:
         """Write the chosen tracker, the search box and the chosen tracker's options into the
         YAML and save it. An option the YAML does not have is written only if it was changed."""
-        pm = self.experiment.pm
+        self.apply(self.experiment.pm.parameters)
+        self.experiment.save_active()
+        print("Tracking parameters saved successfully!")
+
+    def _preview_fired(self) -> None:
+        self.preview_text = self.preview_with_these_values()
+        self.has_preview = True
+
+    def preview_with_these_values(self) -> str:
+        """Run the first frames with the dialog's values, without saving them (``openptv2.batch.preview``)."""
+        import copy
+
+        from openptv2.batch.preview import preview
+
+        found = self.problems()
+        if found:
+            return "Not run: " + "; ".join(found)
+        yaml_path = getattr(self.experiment.pm, "yaml_path", None)
+        if yaml_path is None:
+            return "Not run: save the parameters to a YAML file first."
+        parameters = copy.deepcopy(self.experiment.pm.parameters)
+        self.apply(parameters)
+        try:
+            return preview(yaml_path, self.preview_frames, parameters=parameters).text()
+        except Exception as exc:  # the dialog stays open and says why
+            return f"The preview failed: {exc}"
+
+    def apply(self, parameters: dict) -> None:
+        """Put the dialog's choices into ``parameters`` (a parameter file's content)."""
+        pm = SimpleNamespace(parameters=parameters)
         if not isinstance(pm.parameters.get("track"), dict):
             pm.parameters["track"] = {}
         if not isinstance(pm.parameters.get("plugins"), dict):
@@ -668,9 +703,6 @@ class Tracking_Params(HasTraits):
             section = pm.parameters[m.section]
             section.update(values_to_write(m.model, section, values))
 
-        self.experiment.save_active()
-        print("Tracking parameters saved successfully!")
-
     Tracking_Params_View = View(
         VGroup(  # one page, top to bottom (top-level groups would become tabs)
         VGroup(
@@ -707,6 +739,18 @@ class Tracking_Params(HasTraits):
             show_border=True,
             label="Options of the chosen tracker",
             visible_when="has_options",
+        ),
+        VGroup(
+            HGroup(
+                Item(name="preview", show_label=False,
+                     tooltip=_wrapped("Run the first frames of the sequence with the values shown here, without "
+                                      "saving them. Only the stages a change affects run again; your results are "
+                                      "not touched.")),
+                Item(name="preview_frames", label="Frames:"),
+            ),
+            Item(name="preview_text", style="readonly", show_label=False, visible_when="has_preview"),
+            show_border=True,
+            label="Try it",
         ),
         ),
         buttons=["OK", "Cancel"],

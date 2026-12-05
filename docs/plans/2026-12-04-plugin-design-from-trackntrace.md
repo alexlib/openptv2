@@ -330,7 +330,7 @@ these settings for the other folders" would follow from 3. Lowest priority.
 | 1a. Shared tracking `Params` model; one source of defaults — **done 2026-12-05** | medium | the table above has one value per key; YAMLs in `test_data/` all validate; loading then saving a YAML changes nothing |
 | 1b. Form generated from `Params` (TraitsUI) for a plugin's own settings — **done 2026-12-05** | medium | a plugin with a `Params` model gets an editable form with no GUI code |
 | 3. Run records plugin, version, parameters | small | every tracking/sequence run's store has them; a test reads them back |
-| 4. Preview with stage caching | medium-large | changing a tracking key re-runs tracking only (timed) |
+| 4. Preview with stage caching — **done 2026-12-05** | medium-large | changing a tracking key re-runs tracking only (timed) |
 | 5. Declared outputs checked | small | a plugin that writes no linkage gets a warning |
 | 1c. marimo renderer of the same `Params` | medium | one notebook form per plugin, no extra declarations |
 

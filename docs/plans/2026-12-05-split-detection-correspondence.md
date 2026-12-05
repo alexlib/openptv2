@@ -62,7 +62,8 @@ Three stages, with the run store as the only thing passed between them:
 
 ## After the split
 
-**Step 4, preview with stage caching.** On a few frames, keep each stage's results in a scratch
+**Step 4, preview with stage caching. Done 2026-12-05** (`openptv2.batch.preview`, `openptv preview`,
+the Preview button of Tracking parameters). On a few frames, keep each stage's results in a scratch
 store, keyed by the hash of the YAML keys that stage reads (from the declarations). Changing a
 tracking option reruns tracking only; a matching option reruns matching and tracking. Three stages
 make this finer than before. Check: timed on test_cavity_small.

@@ -172,3 +172,6 @@ __marimo__/
 site/
 *.pem
 test_data/**/run_log.jsonl
+
+# openptv preview workspaces
+.preview/

@@ -8,6 +8,22 @@ the GUI to see what it does, its default and its YAML key; every field is also l
 The numbers quoted here come from the benchmark and the real recordings in
 [Particle trackers](trackers.md) and the [tracking parameters guide](tracking_parameters_guide.md).
 
+## Try it before you save: Preview
+
+*Preview on a few frames* (Tracking parameters, under *Try it*) runs the first frames of the
+sequence with the values shown in the dialog, without saving them, and reports the particles per
+camera, the 3D points per frame, the share of points that continue into the next frame and the
+size of their steps. It works in `.preview/` inside the experiment folder; your results, YAML and
+run log are not touched.
+
+Only what a change affects runs again: a tracking value reruns tracking, a matching criterion reruns
+matching and tracking, anything about the images or particle recognition reruns everything. The same
+from the command line:
+
+```bash
+openptv preview parameters_Run1.yaml --frames 5     # --fresh reruns everything
+```
+
 ## Where a value comes from
 
 One rule, for the GUI and the batch command alike:
