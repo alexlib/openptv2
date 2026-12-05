@@ -1,7 +1,7 @@
 # The YAML file is the run: output store, run log, overrides, toolkit-free core
 
-Status: decided 2026-12-04 (design interview, three rounds); implementation in
-progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.md).
+Status: decided 2026-12-04 (design interview, three rounds); implemented
+2026-12-05 (steps 1-10, local commits, to land as one PR with #73). Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.md).
 
 ## Principles
 
@@ -187,5 +187,25 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
    parallel workers, the GUI's sequence and single-frame correspondences),
    so a limit a script or an earlier run set never carries over into a run.
    `set_candidate_limit` stays for direct library use.
-9. GUI: save before run, changed-on-disk check (11, 12).
-10. Determinism test (14).
+9. GUI: save before run, changed-on-disk check (11, 12). **Done** on
+   `feat/run-log`, toolkit-free: `ParameterManager` keeps the hash of the
+   YAML as loaded or last saved (`loaded_sha256`, `changed_on_disk()`);
+   saving what the file already says leaves it untouched.
+   `Experiment.save_active()` asks `Experiment.on_yaml_changed(path)`
+   (`overwrite` / `reload` / `cancel`) when the file changed on disk, and
+   without it raises `YamlChangedOnDiskError`; it returns whether it saved.
+   The GUI wrappers (`pipeline.ptv.run_sequence_plugin` /
+   `run_tracking_plugin`) save first and don't start a run that wasn't saved
+   (after a reload the user runs again with the reloaded values). The GUI
+   only supplies the dialog (`_ask_yaml_changed`, pyface Yes/No/Cancel). The
+   check applies to every GUI save, so a YAML another tool wrote (the
+   calibration GUI, `openptv warmup`) is no longer silently reverted either.
+10. Determinism test (14). **Done** on `feat/run-log`:
+    `tests/unit/test_yaml_determinism.py` runs test_cavity_small (frames
+    10000-10003, sequence and each of two_phase, trackcorr, fast_3d) twice
+    in a row into one store, and serial against parallel (2 processes), and
+    compares what the stores hold per frame (targets, correspondences,
+    ray-convergence miss, linkage, ghost probabilities) and the trajectory
+    cache. All identical; no bug found. Compared through the store's API, not
+    file by file: linkage block files carry a generation number that a rerun
+    increments.
