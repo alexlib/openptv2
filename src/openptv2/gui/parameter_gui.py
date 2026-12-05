@@ -1,4 +1,15 @@
-from traits.api import Bool, Dict, Enum, Float, HasTraits, Instance, Int, List, Str
+from traits.api import (
+    Bool,
+    Button,
+    Dict,
+    Enum,
+    Float,
+    HasTraits,
+    Instance,
+    Int,
+    List,
+    Str,
+)
 from traitsui.api import (
     EnumEditor,
     Group,
@@ -16,6 +27,7 @@ from openptv2.plugins.params import shown_values, values_to_write
 from openptv2.tracking_setup import (
     DIRECTION_LABELS,
     DIRECTIONS,
+    TRACKER_LIMITS_NOTES,
     TRACKERS,
     TrackingLimits,
     TrackingSetup,
@@ -24,6 +36,7 @@ from openptv2.tracking_setup import (
 )
 
 from .experiment import Experiment
+from .parameter_tips import tip
 from .params_form import ParamsForm
 
 DEFAULT_STRING = "---"
@@ -442,6 +455,14 @@ def _wrapped(text: str) -> str:
     return textwrap.fill(text, 78) if text else ""
 
 
+def _wrap_keep_indent(line: str, width: int = 90) -> str:
+    import textwrap
+
+    body = line.lstrip(" -")
+    lead = line[: len(line) - len(body)]
+    return textwrap.fill(body, width, initial_indent=lead, subsequent_indent=" " * len(lead))
+
+
 def _as_int(value, default: int = 0) -> int:
     try:
         return int(value or 0)
@@ -485,8 +506,12 @@ class Tracking_Params(HasTraits):
     direction = Enum(*DIRECTIONS)
     align_4cam = Bool(False)
     limits = Instance(HasTraits)
+    limits_note = Str()
     options = Instance(HasTraits)
     has_options = Bool(False)
+    suggest = Button("Suggest from my data")
+    advice = Str()
+    has_advice = Bool(False)
 
     def __init__(self, experiment: Experiment):
         super().__init__()
@@ -496,6 +521,7 @@ class Tracking_Params(HasTraits):
         plugins = params.get("plugins")
         self._plugins = dict(plugins) if isinstance(plugins, dict) else {}
         self._forms: dict = {}
+        self._shared_pass: bool | None = None  # what "Suggest from my data" advised for ptv.shared_pass
 
         self.methods = _methods("tracking", experiment)
         self.add_trait("tracker", Enum(*self.methods))
@@ -548,6 +574,48 @@ class Tracking_Params(HasTraits):
         self.options = self.form_for(name)
         self.has_options = self.methods[name].model is not None
         self.tracker_help = _wrapped(self.methods[name].description)
+        self.limits_note = _wrapped(TRACKER_LIMITS_NOTES.get(
+            name, "A custom tracker: its description says which of these limits it uses."))
+
+    def _suggest_fired(self) -> None:
+        self.advice = self.suggest_from_data()
+        self.has_advice = True
+
+    def suggest_from_data(self) -> str:
+        """Measure this YAML's sequence results and choose the tracker and the extras the measurements
+        call for (``openptv2.tracking_advice``, docs/trackers.md "Choosing"). Returns the explanation;
+        the choices are put into the dialog and saved on OK."""
+        from openptv2.pipeline.ptv import run_store_root
+        from openptv2.storage import RunStore, find_existing_store
+        from openptv2.tracking_advice import advise, describe_store, format_advice
+
+        try:
+            path = find_existing_store(run_store_root(self.experiment))
+            store = RunStore(path, mode="r") if path is not None else None
+            if store is None or not list(store.frames()):
+                return "Run the sequence step first: the advice is measured on its results."
+            seq = self.experiment.pm.parameters.get("sequence") or {}
+            measured = describe_store(store, seq.get("first"), seq.get("last"))
+        except Exception as exc:  # an old or partial store: say so, keep the dialog usable
+            return f"Could not measure the sequence results: {exc}"
+        advice = advise(measured)
+        self.tracker = advice.tracker
+        if "shared_correction" in self.options.values():
+            self.options.shared_correction = advice.shared_correction
+        self._shared_pass = advice.shared_pass
+        lines = format_advice(advice).strip().splitlines()
+        step = measured.step_mm
+        if step == step and step > 0:
+            bounds = self.limits.values()
+            box = max(abs(float(bounds[k])) for k in ("dvxmin", "dvxmax", "dvymin", "dvymax", "dvzmin", "dvzmax"))
+            lines.append(f"    - Typical step {step:.3g} mm/frame: a search box of about +-{3 * step:.2g} mm/frame "
+                         f"(3 steps) or the largest real step; the largest bound is {box:g} now.")
+        if measured.n_frames < 20:
+            lines.append(f"    - Measured on {measured.n_frames} frames only: the numbers are rough; process more "
+                         "frames for firmer advice.")
+        lines.append("Put into this dialog: the tracker" + (", the shared-blob correction" if advice.tracker ==
+                     "two_phase" else "") + " and the shared-blob pass (Main parameters). OK saves them.")
+        return "\n".join(_wrap_keep_indent(line) for line in lines)
 
     def problems(self) -> list[str]:
         """What OK would refuse: values outside what the search box or the chosen tracker declares."""
@@ -585,6 +653,11 @@ class Tracking_Params(HasTraits):
         t_dict, p_dict = apply_tracking_setup(setup, updates, plugins)
         track.update(t_dict)
         plugins.update(p_dict)
+        if self._shared_pass is not None:  # advised by "Suggest from my data"
+            if not isinstance(pm.parameters.get("ptv"), dict):
+                pm.parameters["ptv"] = {}
+            if bool(pm.parameters["ptv"].get("shared_pass", False)) != self._shared_pass:
+                pm.parameters["ptv"]["shared_pass"] = self._shared_pass
         if not kept and m.model is not None:
             if not isinstance(pm.parameters.get(m.section), dict):
                 pm.parameters[m.section] = {}
@@ -597,8 +670,14 @@ class Tracking_Params(HasTraits):
     Tracking_Params_View = View(
         VGroup(  # one page, top to bottom (top-level groups would become tabs)
         VGroup(
-            Item(name="tracker", label="Tracker:", editor=EnumEditor(name="object.tracker_labels")),
+            HGroup(
+                Item(name="tracker", label="Tracker:", editor=EnumEditor(name="object.tracker_labels")),
+                Item(name="suggest", show_label=False,
+                     tooltip="Measure the points of the sequence step and choose the tracker and the "
+                             "overlapping-particle options they call for (docs/trackers.md, 'Choosing')."),
+            ),
             Item(name="tracker_help", style="readonly", show_label=False),
+            Item(name="advice", style="readonly", show_label=False, visible_when="has_advice"),
             Item(name="direction", label="Direction:", editor=EnumEditor(values=dict(DIRECTION_LABELS))),
             Item(name="align_4cam", label="Align 4-camera subsets",
                  tooltip="Align the points seen by 3 cameras onto those seen by all 4 before tracking "
@@ -607,6 +686,7 @@ class Tracking_Params(HasTraits):
             label="Method",
         ),
         VGroup(
+            Item(name="limits_note", style="readonly", show_label=False),
             Item(name="limits", style="custom", show_label=False, editor=InstanceEditor()),
             show_border=True,
             label="How far a particle can move between frames (all trackers)",
@@ -634,18 +714,18 @@ class Main_Params(HasTraits):
     sequence_has_options = Bool(False)
 
     # Panel 1: General
-    Num_Cam = Int(label="Number of cameras: ")
-    Accept_OnlyAllCameras = Bool(label="Accept only points seen from all cameras?")
-    pair_Flag = Bool(label="Include pairs")
+    Num_Cam = Int(label="Number of cameras: ", tooltip=tip("Num_Cam"))
+    Accept_OnlyAllCameras = Bool(label="Accept only points seen from all cameras?", tooltip=tip("Accept_OnlyAllCameras"))
+    pair_Flag = Bool(label="Include pairs", tooltip=tip("pair_Flag"))
     Triangulation = Enum(
-        "lsq", "pairs", "weighted", label="3D from rays (lsq = nearest all rays)"
+        "lsq", "pairs", "weighted", label="3D from rays (lsq = nearest all rays)", tooltip=tip("Triangulation")
     )
     pair_enable_flag = True
     all_enable_flag = False
     # hp_enable_flag = Bool()
     negative_image_flag = Bool()
-    Splitter = Bool(label="Split images into 4?")
-    Splitter_Order = Str("0,1,3,2", label="Splitter view order (TL,TR,BL,BR)")
+    Splitter = Bool(label="Split images into 4?", tooltip=tip("Splitter"))
+    Splitter_Order = Str("0,1,3,2", label="Splitter view order (TL,TR,BL,BR)", tooltip=tip("Splitter_Order"))
 
     tiff_flag = Bool()
     imx = Int()
@@ -658,67 +738,67 @@ class Main_Params(HasTraits):
     fixp_name = Str()
     img_ori = List()
 
-    Name_1_Image = Str(label="Name of 1. image")
-    Name_2_Image = Str(label="Name of 2. image")
-    Name_3_Image = Str(label="Name of 3. image")
-    Name_4_Image = Str(label="Name of 4. image")
-    Cali_1_Image = Str(label="Calibration data for 1. image")
-    Cali_2_Image = Str(label="Calibration data for 2. image")
-    Cali_3_Image = Str(label="Calibration data for 3. image")
-    Cali_4_Image = Str(label="Calibration data for 4. image")
+    Name_1_Image = Str(label="Name of 1. image", tooltip=tip("Name_1_Image"))
+    Name_2_Image = Str(label="Name of 2. image", tooltip=tip("Name_2_Image"))
+    Name_3_Image = Str(label="Name of 3. image", tooltip=tip("Name_3_Image"))
+    Name_4_Image = Str(label="Name of 4. image", tooltip=tip("Name_4_Image"))
+    Cali_1_Image = Str(label="Calibration data for 1. image", tooltip=tip("Cali_1_Image"))
+    Cali_2_Image = Str(label="Calibration data for 2. image", tooltip=tip("Cali_2_Image"))
+    Cali_3_Image = Str(label="Calibration data for 3. image", tooltip=tip("Cali_3_Image"))
+    Cali_4_Image = Str(label="Calibration data for 4. image", tooltip=tip("Cali_4_Image"))
 
-    Refr_Air = Float(label="Air (n):")
-    Refr_Glass = Float(label="Glass (n):")
-    Refr_Water = Float(label="Water (n):")
-    Thick_Glass = Float(label="Glass thickness (mm):")
+    Refr_Air = Float(label="Air (n):", tooltip=tip("Refr_Air"))
+    Refr_Glass = Float(label="Glass (n):", tooltip=tip("Refr_Glass"))
+    Refr_Water = Float(label="Water (n):", tooltip=tip("Refr_Water"))
+    Thick_Glass = Float(label="Glass thickness (mm):", tooltip=tip("Thick_Glass"))
 
     # New panel 2: ImageProcessing
-    HighPass = Bool(label="High pass filter")
-    Gray_Tresh_1 = Int(label="1st image (0-255)")
-    Gray_Tresh_2 = Int(label="2nd image (0-255)")
-    Gray_Tresh_3 = Int(label="3rd image (0-255)")
-    Gray_Tresh_4 = Int(label="4th image (0-255)")
-    Min_Npix = Int(label="min npix (px)")
-    Max_Npix = Int(label="max npix (px)")
-    Min_Npix_x = Int(label="min npix x (px)")
-    Max_Npix_x = Int(label="max npix x (px)")
-    Min_Npix_y = Int(label="min npix y (px)")
-    Max_Npix_y = Int(label="max npix y (px)")
-    Sum_Grey = Int(label="Sum of grey (0-255 sum)")
-    Tol_Disc = Int(label="Tolerable discont. (grey)")
-    Size_Cross = Int(label="Size of crosses (px)")
-    Subtr_Mask = Bool(label="Subtract mask")
-    Base_Name_Mask = Str(label="Base name for the mask")
-    Existing_Target = Bool(label="Use existing_target files?")
-    Negative = Bool(label="Negative images?")
+    HighPass = Bool(label="High pass filter", tooltip=tip("HighPass"))
+    Gray_Tresh_1 = Int(label="1st image (0-255)", tooltip=tip("Gray_Tresh_1"))
+    Gray_Tresh_2 = Int(label="2nd image (0-255)", tooltip=tip("Gray_Tresh_2"))
+    Gray_Tresh_3 = Int(label="3rd image (0-255)", tooltip=tip("Gray_Tresh_3"))
+    Gray_Tresh_4 = Int(label="4th image (0-255)", tooltip=tip("Gray_Tresh_4"))
+    Min_Npix = Int(label="min npix (px)", tooltip=tip("Min_Npix"))
+    Max_Npix = Int(label="max npix (px)", tooltip=tip("Max_Npix"))
+    Min_Npix_x = Int(label="min npix x (px)", tooltip=tip("Min_Npix_x"))
+    Max_Npix_x = Int(label="max npix x (px)", tooltip=tip("Max_Npix_x"))
+    Min_Npix_y = Int(label="min npix y (px)", tooltip=tip("Min_Npix_y"))
+    Max_Npix_y = Int(label="max npix y (px)", tooltip=tip("Max_Npix_y"))
+    Sum_Grey = Int(label="Sum of grey (0-255 sum)", tooltip=tip("Sum_Grey"))
+    Tol_Disc = Int(label="Tolerable discont. (grey)", tooltip=tip("Tol_Disc"))
+    Size_Cross = Int(label="Size of crosses (px)", tooltip=tip("Size_Cross"))
+    Subtr_Mask = Bool(label="Subtract mask", tooltip=tip("Subtr_Mask"))
+    Base_Name_Mask = Str(label="Base name for the mask", tooltip=tip("Base_Name_Mask"))
+    Existing_Target = Bool(label="Use existing_target files?", tooltip=tip("Existing_Target"))
+    Negative = Bool(label="Negative images?", tooltip=tip("Negative"))
 
     # New panel 3: Sequence
-    Seq_First = Int(label="First sequence image:")
-    Seq_Last = Int(label="Last sequence image:")
-    Basename_1_Seq = Str(label="Basename for 1. sequence")
-    Basename_2_Seq = Str(label="Basename for 2. sequence")
-    Basename_3_Seq = Str(label="Basename for 3. sequence")
-    Basename_4_Seq = Str(label="Basename for 4. sequence")
-    Parallel_Preprocess = Bool(label="Parallel Pre-processing")
-    Num_Workers = Int(label="Number of workers (0 for auto)")
+    Seq_First = Int(label="First sequence image:", tooltip=tip("Seq_First"))
+    Seq_Last = Int(label="Last sequence image:", tooltip=tip("Seq_Last"))
+    Basename_1_Seq = Str(label="Basename for 1. sequence", tooltip=tip("Basename_1_Seq"))
+    Basename_2_Seq = Str(label="Basename for 2. sequence", tooltip=tip("Basename_2_Seq"))
+    Basename_3_Seq = Str(label="Basename for 3. sequence", tooltip=tip("Basename_3_Seq"))
+    Basename_4_Seq = Str(label="Basename for 4. sequence", tooltip=tip("Basename_4_Seq"))
+    Parallel_Preprocess = Bool(label="Parallel Pre-processing", tooltip=tip("Parallel_Preprocess"))
+    Num_Workers = Int(label="Number of workers (0 for auto)", tooltip=tip("Num_Workers"))
 
     # Panel 4: ObservationVolume
-    Xmin = Float(label="Xmin (mm)")
-    Xmax = Float(label="Xmax (mm)")
-    Zmin1 = Float(label="Zmin (mm)")
-    Zmin2 = Float(label="Zmin (mm)")
-    Zmax1 = Float(label="Zmax (mm)")
-    Zmax2 = Float(label="Zmax (mm)")
+    Xmin = Float(label="Xmin (mm)", tooltip=tip("Xmin"))
+    Xmax = Float(label="Xmax (mm)", tooltip=tip("Xmax"))
+    Zmin1 = Float(label="Zmin (mm)", tooltip=tip("Zmin1"))
+    Zmin2 = Float(label="Zmin (mm)", tooltip=tip("Zmin2"))
+    Zmax1 = Float(label="Zmax (mm)", tooltip=tip("Zmax1"))
+    Zmax2 = Float(label="Zmax (mm)", tooltip=tip("Zmax2"))
 
     # Panel 5: ParticleDetection
-    Min_Corr_nx = Float(label="min corr for ratio nx")
-    Min_Corr_ny = Float(label="min corr for ratio ny")
-    Min_Corr_npix = Float(label="min corr for ratio npix")
-    Sum_gv = Float(label="sum of gv")
-    Min_Weight_corr = Float(label="min for weighted correlation")
-    Tol_Band = Float(label="eps0, epipolar band (mm)")
-    Shared_Pass = Bool(label="Shared-blob second pass (recover overlapping particles)")
-    Light_Check = Bool(label="Light check on 3-cam points (drop ghosts)")
+    Min_Corr_nx = Float(label="min corr for ratio nx", tooltip=tip("Min_Corr_nx"))
+    Min_Corr_ny = Float(label="min corr for ratio ny", tooltip=tip("Min_Corr_ny"))
+    Min_Corr_npix = Float(label="min corr for ratio npix", tooltip=tip("Min_Corr_npix"))
+    Sum_gv = Float(label="sum of gv", tooltip=tip("Sum_gv"))
+    Min_Weight_corr = Float(label="min for weighted correlation", tooltip=tip("Min_Weight_corr"))
+    Tol_Band = Float(label="eps0, epipolar band (mm)", tooltip=tip("Tol_Band"))
+    Shared_Pass = Bool(label="Shared-blob second pass (recover overlapping particles)", tooltip=tip("Shared_Pass"))
+    Light_Check = Bool(label="Light check on 3-cam points (drop ghosts)", tooltip=tip("Light_Check"))
 
     Group1 = Group(
         Group(

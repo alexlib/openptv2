@@ -2319,45 +2319,65 @@ _VFC: JsonDict = {"group": "Spatial consensus"}
 
 class TwoPhaseParams(BaseModel):
     """The ``track`` keys of two_phase that the GUI shows (docs/two-phase-tracking.md,
-    docs/two-phase-spatial-consensus.md). The other keys keep working from the YAML."""
+    docs/two-phase-spatial-consensus.md). The other keys keep working from the YAML.
+
+    The defaults are right for most data: change one only for a reason the description names."""
 
     leaf_weight: float = Field(1.0, ge=0, title="Image cost weight", json_schema_extra=_LINK,
-                               description="Weight of the camera-image cost in a link's score; 0 scores on "
-                                           "3D distance only. Lower it when the calibration is poor.")
+                               description="How much a link's score counts how well the 3D point projects onto "
+                                           "the particles in the camera images (1) against its 3D distance alone "
+                                           "(0). Keep 1 with a good calibration; lower it (0 to 0.5) when the "
+                                           "calibration is poor (large reprojection error).")
     max_gap: int = Field(2, ge=0, title="Largest gap [steps]", json_schema_extra=_LINK,
-                         description="A track that misses more steps ends; 1 = no bridging.")
+                         description="A track may miss this many steps and continue on its prediction; then it "
+                                     "ends. 1 = no bridging, 2 bridges one missing frame. Raise to 3 when "
+                                     "particles often drop out for a frame or two (weak light, overlaps).")
     shared_correction: bool = Field(False, title="Correct points in shared blobs", json_schema_extra=_SHARED,
-                                    description="Re-estimate the points that touch a blob shared by several "
-                                                "particles from their tracks, then link again.")
+                                    description="Where two particles overlap in a camera image (one blob for "
+                                                "two), re-estimate their points from their tracks and link again. "
+                                                "Use it when 'Suggest from my data' reports 10 % shared blobs or "
+                                                "more (dense seeding, large particles): velocity error -13 to -40 % "
+                                                "on the benchmark. About 3-4 times the tracking time; below 8 % it "
+                                                "changes nothing.")
     holistic_rounds: int = Field(0, ge=0, title="Merged-blob rounds (0 = off)", json_schema_extra=_SHARED,
-                                 description="Repeat correspondence and linking to recover particles hidden "
-                                             "in merged blobs. Costs run time.")
+                                 description="The full merged-blob loop: estimate each particle's own centre "
+                                             "from its track, triangulate again and re-link, this many times. "
+                                             "Slower than 'Correct points in shared blobs', which gives most of "
+                                             "its gain; try 1-2 only for crowded data after that one.")
     vfc_mode: Literal["off", "pre", "post", "both"] = Field(
         "off", title="Use the neighbours' motion",
         json_schema_extra={**_VFC, "choices": {"off": "Off", "pre": "Before linking (drop candidates)",
                                               "post": "After linking (drop links)", "both": "Both"}},
-        description="Compare each link with the median motion of the points around it, to remove ghosts.")
+        description="Compare each link with how the particles around it move, to remove wrong links (ghosts) in "
+                    "smooth flows. Off for most data. Start with 'After linking'; add 'Before linking' with a "
+                    "gate when many tracks still jump between particles.")
     vfc_radius: float = Field(10.0, gt=0, title="Neighbourhood radius [mm]",
                               json_schema_extra={**_VFC, "row": "nb"},
-                              description="Size of the neighbourhood.")
+                              description="How far the neighbours are taken from. A few particle spacings: "
+                                          "large enough for 3 or more neighbours, small enough that the flow is "
+                                          "nearly the same across it.")
     vfc_min_neighbors: int = Field(3, ge=1, title="Fewest neighbours", json_schema_extra={**_VFC, "row": "nb"},
                                    description="A point with fewer neighbours is not checked.")
     vfc_gate: float | None = Field(None, ge=0, title="Gate before linking [mm/frame] (0 = off)",
                                    json_schema_extra={**_VFC, "row": "tol", "none_as": 0.0},
-                                   description="Drop a candidate whose motion differs from its neighbours' by "
-                                               "more than this. Use 6-8 times the noise of the 3D positions.")
+                                   description="Before linking, drop a candidate whose motion differs from its "
+                                               "neighbours' by more than this. Use 6-8 times the noise of the 3D "
+                                               "positions: a gate near the noise drops the right candidates too.")
     vfc_post_min_tol: float = Field(0.5, ge=0, title="Smallest tolerance after linking [mm/frame]",
                                     json_schema_extra={**_VFC, "row": "tol"},
-                                    description="After linking, a link is dropped when it differs from its "
-                                                "neighbours by more than 3 MADs, and never below this.")
+                                    description="After linking, a link is dropped when its motion differs from "
+                                                "its neighbours' by more than 3 times their spread, and never for "
+                                                "less than this.")
     vfc_bootstrap: bool = Field(False, title="Start velocities from neighbours",
                                 json_schema_extra={**_VFC, "row": "opt"},
-                                description="Estimate the velocity of the tracks that start in the first frame "
-                                            "from their neighbourhood.")
+                                description="Give the tracks that start in the first frame the velocity of their "
+                                            "neighbourhood, so their first links are predicted too. Helps short "
+                                            "recordings and fast flows.")
     vfc_affine: bool = Field(False, title="Fit the local velocity gradient",
                              json_schema_extra={**_VFC, "row": "opt"},
-                             description="Compare with an affine fit of the neighbours' motion (zero "
-                                         "divergence) instead of their median; better in shear or rotation.")
+                             description="Compare with a fit of the neighbours' motion that includes rotation and "
+                                         "shear (no volume change) instead of their median. Better in vortices "
+                                         "and shear layers; needs 6 neighbours.")
 
 
 class Tracking:

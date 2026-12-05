@@ -59,7 +59,8 @@ where its other parameters are:
 Under the picker, a few lines say what the chosen method does, and below them
 its own options appear (only the chosen method's). Every option has a tooltip;
 a value outside what the method accepts keeps the dialog open with a message
-naming the option. The list is the built-ins, then plugins installed as
+naming the option ([GUI parameters guide](../gui-parameters-guide.md) says
+which to choose). The list is the built-ins, then plugins installed as
 packages, then the files in the experiment's `plugins/` folder, rescanned each
 time the dialog opens. OK saves the choice and the options into the YAML; Run
 reads them from the YAML, exactly as a batch run does.

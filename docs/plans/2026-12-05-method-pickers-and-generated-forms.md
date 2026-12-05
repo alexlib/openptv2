@@ -146,3 +146,27 @@ them (such a YAML cannot run: the keys are required).
   carry no bounds: `test_data/parameters.yaml` has `dacc: -2.0`).
 - Run: a bad value in the YAML stops a batch run with the key named.
 - Screenshot of both dialogs rendered off-screen, checked by eye.
+
+## Follow-up: help for choosing (2026-12-05)
+
+Asked after a first GUI test: "so many parameters that even I do not know how to choose them".
+
+- **A tip on every field.** Main parameters: `openptv2.gui.parameter_tips.MAIN_TIPS` (what it does,
+  when to change it, the YAML key), attached as trait `tooltip` metadata. Generated forms: the
+  declared description plus the default, the bounds and the YAML key. Descriptions now say when to
+  change an option, not only what it is, with the measured advice of docs/trackers.md and
+  docs/tracking_parameters_guide.md (no new advice invented).
+- **Which limits the chosen tracker uses**, under the search box (`TRACKER_LIMITS_NOTES`): two_phase
+  only the largest bound; fast_3d the six bounds, turn and velocity change only with its switch;
+  trackcorr all eight.
+- **Suggest from my data** (Tracking parameters): `tracking_advice.describe_store` + `advise` on the
+  YAML's store after a sequence run; sets the tracker and the shared-blob correction, and the
+  shared-blob pass (`ptv.shared_pass`) on OK; prints the reasons, the typical step (search box
+  about 3 steps) and a warning below 20 frames.
+- **docs/gui-parameters-guide.md**: the order of work, which method and tracker, what else to set
+  per tracker, overlapping particles (when, by the shared-blob flag; what each option brings and
+  costs), spatial consensus, splitter cameras; screenshots from `scripts/gui_screenshots.py`
+  (off-screen). **docs/gui-parameter-reference.md** is generated from the hover texts
+  (`scripts/gui_reference.py`); a test fails when it is out of date, and another when a Main
+  parameters field has no tip or a declared option no description.
+- Not yet: Calibration parameters has no tips.

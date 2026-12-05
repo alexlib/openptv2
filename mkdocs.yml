@@ -98,6 +98,8 @@ nav:
     - Parameter Management: tutorials/parameters.md
     - Getting Started with the Spatial Consensus (VFC): tutorials/vfc_getting_started.md
   - User Guides:
+    - Choosing the Parameters in the GUI: gui-parameters-guide.md
+    - GUI Parameter Reference: gui-parameter-reference.md
     - Zarr & HDF5 Storage: zarr-hdf5-storage.md
     - Tracking Pipeline & Results: tracking_guide.md
     - Tracking Parameters (what to measure, how to set): tracking_parameters_guide.md

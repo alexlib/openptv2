@@ -8,6 +8,7 @@ specs; no plugin changes. docs/plans/2026-12-05-method-pickers-and-generated-for
 
 from __future__ import annotations
 
+import textwrap
 from typing import Any, Mapping
 
 from traits.api import Bool, Enum, Float, HasTraits, Int, Str, TraitError
@@ -16,16 +17,29 @@ from traitsui.api import EnumEditor, Group, HGroup, Item, Label, Tabbed, VGroup,
 from openptv2.plugins.params import FieldSpec, field_specs, problems
 
 
+def _tooltip(spec: FieldSpec) -> str:
+    """The hover text: the description, the default, the bounds and the YAML key, wrapped."""
+    parts = [spec.help or spec.label]
+    shown = spec.show(spec.default)
+    parts.append(f"Default: {shown}" + (" (off)" if spec.none_as is not None else "") + ".")
+    low = "" if spec.minimum is None else f"{'>' if spec.exclusive_minimum else '>='} {spec.minimum:g}"
+    high = "" if spec.maximum is None else f"{'<' if spec.exclusive_maximum else '<='} {spec.maximum:g}"
+    if low or high:
+        parts.append("Allowed: " + ", ".join(p for p in (low, high) if p) + ".")
+    return "\n".join(textwrap.fill(p, 70) for p in parts) + f"\n[YAML key: {spec.name}]"
+
+
 def _trait(spec: FieldSpec) -> Any:
+    tip = {"tooltip": _tooltip(spec)}
     if spec.kind == "bool":
-        return Bool(bool(spec.default))
+        return Bool(bool(spec.default), **tip)
     if spec.kind == "int":
-        return Int()
+        return Int(**tip)
     if spec.kind == "float":
-        return Float()
+        return Float(**tip)
     if spec.kind == "choice":
-        return Enum(*[value for value, _ in spec.choices])
-    return Str()
+        return Enum(*[value for value, _ in spec.choices], **tip)
+    return Str(**tip)
 
 
 class ParamsForm(HasTraits):
@@ -79,7 +93,7 @@ class ParamsForm(HasTraits):
                 self._set_shown(spec, values[spec.name])
 
     def _item(self, spec: FieldSpec) -> Item:
-        kwargs: dict[str, Any] = {"label": spec.label, "tooltip": spec.help or spec.label}
+        kwargs: dict[str, Any] = {"label": spec.label, "tooltip": _tooltip(spec)}
         if spec.kind == "choice":
             kwargs["editor"] = EnumEditor(values={
                 value: f"{i:02d}:{label}" for i, (value, label) in enumerate(spec.choices)

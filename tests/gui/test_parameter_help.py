@@ -1,0 +1,132 @@
+"""Every parameter field explains itself, and the reference page says what the GUI says.
+
+docs/gui-parameters-guide.md, docs/gui-parameter-reference.md: a hover tip on every field
+(what it does, when to change it), a note on which search-box limits the chosen tracker
+uses, and "Suggest from my data" for the tracker and the overlapping-particle options.
+"""
+
+import contextlib
+import importlib.util
+import io
+import shutil
+import warnings
+from pathlib import Path
+
+import pytest
+import yaml
+
+pytest.importorskip("traitsui")
+
+from traitsui.api import Group, Item  # noqa: E402
+
+from openptv2.config.experiment import Experiment  # noqa: E402
+from openptv2.config.parameter_manager import ParameterManager  # noqa: E402
+from openptv2.gui.parameter_gui import Main_Params, TrackHandler, Tracking_Params  # noqa: E402
+from openptv2.gui.parameter_tips import MAIN_TABS, MAIN_TIPS  # noqa: E402
+from openptv2.gui.params_form import ParamsForm  # noqa: E402
+from openptv2.plugins.loader import sequence_methods, tracking_methods  # noqa: E402
+from openptv2.plugins.params import field_specs  # noqa: E402
+from openptv2.tracking_setup import TRACKER_LIMITS_NOTES, TRACKERS, TrackingLimits  # noqa: E402
+
+pytestmark = pytest.mark.ci
+
+ROOT = Path(__file__).resolve().parents[2]
+CAVITY = ROOT / "test_data" / "test_cavity_small"
+
+
+def _items(group) -> list[str]:
+    names = []
+    for part in group.content:
+        if isinstance(part, Item):
+            names.append(part.name)
+        elif isinstance(part, Group):
+            names.extend(_items(part))
+    return names
+
+
+def test_every_field_of_main_parameters_has_a_tip():
+    view = Main_Params.class_trait_view("Main_Params_View")
+    shown = {n for n in _items(view.content) if n and not n.startswith("sequence_")}
+    assert shown == set(MAIN_TIPS), f"no tip: {shown - set(MAIN_TIPS)}; tip for a field not shown: {set(MAIN_TIPS) - shown}"
+    assert {n for names in MAIN_TABS.values() for n in names} == set(MAIN_TIPS)
+    traits = Main_Params.class_traits()
+    for name, (key, _text) in MAIN_TIPS.items():
+        assert f"[YAML: {key}]" in " ".join(traits[name].tooltip.split()), name
+
+
+def _all_models():
+    models = [("search box", TrackingLimits)]
+    models += [(n, m.model) for n, m in tracking_methods(None).items() if m.model is not None]
+    models += [(n, m.model) for n, m in sequence_methods(None).items() if m.model is not None]
+    return models
+
+
+@pytest.mark.parametrize("name, model", _all_models(), ids=lambda v: v if isinstance(v, str) else "")
+def test_every_declared_option_has_a_label_and_a_description(name, model):
+    for spec in field_specs(model):
+        assert spec.label != spec.name, f"{name}.{spec.name}: no title"
+        assert len(spec.help) > 20, f"{name}.{spec.name}: no description"
+
+
+def test_the_hover_text_of_an_option_gives_its_default_bounds_and_key():
+    from openptv2.plugins.two_phase_tracking import TwoPhaseParams
+
+    form = ParamsForm(TwoPhaseParams)
+    tip = form.trait("vfc_radius").tooltip
+    assert "Default: 10.0." in tip and "Allowed: > 0." in tip and "[YAML key: vfc_radius]" in tip
+    assert "Default: 0.0 (off)." in form.trait("vfc_gate").tooltip
+
+
+def test_each_tracker_says_which_limits_it_uses(tmp_path):
+    exp = _experiment(tmp_path)
+    dialog = Tracking_Params(exp)
+    for tracker in TRACKERS:
+        dialog.tracker = tracker
+        assert " ".join(dialog.limits_note.split()) == TRACKER_LIMITS_NOTES[tracker]
+
+
+def test_the_reference_page_is_up_to_date():
+    spec = importlib.util.spec_from_file_location("gui_reference", ROOT / "scripts" / "gui_reference.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.main(["--check"]) == 0, "run: uv run python scripts/gui_reference.py"
+
+
+def _experiment(tmp_path: Path, sequence: bool = False) -> Experiment:
+    if not CAVITY.exists():
+        pytest.skip("test_cavity_small not found")
+    work = tmp_path / "cavity"
+    for part in ("cal", "img", "parameters"):
+        shutil.copytree(CAVITY / part, work / part)
+    shutil.copy(CAVITY / "parameters_Run1.yaml", work / "parameters_Run1.yaml")
+    y = work / "parameters_Run1.yaml"
+    if sequence:
+        from openptv2.batch.pyptv_batch import run_batch
+
+        with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            warnings.simplefilter("ignore")
+            run_batch(y, 10000, 10004, mode="sequence")
+    pm = ParameterManager()
+    pm.from_yaml(y)
+    return Experiment(pm=pm)
+
+
+def test_suggest_needs_the_sequence_results_first(tmp_path):
+    dialog = Tracking_Params(_experiment(tmp_path))
+    assert dialog.suggest_from_data().startswith("Run the sequence step first")
+
+
+def test_suggest_measures_the_points_and_fills_the_dialog(tmp_path, monkeypatch):
+    exp = _experiment(tmp_path, sequence=True)
+    monkeypatch.chdir(Path(exp.pm.yaml_path).parent)
+    dialog = Tracking_Params(exp)
+    dialog.tracker = "trackcorr"
+    text = dialog.suggest_from_data()
+    assert "shared-blob flag" in text and "Typical step" in text and "Measured on 5 frames only" in text
+    # test_cavity_small: noisy, about half the points in shared blobs -> two_phase with both extras
+    assert dialog.tracker == "two_phase" and dialog.options.shared_correction is True
+    TrackHandler().closed(type("Info", (), {"object": dialog})(), True)
+    saved = yaml.safe_load(Path(exp.pm.yaml_path).read_text())
+    assert saved["track"]["tracker"] == "two_phase" and saved["track"]["shared_correction"] is True
+    assert saved["ptv"]["shared_pass"] is True
