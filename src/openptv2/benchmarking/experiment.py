@@ -103,9 +103,11 @@ def write_experiment(
         "num_cams": num_cams,
         "plugins": {
             "available_tracking": ["default"],
-            "available_sequence": ["default"],
+            "available_detection": ["default"],
+            "available_correspondence": ["default"],
             "selected_tracking": "default",
-            "selected_sequence": "default",
+            "selected_detection": "default",
+            "selected_correspondence": "default",
         },
         "cal_ori": {
             "chfield": 0,
@@ -144,8 +146,6 @@ def write_experiment(
         },
         "dumbbell": {
             "dumbbell_eps": 3.0,
-            "dumbbell_gradient_descent": 0.05,
-            "dumbbell_niter": 500,
             "dumbbell_penalty_weight": 1.0,
             "dumbbell_scale": 25.0,
             "dumbbell_step": 1,
@@ -164,7 +164,6 @@ def write_experiment(
             "k3": 0,
             "p1": 0,
             "p2": 0,
-            "pnfo": 0,
             "scale": 0,
             "shear": 0,
             "xh": 0,
@@ -224,7 +223,6 @@ def write_experiment(
             "flagNewParticles": True,
         },
         "masking": {"mask_flag": False, "mask_base_name": ""},
-        "unsharp_mask": {"flag": False, "size": 3, "strength": 1.0},
     }
 
     yaml_path = out_dir / "parameters_Run1.yaml"

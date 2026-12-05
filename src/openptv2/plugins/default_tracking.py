@@ -9,7 +9,55 @@ Both take ``direction`` (forward | both) and ``postprocess`` from the one tracke
 
 from typing import Any
 
+from pydantic import BaseModel, Field
+from pydantic.json_schema import JsonDict
+
 from openptv2.tracking_setup import tracking_setup_for
+
+_LINK: JsonDict = {"group": "Linking"}
+_CORR: JsonDict = {"group": "Corrective pass"}
+
+
+class _CorrectiveParams(BaseModel):
+    """The ``track`` keys trackcorr and fast_3d share."""
+
+    postprocess: bool = Field(True, title="Post-process", json_schema_extra=_LINK,
+                              description="After linking, keep a link only if it is found from both ends "
+                                          "(reciprocity) and bridge short gaps. Keep it on; switch off only to "
+                                          "compare with raw links.")
+    corrective_passes: int = Field(0, ge=0, title="Corrective passes (0 = off)", json_schema_extra=_CORR,
+                                   description="After tracking, extend tracks into detections the sequence step "
+                                               "left unused: each track end is predicted into the next frame and "
+                                               "free blobs there are matched again. Longer tracks; 1 pass is "
+                                               "usually enough. Needs the run store (not ASCII files).")
+    corrective_release_ghosts: bool = Field(True, title="Release ghosts", json_schema_extra=_CORR,
+                                            description="Blobs used only by points no track accepted (mostly "
+                                                        "ghosts) count as free, so a track can take them.")
+    corrective_forward: bool = Field(True, title="Extend track ends too", json_schema_extra=_CORR,
+                                     description="Extend tracks forward from where they end, not only backward "
+                                                 "from where they start.")
+
+
+class TrackcorrParams(_CorrectiveParams):
+    """The ``track`` keys of trackcorr (docs/trackers.md)."""
+
+    flagNewParticles: bool = Field(True, title="Add particles", json_schema_extra=_LINK,
+                                   description="Where a track's prediction finds unused detections in the images "
+                                               "but no 3D point, add a new point there. Part of the legacy "
+                                               "algorithm; keep on to reproduce old OpenPTV results.")
+
+
+class Fast3DParams(_CorrectiveParams):
+    """The ``track`` keys of fast_3d (docs/trackers.md)."""
+
+    epi_weight: float = Field(0.0, ge=0, title="Epipolar penalty (0 = off)", json_schema_extra=_LINK,
+                              description="Add a penalty for links whose points disagree with the camera images "
+                                          "(the old 'hybrid' tracker: 1). Measured effect is tiny; keep 0.")
+    accel_gate: bool = Field(False, title="Limit by largest turn and velocity change", json_schema_extra=_LINK,
+                             description="Also refuse links beyond the largest turn and velocity change of the "
+                                         "search box. Off: only the six displacement bounds limit the links. "
+                                         "Switch on with a loose velocity change taken from a first run; a "
+                                         "tight one loses true links.")
 
 
 def _report(stats: dict) -> None:
@@ -23,6 +71,9 @@ class Tracking:
     """Connection to the ptv module is given via ``self.ptv`` and connection
     to the active experiment via ``self.exp``, both injected by the loader.
     """
+
+    params_section = "track"
+    Params = {"trackcorr": TrackcorrParams, "fast_3d": Fast3DParams}
 
     def __init__(self, ptv=None, exp=None):
         self.ptv = ptv

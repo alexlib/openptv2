@@ -123,7 +123,6 @@ def temp_experiment():
             },
             "examine": {"Examine_Flag": False, "Combine_Flag": False},
             "orient": {
-                "pnfo": 10,
                 "cc": 1,
                 "xh": 1,
                 "yh": 1,
@@ -145,10 +144,8 @@ def temp_experiment():
             "dumbbell": {
                 "dumbbell_eps": 0.1,
                 "dumbbell_scale": 1.0,
-                "dumbbell_gradient_descent": 0.1,
                 "dumbbell_penalty_weight": 1.0,
                 "dumbbell_step": 1,
-                "dumbbell_niter": 100,
                 "dumbbell_fixed_camera": -1,
             },
         }
@@ -214,7 +211,6 @@ def test_calib_params_binding(temp_experiment):
     assert calib_params.h_image_size == 1280
     assert calib_params.v_image_size == 1024
     assert calib_params.dumbbell_eps == 0.1
-    assert calib_params.dumbbell_niter == 100
 
     # Modify values
     calib_params.h_image_size = 1920
@@ -238,13 +234,13 @@ def test_tracking_params_binding(temp_experiment):
     track_params = Tracking_Params(exp)
 
     # Verify attributes initialized correctly
-    assert track_params.dvxmin == -10.0
-    assert track_params.dvxmax == 10.0
-    assert track_params.angle == 45.0
+    assert track_params.limits.dvxmin == -10.0
+    assert track_params.limits.dvxmax == 10.0
+    assert track_params.limits.angle == 45.0
 
     # Modify values
-    track_params.dvxmin = -5.0
-    track_params.angle = 30.0
+    track_params.limits.dvxmin = -5.0
+    track_params.limits.angle = 30.0
 
     # Trigger TrackHandler.closed simulating clicking OK
     handler = TrackHandler()
@@ -300,12 +296,10 @@ def test_calib_params_accepts_float_int_values(temp_experiment):
     exp.pm.parameters["ptv"]["imx"] = 1280.0
     exp.pm.parameters["detect_plate"]["gvth_1"] = 100.0
     exp.pm.parameters["dumbbell"]["dumbbell_step"] = 10.0
-    exp.pm.parameters["dumbbell"]["dumbbell_niter"] = 100.0
     cp = Calib_Params(exp)
     assert cp.h_image_size == 1280
     assert cp.grey_value_treshold_1 == 100
     assert cp.dumbbell_step == 10
-    assert cp.dumbbell_niter == 100
 
 
 def _yaml_of(exp):
@@ -314,15 +308,17 @@ def _yaml_of(exp):
     return yaml.safe_load(Path(exp.active_params.yaml_path).read_text())
 
 
-def test_calib_params_sortgrid_radius_defaults_to_five_when_missing_or_zero(temp_experiment):
-    """No ``sortgrid`` section, or radius 0: the dialog shows 5, the fallback of the Sortgrid button."""
+def test_calib_params_sortgrid_radius_defaults_to_the_default_when_missing_or_zero(temp_experiment):
+    """No ``sortgrid`` section, or radius 0: the dialog shows the one default (10), which the Sortgrid button uses too."""
+    from openptv2.config.parameter_models import DEFAULT_SORTGRID_RADIUS
+
     exp = temp_experiment
     assert "sortgrid" not in exp.pm.parameters
-    assert Calib_Params(exp).sortgrid_radius == 5
+    assert Calib_Params(exp).sortgrid_radius == DEFAULT_SORTGRID_RADIUS == 10
     exp.pm.parameters["sortgrid"] = {"radius": 0}
-    assert Calib_Params(exp).sortgrid_radius == 5
+    assert Calib_Params(exp).sortgrid_radius == DEFAULT_SORTGRID_RADIUS
     exp.pm.parameters["sortgrid"] = {}
-    assert Calib_Params(exp).sortgrid_radius == 5
+    assert Calib_Params(exp).sortgrid_radius == DEFAULT_SORTGRID_RADIUS
 
 
 def test_calib_params_sortgrid_radius_is_read_from_the_parameters(temp_experiment):

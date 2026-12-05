@@ -27,6 +27,10 @@ import time
 from pathlib import Path
 from typing import Any, Union
 
+import yaml
+
+from openptv2.config.parameter_models import detection_for_old_sequence, stage_selection
+
 
 class ProcessingError(Exception):
     """Custom exception for PyPTV batch processing errors."""
@@ -79,19 +83,45 @@ def validate_experiment_setup(yaml_file: Path) -> Path:
     return exp_path
 
 
-def resolve_selected_plugins(pm, sequence_plugin=None, tracking_plugin=None):
-    """Resolve plugin names: explicit argument wins, else the YAML
-    ``plugins.selected_*`` selection saved by the GUI, else "default".
+def resolve_selected_plugins(pm, detection=None, correspondence=None, tracking=None):
+    """Resolve plugin names: an explicit argument wins, else the YAML ``plugins.selected_*``
+    selection saved by the GUI, else "default". Returns (detection, correspondence, tracking).
 
     This is what makes a GUI-tuned YAML self-contained: running the batch
     with no plugin flags reproduces the GUI's plugin selection.
     """
-    plugins_params = pm.parameters.get("plugins") or {}
-    if sequence_plugin is None:
-        sequence_plugin = plugins_params.get("selected_sequence") or "default"
-    if tracking_plugin is None:
-        tracking_plugin = plugins_params.get("selected_tracking") or "default"
-    return sequence_plugin, tracking_plugin
+    if detection is None or correspondence is None:
+        selected = stage_selection(pm.parameters)
+        detection, correspondence = detection or selected[0], correspondence or selected[1]
+    if tracking is None:
+        tracking = (pm.parameters.get("plugins") or {}).get("selected_tracking") or "default"
+    return detection, correspondence, tracking
+
+
+def sequence_steps(mode: str) -> list[str]:
+    """The stages a batch mode runs."""
+    return list(MODES[mode])
+
+
+#: batch --mode -> the stages it runs
+MODES = {
+    "both": ("detection", "correspondence", "tracking"),
+    "sequence": ("detection", "correspondence"),
+    "detect": ("detection",),
+    "match": ("correspondence",),
+    "tracking": ("tracking",),
+}
+
+
+def old_sequence_option(name: str | None, detection: str | None, yaml_file: Path) -> str | None:
+    """The detection method an old ``--sequence-plugin`` name meant."""
+    if name is None:
+        return detection
+    parameters = yaml.safe_load(Path(yaml_file).read_text()) or {}
+    meant = detection_for_old_sequence(name, parameters)
+    if detection not in (None, meant):
+        raise ProcessingError(f"--sequence-plugin {name} means --detection {meant}, but --detection {detection} was given")
+    return meant
 
 
 class ProcessingExperiment:
@@ -153,6 +183,15 @@ def _warn_if_tracking_poorly_conditioned(
     return
 
 
+def add_stage_arguments(parser: Any) -> None:
+    parser.add_argument("--detection", default=None,
+                        help="Detection method. Default: plugins.selected_detection of the YAML.")
+    parser.add_argument("--correspondence", default=None,
+                        help="Correspondence method. Default: plugins.selected_correspondence of the YAML.")
+    parser.add_argument("--sequence-plugin", default=None,
+                        help="Old combined sequence name, translated to --detection.")
+
+
 def run_batch(
     yaml_file: Union[str, Path],
     seq_first: int,
@@ -163,6 +202,8 @@ def run_batch(
     tracking_plugin: str | None = None,
     output: str | None = None,
     track_overrides: dict | None = None,
+    detection_plugin: str | None = None,
+    correspondence_plugin: str | None = None,
 ) -> None:
     """Run batch processing for a sequence of frames.
 
@@ -172,14 +213,23 @@ def run_batch(
         yaml_file: Path to the YAML parameter file
         track3d: Whether to use 3D segment tracking (only affects the
             "default" tracking plugin; see openptv2.plugins.default_tracking)
-        sequence_plugin: Sequence plugin name; None (default) uses the
-            YAML ``plugins.selected_sequence`` selection
+        detection_plugin: Detection method; None (default) uses the YAML
+            ``plugins.selected_detection`` selection
+        correspondence_plugin: Correspondence method; None uses the YAML
+            ``plugins.selected_correspondence`` selection
+        sequence_plugin: An old combined sequence name, translated to its detection method
         tracking_plugin: Tracking plugin name; None (default) uses the
             YAML ``plugins.selected_tracking`` selection
-        output: Output zarr store name under res/ (e.g. "run_two_phase.zarr").
-            None (default) uses "run.zarr".
-        track_overrides: ``direction`` / ``holistic_rounds`` that win over the YAML's
-            ``track`` section (command line ``--direction``, ``--holistic-rounds``).
+        output: The output store (``output.store``): a bare name such as
+            "run_two_phase.zarr" goes under res/, a path is relative to the
+            YAML's folder. None (default): the YAML's.
+        track_overrides: ``direction`` / ``holistic_rounds`` / ... ``track`` keys
+            (command line ``--direction``, ``--holistic-rounds``, ...).
+
+    Every value given here that differs from the YAML is written into the YAML
+    before the run (``openptv2.config.overrides``), so the file describes the
+    results it last produced; the run log keeps the old values. ``track3d``
+    means ``tracking_plugin="fast_3d"``.
 
     Raises:
         ProcessingError: If processing fails
@@ -198,65 +248,54 @@ def run_batch(
         # Change to experiment directory
         os.chdir(exp_path)
 
+        if mode not in MODES:
+            raise ProcessingError(f"Unknown mode: {mode}. Use one of {', '.join(MODES)}.")
+        detection_plugin = old_sequence_option(sequence_plugin, detection_plugin, yaml_path)
+        if track3d:
+            if tracking_plugin not in (None, "default", "fast_3d"):
+                raise ProcessingError(
+                    f"--track3d means --tracker fast_3d, but --tracker {tracking_plugin} was given"
+                )
+            print("--track3d means --tracker fast_3d")
+            tracking_plugin = "fast_3d"
+
+        from openptv2.config.overrides import write_overrides
+
+        overrides = write_overrides(
+            yaml_path,
+            tracker=tracking_plugin,
+            detection_plugin=detection_plugin,
+            correspondence_plugin=correspondence_plugin,
+            output=output,
+            first=seq_first,
+            last=seq_last,
+            track=track_overrides,
+        )
+        for key, change in overrides.changes.items():
+            print(f"YAML {yaml_path.name}: {key}: {change['old']!r} -> {change['new']!r}")
+        for note in overrides.notes:
+            print(f"Note: {note}")
+
         proc_exp = build_processing_experiment(yaml_path, seq_first, seq_last)
 
-        sequence_plugin, tracking_plugin = resolve_selected_plugins(
-            proc_exp.pm, sequence_plugin, tracking_plugin
-        )
+        names = dict(zip(("detection", "correspondence", "tracking"), resolve_selected_plugins(
+            proc_exp.pm, detection_plugin, correspondence_plugin, tracking_plugin)))
+        steps = sequence_steps(mode)
+        from openptv2.pipeline.run_log import logged_run
+        from openptv2.storage.run_store import store_target
 
-        if track3d:
-            proc_exp.track3d = True
-        if track_overrides:
-            proc_exp.pm.parameters.setdefault("track", {}).update(track_overrides)
-
-        # default_naming (res/rt_is, res/ptv_is, res/added) is relative to
-        # cwd and used by every sequence/tracking plugin, so the output
-        # directory must exist before any of them run.
-        Path("res").mkdir(exist_ok=True)
-
-        from openptv2.plugins import run_sequence_plugin, run_tracking_plugin
-
-        plugins_dir = exp_path / "plugins"
-        if mode not in ("both", "sequence", "tracking"):
-            raise ProcessingError(
-                f"Unknown mode: {mode}. Use 'both', 'sequence', or 'tracking'."
-            )
-        if mode in ("both", "sequence"):
-            print(f"Running sequence plugin: {sequence_plugin}")
-            run_sequence_plugin(sequence_plugin, proc_exp, plugins_dir)
-        if mode in ("both", "tracking"):
-            print(f"Running tracking plugin: {tracking_plugin}")
-            run_tracking_plugin(tracking_plugin, proc_exp, plugins_dir)
-
-            # Seal: walk linkage -> trajectories/ cache
-            try:
-                from openptv2.storage import RunStore
-                from openptv2.storage.seal import seal
-
-                zarr_path = Path.cwd() / "res" / "run.zarr"
-                if zarr_path.exists():
-                    store = RunStore(zarr_path, mode="a")
-                    # Read min_length from YAML tracking params
-                    _track_cfg = proc_exp.pm.parameters.get(
-                        "tracking", proc_exp.pm.parameters.get("track", {})
-                    )
-                    _min_length = int(_track_cfg.get("min_trajectory_length", 5))
-                    info = seal(store, min_length=_min_length)
-                    print(f"Sealed: {info}")
-            except Exception as exc:
-                print(f"Warning: seal failed: {exc}")
-
-        # If --output specified, copy result to output path
-        if output:
-            import shutil
-
-            _zarr_default = Path("res") / "run.zarr"
-            output_path = Path("res") / output
-            if _zarr_default.exists():
-                if output_path.exists():
-                    shutil.rmtree(output_path)
-                shutil.copytree(_zarr_default, output_path)
-                print(f"Output copied to: {output_path}")
+        with logged_run(
+            yaml_path,
+            source="batch",
+            steps=steps,
+            params=proc_exp.pm.parameters,
+            frames=(seq_first, seq_last),
+            plugins={stage: names[stage] for stage in steps},
+            store=store_target(yaml_path),
+            execution={"mode": mode},
+            overrides=overrides,
+        ):
+            _run_steps(proc_exp, yaml_path, exp_path, steps, names)
 
         print("Batch processing completed successfully")
 
@@ -270,6 +309,50 @@ def run_batch(
         os.chdir(original_cwd)
 
 
+def _run_steps(
+    proc_exp: Any,
+    yaml_path: Path,
+    exp_path: Path,
+    steps: list[str],
+    names: dict[str, str],
+) -> None:
+    """The steps of one batch run, in the experiment folder."""
+    # default_naming (res/rt_is, res/ptv_is, res/added) is relative to
+    # cwd and used by every sequence/tracking plugin, so the output
+    # directory must exist before any of them run.
+    Path("res").mkdir(exist_ok=True)
+
+    from openptv2.plugins import run_stage_plugin, run_tracking_plugin
+
+    plugins_dir = exp_path / "plugins"
+    for stage in steps:
+        if stage != "tracking":
+            print(f"Running {stage} plugin: {names[stage]}")
+            run_stage_plugin(stage, names[stage], proc_exp, plugins_dir)
+    if "tracking" in steps:
+        print(f"Running tracking plugin: {names['tracking']}")
+        run_tracking_plugin(names["tracking"], proc_exp, plugins_dir)
+
+        # Seal: walk linkage -> trajectories/ cache
+        try:
+            from openptv2.storage import RunStore, find_existing_store
+            from openptv2.storage.seal import seal
+
+            zarr_path = find_existing_store(yaml_path)  # the YAML's output.store
+            if zarr_path is not None:
+                store = RunStore(zarr_path, mode="a")
+                # Read min_length from YAML tracking params
+                _track_cfg = proc_exp.pm.parameters.get(
+                    "tracking", proc_exp.pm.parameters.get("track", {})
+                )
+                _min_length = int(_track_cfg.get("min_trajectory_length", 5))
+                info = seal(store, min_length=_min_length)
+                print(f"Sealed: {info}")
+        except Exception as exc:
+            print(f"Warning: seal failed: {exc}")
+
+
+
 def main(
     yaml_file: Union[str, Path],
     first: Union[str, int],
@@ -281,6 +364,8 @@ def main(
     tracking_plugin: str | None = None,
     output: str | None = None,
     track_overrides: dict | None = None,
+    detection_plugin: str | None = None,
+    correspondence_plugin: str | None = None,
 ) -> None:
     """Run PyPTV batch processing.
 
@@ -289,10 +374,10 @@ def main(
         first: First frame number in the sequence
         last: Last frame number in the sequence
         repetitions: Number of times to repeat the processing (default: 1)
-        mode: Which steps to run: both (default), sequence, or tracking
+        mode: Which steps to run (``MODES``)
         track3d: Whether to use 3D segment tracking
-        sequence_plugin: Sequence plugin name; None uses the YAML
-            ``plugins.selected_sequence`` selection
+        detection_plugin, correspondence_plugin: None uses the YAML selection
+        sequence_plugin: an old combined sequence name, translated to its detection method
         tracking_plugin: Tracking plugin name; None uses the YAML
             ``plugins.selected_tracking`` selection
 
@@ -348,6 +433,8 @@ def main(
                 tracking_plugin=tracking_plugin,
                 output=output,
                 track_overrides=track_overrides,
+                detection_plugin=detection_plugin,
+                correspondence_plugin=correspondence_plugin,
             )
         elapsed_time = time.time() - start_time
         print(f"Total processing time: {elapsed_time:.2f} seconds")
@@ -362,12 +449,12 @@ def main(
 
 def parse_command_line_args(
     args_list: Any = None,
-) -> tuple[Path, int, int, str, bool, str, str, str | None]:
+) -> tuple[Path, int, int, str, bool, str | None, str | None, str | None, str | None]:
     """Parse and validate command line arguments.
 
     Returns:
         Tuple of (yaml_file_path, first_frame, last_frame, mode, track3d,
-        sequence_plugin, tracking_plugin)
+        detection, correspondence, tracking_plugin, output)
 
     Raises:
         ValueError: If arguments are invalid
@@ -403,23 +490,16 @@ def parse_command_line_args(
     )
     parser.add_argument(
         "--mode",
-        choices=["both", "sequence", "tracking"],
+        choices=list(MODES),
         default="both",
-        help="Which steps to run: both (default), sequence, or tracking",
+        help="Which steps to run: both (default: all), sequence (detect and match), detect, match or tracking",
     )
     parser.add_argument(
         "--track3d",
         action="store_true",
         help="Use 3D segment tracking instead of standard tracking",
     )
-    parser.add_argument(
-        "--sequence-plugin",
-        default=None,
-        help=(
-            "Sequence plugin name. Default: the plugins.selected_sequence "
-            "saved in the YAML (falling back to the core pipeline)."
-        ),
-    )
+    add_stage_arguments(parser)
     from openptv2.tracking_setup import add_tracker_arguments
 
     add_tracker_arguments(parser)    # --tracker, --direction, --holistic-rounds (docs/trackers.md)
@@ -428,8 +508,9 @@ def parse_command_line_args(
         "-o",
         default=None,
         help=(
-            "Output zarr store path (relative to experiment dir). "
-            "Default: res/run.zarr. Use this to avoid overwriting existing results."
+            "Output store, written into the YAML as output.store: a bare name "
+            "(run_b.zarr) goes under res/, a path is relative to the YAML's "
+            "folder. Default: the YAML's output.store (res/run.zarr)."
         ),
     )
     parser.add_argument(
@@ -469,7 +550,7 @@ def parse_command_line_args(
     else:
         yaml_file = yaml_path
 
-    from openptv2.gui.parameter_manager import ParameterManager
+    from openptv2.config.parameter_manager import ParameterManager
 
     pm = ParameterManager()
     pm.from_yaml(yaml_file)
@@ -488,7 +569,8 @@ def parse_command_line_args(
 
     mode = args.mode
     track3d = args.track3d
-    sequence_plugin = args.sequence_plugin
+    detection = old_sequence_option(args.sequence_plugin, args.detection, yaml_file)
+    correspondence = args.correspondence
     tracking_plugin = args.tracking_plugin
     output = args.output
 
@@ -498,7 +580,8 @@ def parse_command_line_args(
         last_frame,
         mode,
         track3d,
-        sequence_plugin,
+        detection,
+        correspondence,
         tracking_plugin,
         output,
     )
@@ -516,7 +599,8 @@ def main_cli() -> None:
             last_frame,
             mode,
             track3d,
-            sequence_plugin,
+            detection,
+            correspondence,
             tracking_plugin,
             output,
         ) = parse_command_line_args()
@@ -528,7 +612,8 @@ def main_cli() -> None:
             last_frame,
             mode=mode,
             track3d=track3d,
-            sequence_plugin=sequence_plugin,
+            detection_plugin=detection,
+            correspondence_plugin=correspondence,
             tracking_plugin=tracking_plugin,
             output=output,
             track_overrides=tracker_overrides_from_argv(),

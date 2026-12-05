@@ -246,7 +246,7 @@ Tracking algorithms in OpenPTV2 span a wide trade-off spectrum from high-through
 | `hybrid_deltat_3d` | Link every N-th frame first, then fill the frames between |
 | `cython_epipolar` etc. | Epipolar variants |
 
-Select via GUI **Plugins** or `plugins.selected_tracking`. Custom plugins implement `BaseTrackingPlugin` (`docs/developer_guide/custom_tracking_plugins.md`).
+Select in the GUI's **Tracking parameters** (tracker picker) or with `track.tracker` / `plugins.selected_tracking`. Custom plugins implement `BaseTrackingPlugin` (`docs/developer_guide/custom_tracking_plugins.md`).
 
 ---
 
@@ -293,10 +293,12 @@ See `C:\Users\alex\Downloads\aorta_phantom\wp1\copy_trajectories.py` and `docs/z
 2. **Batch**:
    ```bash
    uv run openptv2-batch <exp_or_yaml> <first> <last> --mode both
-   # Benchmark without overwriting:
-   uv run openptv2-batch <exp> 1 50 --mode tracking --tracking-plugin two_phase --output bench_two_phase.zarr
+   # Benchmark without overwriting res/run.zarr (writes output.store into the YAML):
+   uv run openptv2-batch <exp>/parameters_Run1.yaml 1 50 --mode both --tracking-plugin two_phase --output bench_two_phase.zarr
+   # or track another YAML from res/run.zarr's correspondences: give it input.store: res/run.zarr
+   uv run openptv2-batch <exp>/parameters_bench.yaml 1 50 --mode tracking --tracking-plugin two_phase --output bench_two_phase.zarr
    ```
-   API: `from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="tracking", output="bench.zarr")` (`src/openptv2/batch/pyptv_batch.py:264`)
+   API: `from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="both", output="bench.zarr")`
 
 ---
 

@@ -14,16 +14,18 @@ from __future__ import annotations
 import warnings
 from dataclasses import dataclass
 from itertools import chain
-from pathlib import Path
-from typing import Any, Sequence, cast
+from typing import Any, Literal, Sequence, cast
 
 import numpy as np
+from pydantic import BaseModel, Field, field_validator
+from pydantic.json_schema import JsonDict
 from scipy.optimize import linear_sum_assignment
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from openptv2.algorithms import consensus_kernels as _consensus_kernels
+from openptv2.config.parameter_models import require
 from openptv2.tracking_postprocess import confirm_link_tuples as _confirm_links
 from openptv2.tracking_postprocess import kink_statistics as _kink_statistics
 
@@ -56,6 +58,11 @@ AUTO_MAX_NEIGHBOURS = 7.0
 AUTO_MIN_KINK_RATIO = 0.5
 
 
+def _confirm_is_auto(track_cfg: dict) -> bool:
+    """``confirm_tol`` absent or "auto": the tracker picks the tolerance itself."""
+    return bool(track_cfg.get("confirm_tol", "auto") == "auto")
+
+
 def resolve_confirm_auto(track_cfg: dict) -> float | None:
     """Multiplier of the median kink for the confirmation tolerance, or None.
 
@@ -64,22 +71,34 @@ def resolve_confirm_auto(track_cfg: dict) -> float | None:
     if "confirm_auto" in track_cfg:
         raw = track_cfg["confirm_auto"]
         return None if raw is None else float(raw)
-    if "confirm_tol" in track_cfg:
+    if not _confirm_is_auto(track_cfg):
         return None
     return DEFAULT_CONFIRM_AUTO
+
+
+_BOX = ("dvxmin", "dvxmax", "dvymin", "dvymax", "dvzmin", "dvzmax")
+
+
+def search_radius(track_cfg: dict) -> float:
+    """two_phase's search radius [mm/frame]: ``track.v_max`` if set, else the largest of the
+    six displacement bounds of the search box (docs/trackers.md)."""
+    if track_cfg.get("v_max"):
+        return float(track_cfg["v_max"])
+    box = require("track", track_cfg, _BOX)
+    return max(abs(float(box[k])) for k in _BOX)
 
 
 def resolve_confirm(track_cfg: dict, v_max: float) -> tuple[float | None, bool, str]:
     """(confirm_tol, confirm_ends, note) from the ``track`` section.
 
-    Explicit ``confirm_tol`` (a number or null) always wins and keeps the old
-    ``confirm_ends`` default (False). Absent: 0.3 mm/frame with ``confirm_ends``
-    True when ``v_max`` is small, otherwise off with a note."""
-    if "confirm_tol" in track_cfg:
-        raw = track_cfg["confirm_tol"]
-        tol = None if raw is None else float(raw)
-        return tol, bool(track_cfg.get("confirm_ends", False)), ""
+    ``confirm_tol``: a number fixes the tolerance, null switches confirmation off, absent or
+    "auto": 0.3 mm/frame when ``v_max`` is small, otherwise off with a note (and the automatic
+    tolerance of :func:`resolve_confirm_auto` where the data allow it). ``confirm_ends`` is on
+    unless switched off."""
     ends = bool(track_cfg.get("confirm_ends", True))
+    if not _confirm_is_auto(track_cfg):
+        raw = track_cfg["confirm_tol"]
+        return (None if raw is None else float(raw)), ends, ""
     if v_max <= DEFAULT_CONFIRM_MAX_VMAX:
         return DEFAULT_CONFIRM_TOL, ends, ""
     return (
@@ -2112,7 +2131,7 @@ def track_store(
     re-tracks a store it built itself.
     """
     leaf_weight = float(track_cfg.get("leaf_weight", 1.0))
-    v_max = float(track_cfg.get("v_max", track_cfg.get("dvxmax", 15.5)))
+    v_max = search_radius(track_cfg)
     use_velocity = bool(track_cfg.get("use_velocity", True))
     cost_mode = str(track_cfg.get("cost_mode", "projected"))
     max_gap = int(track_cfg.get("max_gap", 2))
@@ -2311,6 +2330,128 @@ def track_store(
     return links
 
 
+_LINK: JsonDict = {"group": "Linking"}
+_GHOST: JsonDict = {"group": "Ghost points and confirmation"}
+_SHARED: JsonDict = {"group": "Overlapping particles"}
+_VFC: JsonDict = {"group": "Spatial consensus"}
+
+
+class TwoPhaseParams(BaseModel):
+    """The ``track`` keys of two_phase that the GUI shows (docs/two-phase-tracking.md,
+    docs/two-phase-spatial-consensus.md). The other keys keep working from the YAML.
+
+    The defaults are right for most data: change one only for a reason the description names."""
+
+    v_max: float | None = Field(None, ge=0, title="Search radius [mm/frame]",
+                                json_schema_extra={**_LINK, "none_as": 0.0},
+                                description="How far a particle may move between frames. 0: the largest of the six "
+                                            "displacement bounds of the search box. Set it to search a sphere "
+                                            "of another size than the box.")
+    leaf_weight: float = Field(1.0, ge=0, title="Image cost weight", json_schema_extra=_LINK,
+                               description="How much a link's score counts how well the 3D point projects onto "
+                                           "the particles in the camera images (1) against its 3D distance alone "
+                                           "(0). Keep 1 with a good calibration; lower it (0 to 0.5) when the "
+                                           "calibration is poor (large reprojection error).")
+    max_gap: int = Field(2, ge=0, title="Largest gap [steps]", json_schema_extra=_LINK,
+                         description="A track may miss this many steps and continue on its prediction; then it "
+                                     "ends. 1 = no bridging, 2 bridges one missing frame. Raise to 3 when "
+                                     "particles often drop out for a frame or two (weak light, overlaps).")
+    shared_correction: bool = Field(False, title="Correct points in shared blobs", json_schema_extra=_SHARED,
+                                    description="Where two particles overlap in a camera image (one blob for "
+                                                "two), re-estimate their points from their tracks and link again. "
+                                                "Use it when 'Suggest from my data' reports 10 % shared blobs or "
+                                                "more (dense seeding, large particles): velocity error -13 to -40 % "
+                                                "on the benchmark. About 3-4 times the tracking time; below 8 % it "
+                                                "changes nothing.")
+    holistic_rounds: int = Field(0, ge=0, title="Merged-blob rounds (0 = off)", json_schema_extra=_SHARED,
+                                 description="The full merged-blob loop: estimate each particle's own centre "
+                                             "from its track, triangulate again and re-link, this many times. "
+                                             "Slower than 'Correct points in shared blobs', which gives most of "
+                                             "its gain; try 1-2 only for crowded data after that one.")
+    vfc_mode: Literal["off", "pre", "post", "both"] = Field(
+        "off", title="Use the neighbours' motion",
+        json_schema_extra={**_VFC, "choices": {"off": "Off", "pre": "Before linking (drop candidates)",
+                                              "post": "After linking (drop links)", "both": "Both"}},
+        description="Compare each link with how the particles around it move, to remove wrong links (ghosts) in "
+                    "smooth flows. Off for most data. Start with 'After linking'; add 'Before linking' with a "
+                    "gate when many tracks still jump between particles.")
+    vfc_radius: float = Field(10.0, gt=0, title="Neighbourhood radius [mm]",
+                              json_schema_extra={**_VFC, "row": "nb"},
+                              description="How far the neighbours are taken from. A few particle spacings: "
+                                          "large enough for 3 or more neighbours, small enough that the flow is "
+                                          "nearly the same across it.")
+    vfc_min_neighbors: int = Field(3, ge=1, title="Fewest neighbours", json_schema_extra={**_VFC, "row": "nb"},
+                                   description="A point with fewer neighbours is not checked.")
+    vfc_gate: float | None = Field(None, ge=0, title="Gate before linking [mm/frame] (0 = off)",
+                                   json_schema_extra={**_VFC, "row": "tol", "none_as": 0.0},
+                                   description="Before linking, drop a candidate whose motion differs from its "
+                                               "neighbours' by more than this. Use 6-8 times the noise of the 3D "
+                                               "positions: a gate near the noise drops the right candidates too.")
+    vfc_post_min_tol: float = Field(0.5, ge=0, title="Smallest tolerance after linking [mm/frame]",
+                                    json_schema_extra={**_VFC, "row": "tol"},
+                                    description="After linking, a link is dropped when its motion differs from "
+                                                "its neighbours' by more than 3 times their spread, and never for "
+                                                "less than this.")
+    vfc_bootstrap: bool = Field(False, title="Start velocities from neighbours",
+                                json_schema_extra={**_VFC, "row": "opt"},
+                                description="Give the tracks that start in the first frame the velocity of their "
+                                            "neighbourhood, so their first links are predicted too. Helps short "
+                                            "recordings and fast flows.")
+    vfc_affine: bool = Field(False, title="Fit the local velocity gradient",
+                             json_schema_extra={**_VFC, "row": "opt"},
+                             description="Compare with a fit of the neighbours' motion that includes rotation and "
+                                         "shear (no volume change) instead of their median. Better in vortices "
+                                         "and shear layers; needs 6 neighbours.")
+    q_seed: float | None = Field(DEFAULT_Q_SEED, ge=0, le=1, title="Ghost limit to start a track",
+                                 json_schema_extra={**_GHOST, "none_as": 0.0},
+                                 description="A point more likely than this to be a ghost cannot start a "
+                                             "trajectory. 0.2 normally; 0.15 if more than 45 % of the points are "
+                                             "seen by only 3 cameras; 0.3 if fewer than 20 %. 0: off.")
+    q_young: int = Field(DEFAULT_Q_YOUNG, ge=0, title="Track length before doubtful points",
+                         json_schema_extra=_GHOST,
+                         description="A trajectory with fewer points than this cannot continue onto a doubtful "
+                                     "point. 3 normally; 6 when accuracy matters more than the number of points.")
+    q_model: Literal["rcm_blob", "rcm"] = Field(
+        cast(Literal["rcm_blob", "rcm"], DEFAULT_Q_MODEL), title="Ghost probability from",
+        json_schema_extra={**_GHOST, "choices": {"rcm_blob": "ray distance, cameras and blob brightness",
+                                                 "rcm": "ray distance and cameras only"}},
+        description="What tells a ghost from a real point. Leave out the brightness if the blobs have no "
+                    "usable brightness.")
+    confirm_tol: float | str | None = Field(
+        "auto", title="Confirmation tolerance [mm/frame]", json_schema_extra=_GHOST,
+        description="A link survives only if the next step continues within this change. auto: the tracker "
+                    "chooses (right for sparse, noisy data); 0.3 for dense or frame-skipped data; empty: no "
+                    "confirmation.")
+    confirm_ends: bool = Field(True, title="Confirm track ends", json_schema_extra=_GHOST,
+                               description="A track may not end by stepping onto a stranger. The most valuable "
+                                           "part of the confirmation: keep it on.")
+    blob_gate: float | None = Field(None, ge=0, title="Brightness change limit (0 = off)",
+                                    json_schema_extra={**_GHOST, "none_as": 0.0},
+                                    description="Refuse a link whose blob brightness changes by more than this "
+                                                "(log units). 0.5 for frame-skipped or slow-camera data (steps "
+                                                "of 0.2 mm or more); otherwise off.")
+    bwd_v_max: float | None = Field(None, ge=0, title="Backward search radius (0 = the same)",
+                                    json_schema_extra={**_LINK, "none_as": 0.0},
+                                    description="Search radius of the backward pass; a slightly wider one lets it "
+                                                "reach fast particles the forward pass missed.")
+    parallel_directions: bool = Field(False, title="Run both directions in parallel", json_schema_extra=_LINK,
+                                      description="Run the forward and backward passes in two processes: "
+                                                  "faster, the same result.")
+
+    @field_validator("confirm_tol")
+    @classmethod
+    def _tolerance(cls, value):
+        if value is None or value == "auto":
+            return value
+        try:
+            number = float(value)
+        except ValueError:
+            number = -1.0
+        if number <= 0:
+            raise ValueError('"auto", a number above 0, or empty (off)')
+        return number
+
+
 class Tracking:
     """Plugin interface for the GUI/batch pipeline.
 
@@ -2321,6 +2462,8 @@ class Tracking:
     """
 
     default_holistic_rounds = 0
+    params_section = "track"
+    Params = TwoPhaseParams
 
     q_model = DEFAULT_Q_MODEL
 
@@ -2354,10 +2497,11 @@ class Tracking:
 
         store = getattr(self.exp, "_store", None)
         if store is None:
+            from openptv2.pipeline.ptv import run_store_root
             from openptv2.storage import RunStore
             from openptv2.storage.run_store import find_existing_store
 
-            zarr_path = find_existing_store(Path.cwd())
+            zarr_path = find_existing_store(run_store_root(self.exp))  # the YAML's output.store
             if zarr_path is not None:
                 store = RunStore(zarr_path, mode="a")
             else:

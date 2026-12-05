@@ -333,9 +333,12 @@ def test_resolve_confirm_defaults_and_explicit_values():
     # absent but large v_max: off, with a note
     tol, ends, note = resolve_confirm({}, 15.5)
     assert tol is None and "confirm_tol" in note
-    # explicit number / null always wins; old confirm_ends default stays False
-    assert resolve_confirm({"confirm_tol": 0.5}, 1.0) == (0.5, False, "")
-    assert resolve_confirm({"confirm_tol": None}, 1.0) == (None, False, "")
+    # explicit number / null always wins; confirm_ends has one default, on
+    assert resolve_confirm({"confirm_tol": 0.5}, 1.0) == (0.5, True, "")
+    assert resolve_confirm({"confirm_tol": None}, 1.0) == (None, True, "")
+    assert resolve_confirm({"confirm_tol": 0.5, "confirm_ends": False}, 1.0) == (0.5, False, "")
+    # "auto" is the same as leaving it out
+    assert resolve_confirm({"confirm_tol": "auto"}, 1.0) == (0.3, True, "")
     assert resolve_confirm({"confirm_tol": 0.2, "confirm_ends": True}, 20.0) == (
         0.2,
         True,
@@ -477,4 +480,4 @@ def test_track_store_survives_a_frame_without_particles(tmp_path):
             rows[:, 0] = np.arange(len(pts))
             rows[:, 1:3] = pts[:, :2]
             store.write_targets(cam, frame, rows)
-    track_store(store, [1, 2, 3], {"dvxmax": 2.0}, None, None)
+    track_store(store, [1, 2, 3], {"v_max": 2.0}, None, None)

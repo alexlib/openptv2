@@ -36,7 +36,7 @@ SPACE = {
     "Negative": (False, True),
     "Parallel_Preprocess": (False, True),
     "Num_Workers": (0, 2),
-    "Existing_Target": (False, True),
+    "detection_method": ("default", "existing"),
     "Shared_Pass": (False, True),
     "Light_Check": (False, True),
 }
@@ -58,8 +58,7 @@ def _prepare(tmp_path: Path) -> Path:
     shutil.copytree(CAVITY / "img", work / "img")
     shutil.copytree(CAVITY / "cal", work / "cal")
     y = yaml.safe_load((CAVITY / "parameters_Run1.yaml").read_text())
-    y["plugins"] = {"selected_sequence": "default", "selected_tracking": "two_phase"}
-    y.setdefault("pft_version", {})["Existing_Target"] = 0
+    y["plugins"] = {"selected_detection": "default", "selected_tracking": "two_phase"}
     y["ptv"]["parallel_preprocess"] = False
     y["ptv"]["splitter"] = False
     (work / "parameters_Run1.yaml").write_text(yaml.safe_dump(y, sort_keys=False))
@@ -92,13 +91,13 @@ def test_every_main_dialog_combination_is_saved_and_read_back(tmp_path):
         got = {
             "allcam_flag": ptv["allcam_flag"], "pair_flag": ptv["pair_flag"], "triangulation": ptv["triangulation"],
             "hp_flag": ptv["hp_flag"], "negative": ptv["negative"], "parallel_preprocess": ptv["parallel_preprocess"],
-            "num_workers": ptv["num_workers"], "existing": bool(exp.pm.parameters["pft_version"]["Existing_Target"]),
+            "num_workers": ptv["num_workers"], "existing": exp.pm.parameters["plugins"]["selected_detection"],
             "shared_pass": bool(ptv["shared_pass"]), "light_check": bool(ptv["light_check"]),
         }
         want = {
             "allcam_flag": c["Accept_OnlyAllCameras"], "pair_flag": want_pair, "triangulation": c["Triangulation"],
             "hp_flag": c["HighPass"], "negative": c["Negative"], "parallel_preprocess": c["Parallel_Preprocess"],
-            "num_workers": c["Num_Workers"], "existing": c["Existing_Target"],
+            "num_workers": c["Num_Workers"], "existing": c["detection_method"],
             "shared_pass": c["Shared_Pass"], "light_check": c["Light_Check"],
         }
         if got != want:
@@ -111,7 +110,7 @@ def test_every_main_dialog_combination_is_saved_and_read_back(tmp_path):
         reopened = {
             "allcam_flag": shown.Accept_OnlyAllCameras, "pair_flag": shown.pair_Flag, "triangulation": shown.Triangulation,
             "hp_flag": shown.HighPass, "negative": shown.Negative, "parallel_preprocess": shown.Parallel_Preprocess,
-            "num_workers": shown.Num_Workers, "existing": shown.Existing_Target,
+            "num_workers": shown.Num_Workers, "existing": shown.detection_method,
             "shared_pass": shown.Shared_Pass, "light_check": shown.Light_Check,
         }
         if reopened != want:
@@ -157,8 +156,8 @@ def pairwise(space: dict) -> list[dict]:
     return rows
 
 
-# Negative needs negative images and Existing_Target needs targets, so they are set by the test, not covered by the covering set.
-RUN_SPACE = {k: v for k, v in SPACE.items() if k not in ("Negative", "Existing_Target")}
+# Negative needs negative images and keeping existing particles needs stored ones, so they are set by the test, not covered by the covering set.
+RUN_SPACE = {k: v for k, v in SPACE.items() if k not in ("Negative", "detection_method")}
 RUN_CASES = [c for c in pairwise(RUN_SPACE) if not (c['Accept_OnlyAllCameras'] and c['pair_Flag'])]
 
 
@@ -219,7 +218,7 @@ def test_existing_targets_reproduce_the_first_run(tmp_path, monkeypatch, paralle
     _press_ok(exp, Parallel_Preprocess=parallel, Num_Workers=2 if parallel else 0)
     _run_sequence(work, monkeypatch)
     first = _matches(work)
-    _press_ok(exp, Parallel_Preprocess=parallel, Num_Workers=2 if parallel else 0, Existing_Target=True)
+    _press_ok(exp, Parallel_Preprocess=parallel, Num_Workers=2 if parallel else 0, detection_method="existing")
     _run_sequence(work, monkeypatch)
     assert _matches(work) == first
     assert np.all(np.array(first) > 100)

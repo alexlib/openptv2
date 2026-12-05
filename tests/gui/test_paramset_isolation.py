@@ -58,7 +58,7 @@ def _values(work: Path) -> dict:
 DIALOGS = {
     "main": (Main_Params, ParamHandler, "Main_Params_View", "imx", 100),
     "cal": (Calib_Params, CalHandler, "Calib_Params_View", None, 0),
-    "track": (Tracking_Params, TrackHandler, "Tracking_Params_View", "dacc", 10.0),
+    "track": (Tracking_Params, TrackHandler, "Tracking_Params_View", "limits.dacc", 10.0),
 }
 
 
@@ -68,8 +68,12 @@ def _press_ok(monkeypatch, exp, name, kind):
 
     def fake_edit(self, view=None, kind=None):
         if attr:
-            shown["value"] = getattr(self, attr)
-            setattr(self, attr, getattr(self, attr) + delta)
+            *path, leaf = attr.split(".")  # "limits.dacc": the search box form of Tracking_Params
+            obj = self
+            for part in path:
+                obj = getattr(obj, part)
+            shown["value"] = getattr(obj, leaf)
+            setattr(obj, leaf, getattr(obj, leaf) + delta)
         handler().closed(SimpleNamespace(object=self), is_ok=True)
         return True
 
@@ -98,7 +102,7 @@ def test_edit_changes_only_its_own_set(experiment, monkeypatch, kind, active, ta
     assert changed <= {target}, f"editing {target} changed {changed - {target}}"
     if DIALOGS[kind][3] == "imx":
         assert shown == before[target][0], "dialog showed another set's values"
-    if DIALOGS[kind][3] == "dacc":
+    if DIALOGS[kind][3] == "limits.dacc":
         assert shown == before[target][1], "dialog showed another set's values"
     # the active set's in-memory parameters still belong to the active set
     assert exp.active_params.name == active

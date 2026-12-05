@@ -1,7 +1,7 @@
 # The YAML file is the run: output store, run log, overrides, toolkit-free core
 
-Status: decided 2026-12-04 (design interview, three rounds); implementation in
-progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.md).
+Status: decided 2026-12-04 (design interview, three rounds); implemented
+2026-12-05 (steps 1-10, local commits, to land as one PR with #73). Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.md).
 
 ## Principles
 
@@ -117,13 +117,101 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
 
 ## Implementation order (each a commit, tested)
 
-1. Merge `feat/pipeline-extract`; merge the plugin branch.
+1. Merge `feat/pipeline-extract`; merge the plugin branch. **Done** (#71, #72).
 2. Toolkit-free guard test and fixes (17); positional plugin construction (18).
-3. `output.store` and the one resolver (1-3, 7).
-4. Run log, GUI and batch, input hashes (8-10).
-5. Batch overrides written to the YAML (5-7).
+   **Done** in PR #73 (CI green); plugins are built by the name their
+   constructor gives the engine (`pipeline=`, `ptv=`, else positional), since
+   two built-in trackers take other settings first.
+3. `output.store` and the one resolver (1-3, 7). **Done** on
+   `feat/output-store` (stacked on #73).
+4. Run log, GUI and batch, input hashes (8-10). **Done** on `feat/run-log`
+   (stacked on step 3): `openptv2.pipeline.run_log`. The plugin loader logs
+   every stage it runs, so a script's run is logged too (`source: library`);
+   batch and the GUI's entry points open the run first (`batch`, `gui`) and
+   the stages join it; parallel workers join the parent's run and write
+   nothing. Besides the files the YAML names, the ROI polygons
+   (`mask_<cam>.txt`, read by every run) are hashed. Input files are found
+   from the parameters the run uses; until step 9 the GUI's may differ from
+   the file, whose hash is what the log shows.
+5. Batch overrides written to the YAML (5-7). **Done** on `feat/run-log`:
+   `openptv2.config.overrides.write_overrides`. Unlike the stated assumption,
+   it edits the raw YAML (only the overridden keys change, plus
+   `output.store` when missing) instead of re-saving through the GUI's
+   writer, which would also rewrite unrelated keys; a tracker choice goes
+   through `apply_tracking_setup`, as the Tracking dialog writes it. Written
+   atomically (temporary file, then rename). `--output` with a bare name means
+   `res/<name>`, as the old copy did. `--track3d` used to set an attribute
+   nothing read (it had no effect); it now means `--tracker fast_3d`.
+   `openptv track` now passes the tracker flags too. The batch tests' session
+   datasets are writable copies, so no test rewrites a committed YAML.
+   **Consequence:** `--mode tracking --output new.zarr` (documented for
+   benchmarks and the VFC tutorial) now tracks in an empty store; the docs
+   now say `--mode both`. Running several YAMLs' trackers on one store's
+   correspondences needs the `input.store` key that decision 6 left for
+   later.
 6. Warning when overwriting another YAML's store (4); tracking-only check (6).
-7. Stale outputs cleared (13).
-8. `criteria.candidate_limit` (15).
-9. GUI: save before run, changed-on-disk check (11, 12).
-10. Determinism test (14).
+   **Done** on `feat/run-log`. The run log's opening (`logged_run`) compares
+   the store's last run record with the run's YAML and warns
+   (`StoreOverwriteWarning`), logging `store_written_by`. Unlike decision 4's
+   wording, a YAML is identified by its path seen from the store (recorded as
+   `yaml_from_store`), not its hash: the same YAML's hash changes with every
+   edit, and two YAMLs with the same content are still two runs; moving the
+   experiment folder changes nothing. A tracking run stops
+   (`MissingCorrespondencesError`) when its store lacks the correspondences of
+   any frame of the run; a tracker class may declare `reads = ()` to opt out.
+   **`input.store` added** (decision 6 left it for later; step 5 made it
+   needed): a tracking run of a YAML with `input.store` copies that store's
+   sequence results (no tracking groups) into its own store first, afresh
+   each run (holistic tracking rewrites correspondences, so reusing an old
+   copy would differ), swapping the copy in so a failure leaves the store as
+   it was; the input store is only read; the copied run records are marked
+   `from_input_store`. Such a YAML's own sequence step is refused. Also fixed:
+   two_phase and `align_4cam` looked for the store from the working folder,
+   not the YAML.
+7. Stale outputs cleared (13). **Done** on `feat/run-log`:
+   `RunStore.clear_tracking_results()` (every linkage, aligned positions,
+   ghost probabilities, holistic observations and sigmas, trajectory index
+   and caches) runs before every sequence run, once per run (a parallel
+   run's parent clears before its workers start); before a tracking run the
+   loader clears the linkage the tracker declares it writes (`ptv_is`, or
+   `linkage:<name>`), other trackers' linkage stays. What was cleared is
+   printed and logged (`clear_stale` in the run's stages). Found: two_phase
+   wrote only its run's frames, so a shorter rerun kept the old links of the
+   later frames. Not covered: a tracking-only rerun on a store whose
+   correspondences holistic tracking (`holistic_rounds` > 0, off by default)
+   already corrected starts from the corrected ones; `input.store` gives
+   every run the same starting correspondences.
+8. `criteria.candidate_limit` (15). **Done** on `feat/run-log`: a
+   `CriteriaParams` field (default 200, `null`: no limit, at least 2),
+   applied where every run reads its criteria (`_populate_vpar`: batch,
+   parallel workers, the GUI's sequence and single-frame correspondences),
+   so a limit a script or an earlier run set never carries over into a run.
+   `set_candidate_limit` stays for direct library use.
+9. GUI: save before run, changed-on-disk check (11, 12). **Done** on
+   `feat/run-log`, toolkit-free: `ParameterManager` keeps the hash of the
+   YAML as loaded or last saved (`loaded_sha256`, `changed_on_disk()`);
+   saving what the file already says leaves it untouched.
+   `Experiment.save_active()` asks `Experiment.on_yaml_changed(path)`
+   (`overwrite` / `reload` / `cancel`) when the file changed on disk, and
+   without it raises `YamlChangedOnDiskError`; it returns whether it saved.
+   The GUI wrappers (`pipeline.ptv.run_sequence_plugin` /
+   `run_tracking_plugin`) save first and don't start a run that wasn't saved
+   (after a reload the user runs again with the reloaded values). The GUI
+   only supplies the dialog (`_ask_yaml_changed`, pyface Yes/No/Cancel). The
+   check applies to every GUI save, so a YAML another tool wrote (the
+   calibration GUI, `openptv warmup`) is no longer silently reverted either.
+10. Determinism test (14). **Done** on `feat/run-log`:
+    `tests/unit/test_yaml_determinism.py` runs test_cavity_small (frames
+    10000-10003, sequence and each of two_phase, trackcorr, fast_3d) twice
+    in a row into one store, and serial against parallel (2 processes), and
+    compares what the stores hold per frame (targets, correspondences,
+    ray-convergence miss, linkage, ghost probabilities) and the trajectory
+    cache. All identical; no bug found. Compared through the store's API, not
+    file by file: linkage block files carry a generation number that a rerun
+    increments.
+11. One method picker per stage, options generated from the plugin's
+    declaration (plugin plan step 1b). **Done** on `feat/run-log`:
+    [2026-12-05-method-pickers-and-generated-forms.md](2026-12-05-method-pickers-and-generated-forms.md).
+    The GUI's run buttons read the selected methods from the YAML with the
+    batch's own `resolve_selected_plugins`, so GUI and batch run the same
+    names; every run checks the plugin's YAML section against its `Params`.

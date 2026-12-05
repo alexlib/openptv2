@@ -7,8 +7,9 @@ image processing, calibration, tracking, and other utilities.
 # Standard library imports
 import os
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Tuple, Union
+from typing import Any, Callable, List, Tuple, Union
 
 # Third-party imports
 import numpy as np
@@ -19,18 +20,8 @@ from skimage.util import img_as_ubyte
 # Backend imports from openptv2 (dual-engine: optv or algorithms)
 from openptv2.calibration import Calibration
 from openptv2.config.parameter_manager import ParameterManager
+from openptv2.config.parameter_models import default, require
 from openptv2.correspondences import MatchedCoords, correspondences, sync_target_tnr
-
-# PyPTV imports
-from openptv2.gui import ptv_calibration
-
-# Re-exported for callers that import them from this module (GUI + tests).
-from openptv2.gui.ptv_calibration import (  # noqa: F401
-    _read_calibrations,
-    _resolve_ci,
-    clone_calibration,
-    full_scipy_calibration,
-)
 from openptv2.image_processing import preprocess_image
 from openptv2.orientation import point_positions
 from openptv2.parameters import (
@@ -39,6 +30,17 @@ from openptv2.parameters import (
     TargetParams,
     TrackingParams,
     VolumeParams,
+)
+
+# PyPTV imports
+from openptv2.pipeline import calibration as ptv_calibration
+
+# Re-exported for callers that import them from this module (GUI + tests).
+from openptv2.pipeline.calibration import (  # noqa: F401
+    _read_calibrations,
+    _resolve_ci,
+    clone_calibration,
+    full_scipy_calibration,
 )
 from openptv2.roi_mask import apply_roi_mask
 from openptv2.segmentation import target_recognition
@@ -60,7 +62,7 @@ from openptv2.trajectory_roi import trajectory_roi_mask
 
 # Constants
 DEFAULT_FRAME_NUM = 123456789
-DEFAULT_HIGHPASS_FILTER_SIZE = 25
+DEFAULT_HIGHPASS_FILTER_SIZE = default("ptv", "highpass_size")
 DEFAULT_NO_FILTER = 0
 SHORT_BASE = "cam"  # Use this as the short base for camera file naming
 
@@ -161,6 +163,19 @@ def _resolve_exp_path(exp) -> str:
     return str(exp_path)
 
 
+def run_store_root(exp) -> str:
+    """What locates this run's store: its YAML (whose ``output.store`` names
+    it), else the experiment root. The YAML is the run's only source of truth,
+    and one folder may hold several runs' YAMLs naming different stores."""
+    pm = getattr(exp, "pm", None)
+    if pm is None:
+        pm = getattr(getattr(exp, "exp1", None), "pm", None)
+    yaml_path = getattr(pm, "yaml_path", None)
+    if isinstance(yaml_path, (str, Path)) and Path(yaml_path).is_file():
+        return str(yaml_path)
+    return _resolve_exp_path(exp)
+
+
 def _open_run_store(exp):
     """Open (or create) the unified RunStore for this experiment's run.
 
@@ -171,7 +186,7 @@ def _open_run_store(exp):
     """
     from openptv2.storage import RunStore
 
-    return RunStore.open(_resolve_exp_path(exp), mode="a")
+    return RunStore.open(run_store_root(exp), mode="a")
 
 
 def _ensure_target_output_writable(short_file_bases: List[str]) -> None:
@@ -413,6 +428,7 @@ def _populate_cpar(
     if len([x for x in img_cal_list if x is not None]) < num_cams:
         raise ValueError("img_cal_list is too short")
 
+    require("ptv", ptv_params)
     cpar = ControlParams(num_cams)
     # Set required parameters directly from the dictionary, no defaults
     cpar.set_image_size((ptv_params["imx"], ptv_params["imy"]))
@@ -429,7 +445,7 @@ def _populate_cpar(
     else:
         cpar.set_pair_flag(False)
     # allcam wins over pairs (except 2-cam rigs where pairs ARE all cams).
-    if bool(ptv_params.get("allcam_flag", False)) and num_cams > 2:
+    if bool(ptv_params["allcam_flag"]) and num_cams > 2:
         cpar.set_pair_flag(False)
     cpar.set_tiff_flag(ptv_params["tiff_flag"])
     cpar.set_chfield(ptv_params["chfield"])
@@ -447,19 +463,8 @@ def _populate_cpar(
 
 
 def _populate_spar(seq_params: dict, num_cams: int) -> SequenceParams:
-    """Populate a SequenceParams object from a dictionary.
-
-    Raises ValueError if required sequence parameters are missing.
-    No default values are provided to avoid silent failures.
-    """
-    required_params = ["first", "last", "base_name"]
-    missing_params = [param for param in required_params if param not in seq_params]
-
-    if missing_params:
-        raise ValueError(
-            f"Missing required sequence parameters: {missing_params}. "
-            f"Available parameters: {list(seq_params.keys())}"
-        )
+    """Populate a SequenceParams object from the sequence section."""
+    require("sequence", seq_params)
 
     base_name_list = seq_params["base_name"]
 
@@ -480,7 +485,8 @@ def _populate_spar(seq_params: dict, num_cams: int) -> SequenceParams:
 
 
 def _populate_vpar(crit_params: dict) -> VolumeParams:
-    """Populate a VolumeParams object from a dictionary."""
+    """Populate a VolumeParams object from the criteria section."""
+    require("criteria", crit_params)
     vpar = VolumeParams()
     vpar.set_X_lay(crit_params["X_lay"])
     vpar.set_Zmin_lay(crit_params["Zmin_lay"])
@@ -494,33 +500,22 @@ def _populate_vpar(crit_params: dict) -> VolumeParams:
     vpar.set_csumg(crit_params["csumg"])
     vpar.set_corrmin(crit_params["corrmin"])
 
+    # The epipolar candidate limit is the YAML's too (criteria.candidate_limit,
+    # default 200, null: none): every run that reads its criteria applies it,
+    # so a limit a script or an earlier run set never carries over.
+    from openptv2.algorithms.correspondences import set_candidate_limit
+
+    set_candidate_limit(crit_params.get("candidate_limit", default("criteria", "candidate_limit")))
+
     return vpar
 
 
 def _populate_track_par(track_params: dict) -> TrackingParams:
-    """Populate a TrackingParams object from a dictionary.
+    """Populate a TrackingParams object from the track section.
 
-    Raises ValueError if required tracking parameters are missing.
-    No default values are provided to avoid silent tracking failures.
+    The search box is required (parameter_models.TrackParams.run_requires): it is never assumed.
     """
-    required_params = [
-        "dvxmin",
-        "dvxmax",
-        "dvymin",
-        "dvymax",
-        "dvzmin",
-        "dvzmax",
-        "angle",
-        "dacc",
-        "flagNewParticles",
-    ]
-    missing_params = [param for param in required_params if param not in track_params]
-
-    if missing_params:
-        raise ValueError(
-            f"Missing required tracking parameters: {missing_params}. "
-            f"Available parameters: {list(track_params.keys())}"
-        )
+    require("track", track_params)
 
     track_par = TrackingParams()
     track_par.set_dvxmin(track_params["dvxmin"])
@@ -531,7 +526,7 @@ def _populate_track_par(track_params: dict) -> TrackingParams:
     track_par.set_dvzmax(track_params["dvzmax"])
     track_par.set_dangle(track_params["angle"])
     track_par.set_dacc(track_params["dacc"])
-    track_par.set_add(track_params["flagNewParticles"])
+    track_par.set_add(track_params.get("flagNewParticles", default("track", "flagNewParticles")))
     return track_par
 
 
@@ -545,7 +540,7 @@ def _populate_tpar(targ_params: dict, num_cams: int) -> TargetParams:
     tpar = TargetParams(num_cams)
     # Handle both 'targ_rec' and 'detect_plate' parameter variants
     if "targ_rec" in targ_params:
-        params = targ_params["targ_rec"]
+        params = require("targ_rec", targ_params["targ_rec"])
         tpar.set_grey_thresholds(params["gvthres"])
         tpar.set_pixel_count_bounds((params["nnmin"], params["nnmax"]))
         tpar.set_xsize_bounds((params["nxmin"], params["nxmax"]))
@@ -554,15 +549,8 @@ def _populate_tpar(targ_params: dict, num_cams: int) -> TargetParams:
         tpar.set_max_discontinuity(params["disco"])
         tpar.set_cross_size(params.get("cr_sz", 2))
     elif "detect_plate" in targ_params:
-        params = targ_params["detect_plate"]
         # Convert detect_plate keys to TargetParams fields
-        # Ensure all required grey thresholds are present
-        required_gvth_keys = ["gvth_1", "gvth_2", "gvth_3", "gvth_4"]
-        missing_keys = [k for k in required_gvth_keys if k not in params]
-        if missing_keys:
-            raise ValueError(
-                f"Missing required grey threshold keys in detect_plate: {missing_keys}"
-            )
+        params = require("detect_plate", targ_params["detect_plate"])
         tpar.set_grey_thresholds(
             [
                 params["gvth_1"],
@@ -571,23 +559,6 @@ def _populate_tpar(targ_params: dict, num_cams: int) -> TargetParams:
                 params["gvth_4"],
             ]
         )
-        # Remove default values - all parameters must be explicitly provided
-        required_detect_keys = [
-            "min_npix",
-            "max_npix",
-            "min_npix_x",
-            "max_npix_x",
-            "min_npix_y",
-            "max_npix_y",
-            "sum_grey",
-            "tol_dis",
-        ]
-        missing_detect_keys = [k for k in required_detect_keys if k not in params]
-        if missing_detect_keys:
-            raise ValueError(
-                f"Missing required detect_plate keys: {missing_detect_keys}"
-            )
-
         tpar.set_pixel_count_bounds((params["min_npix"], params["max_npix"]))
         tpar.set_xsize_bounds((params["min_npix_x"], params["max_npix_x"]))
         tpar.set_ysize_bounds((params["min_npix_y"], params["max_npix_y"]))
@@ -811,35 +782,50 @@ def py_determination_proc_c(
     print(f"Saved 3D correspondences for frame {frame} to {store.store_path}")
 
 
-def run_sequence_plugin(exp) -> None:
-    """Load and run the sequence plugin selected in ``exp.plugins.sequence_alg``."""
-    from openptv2.plugins import run_sequence_plugin as _run_sequence_plugin
+def _save_before_run(exp) -> bool:
+    """The GUI saves the active YAML before every run, so the run follows the
+    file and the run log's hash is the hash of what ran (decision 11). False:
+    not saved (the file changed on disk and was reloaded, or the save was
+    cancelled), so the run doesn't start."""
+    experiment = getattr(exp, "exp1", None)
+    save = getattr(experiment, "save_active", None)
+    if not callable(save):
+        return True
+    if save() is False:
+        print("Run not started: the parameter file was not saved (reloaded or cancelled); run again.")
+        return False
+    return True
 
-    _run_sequence_plugin(exp.plugins.sequence_alg, exp)
+
+def _selected_plugins(exp) -> tuple[str, str, str]:
+    """The detection, correspondence and tracking methods the YAML selects, read as a batch run
+    reads them, so the GUI runs what the batch runs."""
+    from openptv2.batch.pyptv_batch import resolve_selected_plugins
+
+    pm = getattr(exp, "pm", None)
+    if pm is None:
+        pm = getattr(getattr(exp, "exp1", None), "pm", None)
+    return resolve_selected_plugins(pm)
+
+
+def run_sequence_plugin(exp) -> None:
+    """Save the YAML, then run the detection and correspondence methods it selects (Main
+    parameters, Sequence tab)."""
+    from openptv2.plugins import run_sequence
+
+    if not _save_before_run(exp):
+        return
+    detection, correspondence, _ = _selected_plugins(exp)
+    run_sequence(exp, detection, correspondence, source="gui")
 
 
 def run_tracking_plugin(exp) -> None:
-    """Load and run the tracking plugin.
-
-    Prefers the persisted ``pm.parameters['plugins']['selected_tracking']``
-    (kept current by Tracking Parameters' TrackHandler on every save) over
-    ``exp.plugins.track_alg``, which is a cached trait on a Plugins dialog
-    instance that only refreshes when that dialog is reopened -- falling
-    back to it here means a choice made only in Tracking Parameters, without
-    ever opening the (now sequence-only) Plugins dialog, still takes effect
-    immediately.
-    """
+    """Save the YAML, then run the tracker it selects (Tracking parameters)."""
     from openptv2.plugins import run_tracking_plugin as _run_tracking_plugin
 
-    selected = None
-    pm = getattr(getattr(exp, "plugins", None), "experiment", None)
-    pm = getattr(pm, "pm", None)
-    if pm is not None:
-        selected = pm.parameters.get("plugins", {}).get("selected_tracking")
-    if not selected:
-        selected = exp.plugins.track_alg
-
-    _run_tracking_plugin(selected, exp)
+    if not _save_before_run(exp):
+        return
+    _run_tracking_plugin(_selected_plugins(exp)[2], exp, source="gui")
 
 
 _IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")
@@ -1071,184 +1057,145 @@ def _resolve_experiment_params(exp):
     return pm, num_cams, cpar, spar, vpar, tpar, cals
 
 
-def py_sequence_loop(exp) -> None:
-    """Run a sequence of detection, stereo-correspondence, and determination.
+@dataclass
+class _Stage:
+    """What the detection and correspondence stages need from the experiment and its YAML."""
 
-    Splitter mode is handled transparently: when ``ptv.splitter`` is set,
-    each frame is one multiplexed image that is split in memory (see
-    read_frame_images) before detection.
+    pm: Any
+    num_cams: int
+    cpar: Any
+    spar: Any
+    vpar: Any
+    tpar: Any
+    cals: list
+    ptv: dict
+    store: Any
+    frames: list
+    image_names: list
 
-    Args:
-        exp: Either an Experiment object with pm attribute,
-             or a MainGUI object with exp1.pm and cached parameter objects
-    """
 
+def _stage_context(exp) -> _Stage:
     pm, num_cams, cpar, spar, vpar, tpar, cals = _resolve_experiment_params(exp)
-
-    existing_target = pm.get_parameter("pft_version").get("Existing_Target", False)
-
-    # Check if we should run parallel preprocessing (Approach C)
-    ptv_params_dict = (
-        pm.parameters.get("ptv", {})
-        if hasattr(pm, "parameters") and isinstance(pm.parameters, dict)
-        else {}
-    )
-    if not isinstance(ptv_params_dict, dict):
+    ptv = pm.parameters.get("ptv", {}) if isinstance(getattr(pm, "parameters", None), dict) else None
+    if not isinstance(ptv, dict):
         try:
-            ptv_params_dict = pm.get_parameter("ptv")
+            ptv = pm.get_parameter("ptv")
         except ValueError:
-            ptv_params_dict = {}
+            ptv = {}
+    ptv = ptv if isinstance(ptv, dict) else {}
+    return _Stage(pm, num_cams, cpar, spar, vpar, tpar, cals, ptv, _open_run_store(exp),
+                  list(range(spar.get_first(), spar.get_last() + 1)),
+                  [spar.get_img_base_name(i) for i in range(num_cams)])
 
-    parallel_preprocess = os.environ.get("OPENPTV_PARALLEL_PREPROCESS", "").lower() in (
-        "true",
-        "1",
-    )
-    if not parallel_preprocess and isinstance(ptv_params_dict, dict):
-        parallel_preprocess = ptv_params_dict.get("parallel_preprocess", False)
 
-    # Triangulation of matched targets: "lsq" (default; point nearest all rays),
-    # "pairs" (liboptv: mean of pairwise ray midpoints) or "weighted". lsq is
-    # never worse and much better when cameras face each other.
-    tri_method = "lsq"
-    if isinstance(ptv_params_dict, dict):
-        tri_method = ptv_params_dict.get("triangulation", "lsq")
+def _parallel_requested(ptv: dict) -> bool:
+    if os.environ.get("OPENPTV_PARALLEL_PREPROCESS", "").lower() in ("true", "1"):
+        return True
+    return bool(ptv.get("parallel_preprocess", default("ptv", "parallel_preprocess")))
 
+
+def number_targets(targs: Any) -> None:
+    """The order detected targets are stored in: sorted by y, numbered by their row."""
+    if len(targs) == 0:
+        return
+    targs.sort_y()
+    for row, target in enumerate(targs):
+        target.set_pnr(row)
+
+
+def detect_frames(exp, find: Callable[[Any, int, list], list]) -> None:
+    """Run a detection method over the frame range: for each frame, ``find(stage, frame, images)``
+    returns the targets of every camera, which are numbered and written to the run store. ``stage``
+    carries the experiment's parameters (``pm``, ``cpar``, ``tpar``, ``ptv``, ``num_cams``, ...);
+    ``images`` are the camera images (splitter views, negative, masks already applied)."""
+    st = _stage_context(exp)
+    names = exp.target_filenames
+    _ensure_target_output_writable(names)
+    for frame in st.frames:
+        found = find(st, frame, read_frame_images(st.pm, st.image_names, st.num_cams, frame))
+        for cam, targs in enumerate(found):
+            number_targets(targs)
+            write_targets(targs, names[cam], frame, store=st.store)
+        print(f"Frame {frame}: {[len(t) for t in found]} particles per camera.")
+
+
+def find_particles(stage: Any, images: list) -> list:
+    """The standard particle search in each camera image: high-pass, threshold, size limits."""
+    size = stage.ptv.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE)
+    return [target_recognition(simple_highpass(image, stage.cpar, size), stage.tpar, cam, stage.cpar)
+            for cam, image in enumerate(images)]
+
+
+def py_detection_loop(exp) -> None:
+    """The standard detection stage: find the particles in every camera image of the frame range and
+    write them to the run store. Splitter mode and ``ptv.parallel_preprocess`` are handled here."""
+    st = _stage_context(exp)
+    if _parallel_requested(st.ptv):
+        preprocess_and_detect_all_parallel(exp, zarr_store_path=str(st.store.store_path))
+        return
+    detect_frames(exp, lambda stage, _frame, images: find_particles(stage, images))
+
+
+def require_targets(store: Any, frames: list, num_cams: int) -> None:
+    """The correspondence stage's input: stored targets for every camera and frame."""
+    missing = [f for f in frames if not all(store.has_targets(c, f) for c in range(num_cams))]
+    if missing:
+        shown = ", ".join(str(f) for f in missing[:8]) + (" ..." if len(missing) > 8 else "")
+        raise FileNotFoundError(
+            f"{len(missing)} of {len(frames)} frames have no detected particles in {store.store_path} "
+            f"(frames {shown}): run the detection stage first")
+
+
+def py_correspondence_loop(exp, parallel: bool | None = None) -> None:
+    """The standard correspondence stage: match the stored particles across cameras along epipolar
+    lines and triangulate them (``ptv.triangulation``, ``ptv.shared_pass``, trajectory ROI), then
+    ``ptv.light_check``. ``parallel`` matches the frames in several processes (default: as
+    ``ptv.parallel_preprocess`` says)."""
     from openptv2.correspondences import (
         match_correspondences_batch_parallel,
+        match_frame_correspondences,
         shared_pass_from_params,
+        write_frame_matches,
     )
     from openptv2.light_check import apply_light_check, light_check_from_params
 
-    store = _open_run_store(exp)
-    light_z_min = light_check_from_params(ptv_params_dict if isinstance(ptv_params_dict, dict) else None)
+    st = _stage_context(exp)
+    require_targets(st.store, st.frames, st.num_cams)
+    # "lsq" (point nearest all rays), "pairs" (liboptv: mean of pairwise ray midpoints) or "weighted"
+    method = st.ptv.get("triangulation", default("ptv", "triangulation"))
+    shared = shared_pass_from_params(st.ptv)
+    if _parallel_requested(st.ptv) if parallel is None else parallel:
+        results = match_correspondences_batch_parallel(
+            frames=st.frames, cpar=st.cpar, cals=st.cals, vpar=st.vpar,
+            zarr_store_path=str(st.store.store_path), write_to_store=True, method=method, shared_pass=shared,
+            n_workers=int(st.ptv.get("num_workers", 0)) or None)
+        for frame in st.frames:
+            print(f"Frame {frame} had {len(results[frame][0])} correspondences.")
+    else:
+        for frame in st.frames:
+            detections = [st.store.read_targets(c, frame) for c in range(st.num_cams)]
+            found = match_frame_correspondences(
+                detections, st.cpar, st.cals, st.vpar, method=method, shared_pass=shared, return_rcm=True)
+            pos, _, _ = write_frame_matches(st.store, frame, *found, st.num_cams)
+            print(f"Frame {frame} had {len(pos)} correspondences.")
 
-    def _light_check(frames_) -> None:
-        """ptv.light_check: drop 3-camera points with no light in the missing camera's raw image."""
-        if not light_z_min or store is None:
-            return
+    z_min = light_check_from_params(st.ptv)
+    if z_min:  # drop 3-camera points with no light in the missing camera's raw image
         stats = apply_light_check(
-            store, list(frames_), lambda f: read_frame_images(pm, img_base_names, num_cams, f), cals, cpar, light_z_min
-        )
-        kept = sum(k for k, _ in stats.values())
-        total = sum(n for _, n in stats.values())
-        print(f"Light check (z >= {light_z_min:g}): kept {kept} of {total} points ({total - kept} dropped).")
+            st.store, st.frames, lambda f: read_frame_images(st.pm, st.image_names, st.num_cams, f),
+            st.cals, st.cpar, z_min)
+        kept, total = (sum(v[i] for v in stats.values()) for i in (0, 1))
+        print(f"Light check (z >= {z_min:g}): kept {kept} of {total} points ({total - kept} dropped).")
 
-    if parallel_preprocess and not existing_target:
-        preprocess_and_detect_all_parallel(exp, zarr_store_path=str(store.store_path))
-        existing_target = True
 
-    first_frame = spar.get_first()
-    last_frame = spar.get_last()
-    # Generate short_file_bases once per experiment
-    img_base_names = [spar.get_img_base_name(i) for i in range(num_cams)]
-    short_file_bases = exp.target_filenames
-    _ensure_target_output_writable(short_file_bases)
-
-    frames = list(range(first_frame, last_frame + 1))
-    if existing_target and store is not None:
-        all_in_store = all(
-            store.has_targets(c, f) for f in frames for c in range(num_cams)
-        )
-        if all_in_store:
-            results = match_correspondences_batch_parallel(
-                frames=frames,
-                cpar=cpar,
-                cals=cals,
-                vpar=vpar,
-                zarr_store_path=str(store.store_path),
-                write_to_store=True,
-                method=tri_method,
-                shared_pass=shared_pass_from_params(ptv_params_dict if isinstance(ptv_params_dict, dict) else None),
-            )
-            for frame in frames:
-                pos, cam_ids = results[frame]
-                print(f"Frame {frame} had {len(pos)} correspondences.")
-            _light_check(frames)
-            return
-
-    for frame in frames:
-        detections = []
-        corrected = []
-        if not existing_target:
-            frame_images = read_frame_images(pm, img_base_names, num_cams, frame)
-        for i_cam in range(num_cams):
-            if existing_target:
-                targs = read_targets(short_file_bases[i_cam], frame, store=store)
-            else:
-                high_pass = simple_highpass(
-                    frame_images[i_cam],
-                    cpar,
-                    ptv_params_dict.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE),
-                )
-                targs = target_recognition(high_pass, tpar, i_cam, cpar)
-
-            if len(targs) > 0:
-                targs.sort_y()
-
-            detections.append(targs)
-            matched_coords = MatchedCoords(targs, cpar, cals[i_cam])
-            pos, _ = matched_coords.as_arrays()
-            corrected.append(matched_coords)
-
-        # After we finished all targs, we can move to correspondences
-        sorted_pos, sorted_corresp, _ = correspondences(
-            detections, corrected, cals, vpar, cpar
-        )
-        for i_cam in range(num_cams):
-            write_targets(
-                detections[i_cam], short_file_bases[i_cam], frame, store=store
-            )
-
-        print(
-            "Frame "
-            + str(frame)
-            + " had "
-            + repr([s.shape[1] for s in sorted_pos])
-            + " correspondences."
-        )
-        sorted_pos = np.concatenate(sorted_pos, axis=1)
-        sorted_corresp = np.concatenate(sorted_corresp, axis=1)
-        flat = np.array(
-            [
-                corr.get_by_pnrs(corresp)
-                for corr, corresp in zip(corrected, sorted_corresp)
-            ]
-        )
-        pos, rcm = point_positions(
-            flat.transpose(1, 0, 2), exp.cpar, exp.cals, exp.vpar, method=tri_method
-        )
-        if len(exp.cals) < 4:
-            print_corresp = -1 * np.ones((4, sorted_corresp.shape[1]))
-            print_corresp[: len(exp.cals), :] = sorted_corresp
-        else:
-            print_corresp = sorted_corresp
-
-        ids_out = print_corresp.T
-        sp_ratio = shared_pass_from_params(ptv_params_dict if isinstance(ptv_params_dict, dict) else None)
-        if sp_ratio:
-            from openptv2.correspondences import shared_blob_pass
-
-            extra = shared_blob_pass(
-                detections, np.asarray(ids_out, dtype=np.int32), cpar, cals, vpar, tri_method, sp_ratio
-            )
-            if len(extra[0]):
-                pos = np.vstack([np.asarray(pos), extra[0]])
-                ids_out = np.vstack([np.asarray(ids_out, dtype=np.int32), extra[1]])
-
-        keep = trajectory_roi_mask(pos)
-        if keep is not None:
-            n_rcm = len(rcm)
-            pos, ids_out = pos[keep], ids_out[keep]
-            rcm = rcm[keep[:n_rcm]]
-
-        store.write_correspondences(
-            frame=frame, pos_3d=pos, cam_target_ids=ids_out
-        )
-        store.write_rcm(frame=frame, rcm=rcm)
-        if keep is not None:
-            sync_target_tnr(store, frame, ids_out, num_cams)  # rows were renumbered by the ROI
-
-    _light_check(frames)
+def py_sequence_loop(exp) -> None:
+    """Detection, then correspondence: :func:`py_detection_loop` and :func:`py_correspondence_loop`.
+    ``pft_version.Existing_Target`` keeps the targets in the store and only matches them."""
+    pm = _resolve_experiment_params(exp)[0]
+    existing = bool((pm.parameters.get("pft_version") or {}).get("Existing_Target", False))
+    if not existing:
+        py_detection_loop(exp)
+    py_correspondence_loop(exp, parallel=True if existing else None)
 
 
 def _convert_optv_params_for_python_engine(cpar, vpar, tpar, cals, num_cams):

@@ -15,9 +15,10 @@ def compute_flowtracks_trajectories_from_guiobj(guiobj):
     seq_params["base_name"]
 
     dataset = []
+    from openptv2.pipeline.ptv import run_store_root
     from openptv2.storage import RunStore
 
-    store = RunStore.open(getattr(guiobj, "exp_path", "."), mode="a")
+    store = RunStore.open(run_store_root(guiobj), mode="a")  # the active YAML's store
     dataset = store.to_flowtracks_trajectories(
         first=seq_first, last=seq_last, traj_min_len=3
     )

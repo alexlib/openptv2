@@ -29,7 +29,6 @@ gui_submodules = [
     "parameter_manager",
     "experiment",
     "cli",
-    "parameter_defaults",
     "parameter_gui",
     "calibration_gui",
     "detection_gui",

@@ -259,7 +259,7 @@ class TestRunSequencePlugin:
     """Test run_sequence_plugin function.
 
     run_sequence_plugin/run_tracking_plugin in ptv.py are thin wrappers around
-    openptv2.plugins.run_sequence_plugin/run_tracking_plugin (built-ins ->
+    openptv2.plugins.run_sequence/run_tracking_plugin (built-ins ->
     entry points -> experiment-local plugins/ dir). Unlike the old cwd/os.listdir
     implementation, an unresolved plugin now raises PluginError explicitly
     rather than silently doing nothing.
@@ -270,8 +270,7 @@ class TestRunSequencePlugin:
         from openptv2.plugins import PluginError
 
         exp = Mock()
-        exp.plugins = Mock()
-        exp.plugins.sequence_alg = "does_not_exist"
+        exp.pm.parameters = {"plugins": {"selected_detection": "does_not_exist"}}
 
         monkeypatch.chdir(tmp_path)
         with pytest.raises(PluginError):
@@ -282,8 +281,7 @@ class TestRunSequencePlugin:
         from openptv2.plugins import PluginError
 
         exp = Mock()
-        exp.plugins = Mock()
-        exp.plugins.sequence_alg = "nonexistent"
+        exp.pm.parameters = {"plugins": {"selected_detection": "nonexistent"}}
 
         monkeypatch.chdir(tmp_path)
         with pytest.raises(PluginError):
@@ -297,8 +295,7 @@ class TestRunTrackingPlugin:
         from openptv2.plugins import PluginError
 
         exp = Mock()
-        exp.plugins = Mock()
-        exp.plugins.track_alg = "does_not_exist"
+        exp.pm.parameters = {"plugins": {"selected_tracking": "does_not_exist"}}
 
         monkeypatch.chdir(tmp_path)
         with pytest.raises(PluginError):
@@ -308,8 +305,7 @@ class TestRunTrackingPlugin:
         from openptv2.plugins import PluginError
 
         exp = Mock()
-        exp.plugins = Mock()
-        exp.plugins.track_alg = "nonexistent"
+        exp.pm.parameters = {"plugins": {"selected_tracking": "nonexistent"}}
 
         monkeypatch.chdir(tmp_path)
         with pytest.raises(PluginError):

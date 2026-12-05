@@ -52,9 +52,11 @@ def test_the_picker_offers_the_kept_trackers_then_the_plugins(work):
     dialog = Tracking_Params(_experiment(work))
     options = list(dialog.trait("tracker").handler.values)
     assert options == [*TRACKERS, "my_linker"]
-    label = dialog.tracker_labels["my_linker"]
-    assert "my_linker" in label and "Links particles by magic" in label
-    assert "More text" not in label
+    assert "my_linker" in dialog.tracker_labels["my_linker"]
+    # the docstring's first paragraph is shown under the picker
+    dialog.tracker = "my_linker"
+    assert "Links particles by magic" in dialog.tracker_help
+    assert "More text" not in dialog.tracker_help
     # the order prefix keeps the kept trackers first and is stripped for display
     assert sorted(dialog.tracker_labels.values())[0] == dialog.tracker_labels[TRACKERS[0]]
 

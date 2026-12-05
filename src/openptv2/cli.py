@@ -31,6 +31,7 @@ def print_help():
         "  recommend           Analyse a dataset and recommend a tracker & parameters"
     )
     print(
+        "  preview             Run a few frames, rerunning only what a change affects\n"
         "  warmup              Auto-calibrate tracker/params on a frame window before tracking"
     )
     print(
@@ -65,23 +66,37 @@ def main():
                 last_frame,
                 mode,
                 track3d,
-                sequence_plugin,
+                detection,
+                correspondence,
                 tracking_plugin,
                 output,
             ) = parse_command_line_args(sys.argv[2:])
+            from openptv2.tracking_setup import tracker_overrides_from_argv
+
             batch_main(
                 yaml_file,
                 first_frame,
                 last_frame,
                 mode=mode,
                 track3d=track3d,
-                sequence_plugin=sequence_plugin,
+                detection_plugin=detection,
+                correspondence_plugin=correspondence,
                 tracking_plugin=tracking_plugin,
                 output=output,
+                track_overrides=tracker_overrides_from_argv(sys.argv[2:]),
             )
 
         except Exception as e:
             print(f"Tracking command failed: {e}")
+            sys.exit(1)
+
+    elif command == "preview":
+        try:
+            from openptv2.batch.preview import main as preview_main
+
+            preview_main(sys.argv[2:])
+        except Exception as e:
+            print(f"Preview failed: {e}")
             sys.exit(1)
 
     elif command == "benchmark-tracking":
@@ -419,7 +434,7 @@ def main():
 
             from openptv2.algorithms.parameters import SequencePar
             from openptv2.batch.pyptv_batch import build_processing_experiment
-            from openptv2.gui.ptv import _open_run_store
+            from openptv2.pipeline.ptv import _open_run_store
             from openptv2.tracking_warmup import run_warmup, write_result_to_yaml
 
             yaml_file = Path(args.yaml_file).resolve()
@@ -497,6 +512,7 @@ def main():
             args, _ = parser.parse_known_args(sys.argv[2:])
 
             from openptv2.batch.pyptv_batch import main as batch_main
+            from openptv2.config.parameter_manager import ParameterManager
             from openptv2.dynamic_tracking import (
                 flag_low_quality_steps,
                 per_frame_link_rate,
@@ -504,15 +520,16 @@ def main():
                 suggest_step_overrides,
                 write_dynamic_params_yaml,
             )
-            from openptv2.gui.parameter_manager import ParameterManager
 
             yaml_file = Path(args.yaml_file).resolve()
             exp_path = yaml_file.parent
 
+            from openptv2.config.parameter_models import require
+
             pm = ParameterManager()
             pm.from_yaml(yaml_file)
-            seq_cfg = pm.parameters.get("sequence", {})
-            first, last = int(seq_cfg.get("first", 0)), int(seq_cfg.get("last", 0))
+            seq_cfg = require("sequence", pm.parameters.get("sequence"))
+            first, last = int(seq_cfg["first"]), int(seq_cfg["last"])
             track_cfg = pm.parameters.get("track", {})
 
             print(f"Step 1/2: running static tracking pass on {yaml_file} ...")

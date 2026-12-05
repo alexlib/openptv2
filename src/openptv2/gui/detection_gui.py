@@ -7,6 +7,7 @@ http://opensource.org/licenses/MIT
 
 import os
 import sys
+import textwrap
 from pathlib import Path
 
 import numpy as np
@@ -258,6 +259,12 @@ class PlotWindow(HasTraits):
         self._plot.request_redraw()
 
 
+def _tip(text: str) -> str:
+    """A slider's hover text. These sliders only try values; the ones a run uses are in
+    Main parameters, Particle recognition."""
+    return textwrap.fill(f"{text} Try values here; the run uses those in Main parameters, Particle recognition.", 70)
+
+
 class DetectionGUI(HasTraits):
     """detection GUI"""
 
@@ -270,15 +277,24 @@ class DetectionGUI(HasTraits):
     button_detection = Button(label="Detect dots")
 
     # Default traits that will be updated when parameters are loaded
-    grey_thresh = Range(1, 255, 40, mode="slider", label="Grey threshold")
-    min_npix = Range(1, 100, 25, mode="slider", label="Min pixels")
-    min_npix_x = Range(1, 20, 5, mode="slider", label="min npix in x")
-    min_npix_y = Range(1, 20, 5, mode="slider", label="min npix in y")
-    max_npix = Range(1, 500, 400, mode="slider", label="max npix")
-    max_npix_x = Range(1, 100, 50, mode="slider", label="max npix in x")
-    max_npix_y = Range(1, 100, 50, mode="slider", label="max npix in y")
-    disco = Range(0, 255, 100, mode="slider", label="Discontinuity")
-    sum_of_grey = Range(50, 200, 100, mode="slider", label="Sum of greyvalue")
+    grey_thresh = Range(1, 255, 40, mode="slider", label="Grey threshold",
+        tooltip=_tip("Pixels brighter than this (after the high-pass, if on) can belong to a particle. Set it just above the background noise."))
+    min_npix = Range(1, 100, 25, mode="slider", label="Min pixels",
+        tooltip=_tip("Smallest particle, in pixels: smaller blobs are noise."))
+    min_npix_x = Range(1, 20, 5, mode="slider", label="min npix in x",
+        tooltip=_tip("Smallest width of a particle [px]."))
+    min_npix_y = Range(1, 20, 5, mode="slider", label="min npix in y",
+        tooltip=_tip("Smallest height of a particle [px]."))
+    max_npix = Range(1, 500, 400, mode="slider", label="max npix",
+        tooltip=_tip("Largest particle, in pixels: larger blobs (reflections) are dropped."))
+    max_npix_x = Range(1, 100, 50, mode="slider", label="max npix in x",
+        tooltip=_tip("Largest width of a particle [px]."))
+    max_npix_y = Range(1, 100, 50, mode="slider", label="max npix in y",
+        tooltip=_tip("Largest height of a particle [px]."))
+    disco = Range(0, 255, 100, mode="slider", label="Discontinuity",
+        tooltip=_tip("How much the brightness may rise again inside one blob before it is split into two particles."))
+    sum_of_grey = Range(50, 200, 100, mode="slider", label="Sum of greyvalue",
+        tooltip=_tip("Smallest total brightness of a particle (sum of its grey values)."))
 
     # Range control fields - allow users to adjust slider limits
     # grey_thresh_min = Int(1, label="Min")

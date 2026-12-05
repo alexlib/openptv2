@@ -3,7 +3,7 @@
 Three layers, all driving the real dialog model (``Tracking_Params``) and its real OK handler (``TrackHandler``):
 
 A. the dialog (fast): all combinations of tracker, direction, postprocess, align_4cam, holistic rounds, shared correction, fast_3d
-   switches, spatial consensus and corrective-pass settings are saved, the saved YAML resolves to what was chosen, re-opening the dialog
+   switches, spatial consensus and corrective-pass settings (each set where the chosen tracker has it) are saved, the saved YAML resolves to what was chosen, re-opening the dialog
    shows it again, and no velocity limit is clobbered by switching (the combinations are applied one after the other on ONE experiment,
    in a scrambled order, as a user clicking around would).
 B. the run (seconds): the YAML the dialog wrote drives a real tracking run on test_cavity (with the trajectory ROI that broke the legacy
@@ -35,13 +35,29 @@ FIRST, LAST = 10001, 10003
 ROI = '{"point_rule": "all_points_inside", "combine_rule": "and", "xy_polygon": [[-80, 80], [0, 80], [0, -80], [-80, -80]]}'
 
 
+#: the choices on the dialog itself; every other choice is an option of the chosen tracker (its generated form)
+TOP = ("tracker", "direction", "align_4cam")
+
+
 def _press_ok(exp, **choices):
-    """Open the dialog on the experiment, set the traits, press OK (the real handler writes the experiment)."""
+    """Open the dialog on the experiment, choose the tracker, set the other traits on the dialog or on the
+    chosen tracker's options form (a choice the tracker has no option for is not on screen and is skipped),
+    press OK (the real handler writes the experiment)."""
     dialog = Tracking_Params(exp)
+    if "tracker" in choices:
+        dialog.tracker = choices["tracker"]
     for name, value in choices.items():
-        setattr(dialog, name, value)
+        if name in TOP:
+            setattr(dialog, name, value)
+        elif name in dialog.options.values():
+            setattr(dialog.options, name, value)
     TrackHandler().closed(SimpleNamespace(object=dialog), is_ok=True)
     return dialog
+
+
+def _shown(dialog, name):
+    """What the dialog shows for a choice: on the dialog, or in the chosen tracker's options (None: not shown)."""
+    return getattr(dialog, name) if name in TOP else dialog.options.values().get(name)
 
 
 def _experiment(work: Path) -> Experiment:
@@ -102,19 +118,23 @@ def test_every_dialog_combination_is_saved_and_read_back(tmp_path):
         wanted = {k: choice[k] for k in saved}
         if choice["tracker"] != "two_phase":        # documented: the merged-blob loop and the shared correction run with two_phase only
             wanted["holistic_rounds"], wanted["shared_correction"] = 0, False
+        else:                                       # two_phase has no postprocess switch: the YAML keeps what it had
+            del wanted["postprocess"], saved["postprocess"]
         if saved != wanted:
             failures.append(f"saved {saved} != chosen {wanted}")
         if plugins.get("selected_tracking") != choice["tracker"]:
             failures.append(f"{choice['tracker']}: plugins.selected_tracking is {plugins.get('selected_tracking')!r}")
         if {k: track[k] for k in limits} != limits:
             failures.append(f"{choice}: the velocity limits changed: { {k: track[k] for k in limits} }")
-        if track.get("vfc_mode") != choice["vfc_mode"] or track.get("corrective_passes") != choice["corrective_passes"]:
-            failures.append(f"{choice}: vfc_mode / corrective_passes not saved")
+        if choice["tracker"] == "two_phase" and track.get("vfc_mode", "off") != choice["vfc_mode"]:
+            failures.append(f"{choice}: vfc_mode not saved")
+        if choice["tracker"] != "two_phase" and track.get("corrective_passes", 0) != choice["corrective_passes"]:
+            failures.append(f"{choice}: corrective_passes not saved")
         if choice["tracker"] == "fast_3d" and (track.get("epi_weight") != choice["epi_weight"] or track.get("accel_gate") != choice["accel_gate"]):
             failures.append(f"{choice}: the fast_3d switches were not saved")
         reopened = Tracking_Params(exp)         # what the user sees the next time
-        shown = {k: getattr(reopened, k) for k in wanted}
-        if shown != wanted:
+        shown = {k: _shown(reopened, k) for k in wanted if k in TOP or k in reopened.options.values()}
+        if shown != {k: wanted[k] for k in shown}:
             failures.append(f"reopened dialog shows {shown}, chosen {wanted}")
         yaml.safe_dump(exp.pm.parameters)       # plain types only (no numpy scalars, no traits objects)
     assert not failures, f"{len(failures)} of {len(combos)} combinations failed, e.g.:\n" + "\n".join(failures[:8])
@@ -129,7 +149,9 @@ def test_the_saved_yaml_of_every_tracker_reloads_into_the_same_choice(tmp_path):
         _press_ok(exp, tracker=tracker, direction=direction, postprocess=False, align_4cam=True)
         y = yaml.safe_load((work / "parameters_Run1.yaml").read_text())
         seen = resolve_tracking_setup(y["track"], y["plugins"])
-        assert (seen.tracker, seen.direction, seen.postprocess, seen.align_4cam) == (tracker, direction, False, True)
+        assert (seen.tracker, seen.direction, seen.align_4cam) == (tracker, direction, True)
+        if tracker != "two_phase":  # two_phase has no postprocess switch
+            assert seen.postprocess is False
 
 
 # --------------------------------------------------------------------------------------------------------------------

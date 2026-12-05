@@ -77,10 +77,10 @@ def create_dummy_par_dir(tmpdir):
     plugins_dir = tmp_dir / "plugins"
     plugins_dir.mkdir(exist_ok=True)
     # discovery imports each file and offers it for the classes it has
-    (plugins_dir / "my_sequence_.py").write_text(
-        "class Sequence:\n"
+    (plugins_dir / "my_detector_.py").write_text(
+        "class Detection:\n"
         "    def __init__(self, ptv=None, exp=None): pass\n"
-        "    def do_sequence(self): pass\n"
+        "    def do_detection(self): pass\n"
     )
     (plugins_dir / "my_tracker_.py").write_text(
         "class Tracking:\n"
@@ -116,20 +116,21 @@ def test_parameter_manager_yaml_plugins():
         assert "plugins" in ydata
         plugins = ydata["plugins"]
 
-        assert "selected_sequence" in plugins
+        assert "selected_detection" in plugins and "selected_correspondence" in plugins
+        assert "selected_sequence" not in plugins
         assert "selected_tracking" in plugins
         # Availability is a runtime fact and must NOT be persisted; the GUI
         # and batch runners rediscover it on every start.
-        assert "available_sequence" not in plugins
+        assert "available_detection" not in plugins
         assert "available_tracking" not in plugins
         # Check default selection
-        assert plugins["selected_sequence"] == "default"
+        assert plugins["selected_detection"] == "default"
         assert plugins["selected_tracking"] == "default"
         # Runtime discovery still sees the dummy local plugins
         from openptv2.plugins import discover_available_plugins
 
         discovered = discover_available_plugins(par_dir.parent / "plugins")
-        assert "my_sequence_" in discovered["available_sequence"]
+        assert "my_detector_" in discovered["available_detection"]
         assert "my_tracker_" in discovered["available_tracking"]
 
 

@@ -1,9 +1,22 @@
-from traits.api import Bool, Dict, Enum, Float, HasTraits, Int, List, Str
+
+from traits.api import (
+    Bool,
+    Button,
+    Dict,
+    Enum,
+    Float,
+    HasTraits,
+    Instance,
+    Int,
+    List,
+    Str,
+)
 from traitsui.api import (
     EnumEditor,
     Group,
     Handler,
     HGroup,
+    InstanceEditor,
     Item,
     Tabbed,
     VGroup,
@@ -11,17 +24,31 @@ from traitsui.api import (
     spring,
 )
 
+from openptv2.choices import (
+    STAGE_CHOICES,
+    apply_stage_choices,
+    apply_tracking_choices,
+    tracker_section,
+)
+from openptv2.config.parameter_models import (
+    DEFAULT_SORTGRID_RADIUS,
+    default,
+    sortgrid_radius,
+    splitter_warning,
+)
+from openptv2.plugins.params import shown_values
 from openptv2.tracking_setup import (
     DIRECTION_LABELS,
     DIRECTIONS,
-    TRACKER_LABELS,
+    TRACKER_LIMITS_NOTES,
     TRACKERS,
-    TrackingSetup,
-    apply_tracking_setup,
+    TrackingLimits,
     resolve_tracking_setup,
 )
 
 from .experiment import Experiment
+from .parameter_tips import cal_tip, tip
+from .params_form import ParamsForm
 
 DEFAULT_STRING = "---"
 DEFAULT_INT = -999
@@ -47,6 +74,15 @@ def parse_splitter_order(text) -> list:
 
 # define handler function for main parameters
 class ParamHandler(Handler):
+    def close(self, info, is_ok):
+        """OK with a value the chosen sequence method refuses keeps the dialog open and says which."""
+        if is_ok:
+            found = info.object.problems()
+            if found:
+                _show_problems("Main parameters", found)
+                return False
+        return True
+
     def closed(self, info, is_ok):
         if is_ok:
             main_params = info.object
@@ -153,13 +189,6 @@ class ParamHandler(Handler):
                 }
             )
 
-            # Update pft_version.par
-            if "pft_version" not in experiment.pm.parameters:
-                experiment.pm.parameters["pft_version"] = {}
-            experiment.pm.parameters["pft_version"]["Existing_Target"] = int(
-                main_params.Existing_Target
-            )
-
             # Update sequence.par
             base_name = [
                 main_params.Basename_1_Seq,
@@ -204,6 +233,9 @@ class ParamHandler(Handler):
                     "mask_base_name": main_params.Base_Name_Mask,
                 }
             )
+
+            main_params.write_stage_methods()
+            main_params.write_extra_keys()
 
             # Save all changes to the YAML file through the experiment
             experiment.save_active()
@@ -335,12 +367,13 @@ class CalHandler(Handler):
                 calib_params.Combine_Flag
             )
 
+            calib_params.write_planes()
+
             # Update orient.par
             if "orient" not in experiment.pm.parameters:
                 experiment.pm.parameters["orient"] = {}
             experiment.pm.parameters["orient"].update(
                 {
-                    "pnfo": calib_params.point_number_of_orientation,
                     "cc": int(calib_params.cc),
                     "xh": int(calib_params.xh),
                     "yh": int(calib_params.yh),
@@ -376,10 +409,8 @@ class CalHandler(Handler):
                 {
                     "dumbbell_eps": calib_params.dumbbell_eps,
                     "dumbbell_scale": calib_params.dumbbell_scale,
-                    "dumbbell_gradient_descent": calib_params.dumbbell_gradient_descent,
                     "dumbbell_penalty_weight": calib_params.dumbbell_penalty_weight,
                     "dumbbell_step": calib_params.dumbbell_step,
-                    "dumbbell_niter": calib_params.dumbbell_niter,
                     "dumbbell_fixed_camera": calib_params.dumbbell_fixed_camera,
                 }
             )
@@ -389,322 +420,335 @@ class CalHandler(Handler):
             print("Calibration parameters saved successfully!")
 
 
-class TrackHandler(Handler):
-    def closed(self, info, is_ok):
-        if is_ok:
-            track_params = info.object
-            experiment = track_params.experiment
-
-            print("Updating tracking parameters via Experiment...")
-
-            if "track" not in experiment.pm.parameters:
-                experiment.pm.parameters["track"] = {}
-            if "plugins" not in experiment.pm.parameters:
-                experiment.pm.parameters["plugins"] = {}
-
-            setup = TrackingSetup(
-                tracker=track_params.tracker,
-                direction=track_params.direction,
-                postprocess=bool(track_params.postprocess),
-                align_4cam=bool(track_params.align_4cam),
-                holistic_rounds=int(track_params.holistic_rounds),
-                shared_correction=bool(track_params.shared_correction),
-                epi_weight=float(track_params.epi_weight),
-                accel_gate=bool(track_params.accel_gate),
-            )
-            t_dict, p_dict = apply_tracking_setup(
-                setup,
-                {
-                    "dvxmin": track_params.dvxmin,
-                    "dvxmax": track_params.dvxmax,
-                    "dvymin": track_params.dvymin,
-                    "dvymax": track_params.dvymax,
-                    "dvzmin": track_params.dvzmin,
-                    "dvzmax": track_params.dvzmax,
-                    "angle": track_params.angle,
-                    "dacc": track_params.dacc,
-                    "leaf_weight": track_params.leaf_weight,
-                    "vfc_mode": track_params.vfc_mode,
-                    "vfc_radius": track_params.vfc_radius,
-                    "vfc_min_neighbors": int(track_params.vfc_min_neighbors),
-                    "vfc_gate": (
-                        None
-                        if track_params.vfc_gate <= 0
-                        else float(track_params.vfc_gate)
-                    ),
-                    "vfc_post_min_tol": track_params.vfc_post_min_tol,
-                    "vfc_bootstrap": bool(track_params.vfc_bootstrap),
-                    "vfc_affine": bool(track_params.vfc_affine),
-                    **track_params.corrective_settings_to_write(),
-                },
-                experiment.pm.parameters.get("plugins", {}),
-            )
-
-            t_dict["leaf_weight"] = float(track_params.leaf_weight)
-            experiment.pm.parameters["track"].update(t_dict)
-            experiment.pm.parameters["plugins"].update(p_dict)
-
-            # Keep the live GUI plugin selector in sync immediately, so the
-            # next "Track" run picks up this choice without a detour
-            # through the (now sequence-only) Plugins dialog -- see
-            # ptv.run_tracking_plugin()'s persisted-selection preference,
-            # which makes this belt-and-suspenders rather than load-bearing.
-            live_plugins = getattr(experiment, "plugins", None)
-            if live_plugins is not None and hasattr(live_plugins, "track_alg"):
-                try:
-                    live_plugins.track_alg = p_dict["selected_tracking"]
-                except Exception:
-                    pass
-
-            experiment.save_active()
-            print("Tracking parameters saved successfully!")
-
-
-_CORRECTIVE_KEYS = (
-    "corrective_passes",
-    "corrective_release_ghosts",
-    "corrective_forward",
-)
-
-
-def _custom_trackers(experiment) -> dict:
-    """The experiment's own tracking plugins (its ``plugins/`` folder, beside the
-    YAML) and those installed as packages: name -> first docstring line."""
+def _plugins_dir(experiment):
     from pathlib import Path
-
-    from openptv2.plugins.loader import custom_tracking_plugins
 
     pm = getattr(experiment, "pm", None)
     yaml_path = getattr(pm, "yaml_path", None) if pm is not None else None
-    plugins_dir = Path(yaml_path).parent / "plugins" if yaml_path else None
+    return Path(yaml_path).parent / "plugins" if yaml_path else None
+
+
+def _methods(stage: str, experiment) -> dict:
+    """The methods offered for a stage: the built-ins, then the plugins installed as
+    packages and those in the experiment's ``plugins/`` folder (beside the YAML)."""
+    from openptv2.plugins import loader
+
+    def listing(folder):
+        return loader.tracking_methods(folder) if stage == "tracking" else loader.stage_methods(stage, folder)
+
     try:
-        return custom_tracking_plugins(plugins_dir)
+        return listing(_plugins_dir(experiment))
     except Exception as exc:  # the dialog must open whatever a plugin folder holds
-        print(f"Warning: could not list the tracking plugins: {exc}")
-        return {}
+        print(f"Warning: could not list the {stage} plugins: {exc}")
+        return listing(None)
+
+
+def _picker_labels(methods: dict) -> dict:
+    # TraitsUI sorts the labels and strips an "NN:" prefix: the order of `methods` is kept
+    return {name: f"{i:02d}:{m.label}" for i, (name, m) in enumerate(methods.items())}
+
+
+def _short_title(label: str) -> str:
+    return label.split(" (")[0].split(":")[0].strip()
+
+
+def _wrapped(text: str) -> str:
+    import textwrap
+
+    return textwrap.fill(text, 78) if text else ""
+
+
+def _wrap_keep_indent(line: str, width: int = 90) -> str:
+    import textwrap
+
+    body = line.lstrip(" -")
+    lead = line[: len(line) - len(body)]
+    return textwrap.fill(body, width, initial_indent=lead, subsequent_indent=" " * len(lead))
+
+
+def _show_problems(title: str, found: list[str]) -> None:
+    try:
+        from pyface.api import error
+
+        error(None, "Please correct:\n\n" + "\n".join(found), title=title)
+    except Exception:  # no toolkit (a script): the console
+        print(f"{title}: " + "; ".join(found))
+
+
+class TrackHandler(Handler):
+    def close(self, info, is_ok):
+        """OK with a value the chosen tracker refuses keeps the dialog open and says which."""
+        if is_ok:
+            found = info.object.problems()
+            if found:
+                _show_problems("Tracking parameters", found)
+                return False
+        return True
+
+    def closed(self, info, is_ok):
+        if is_ok:
+            info.object.save()
 
 
 class Tracking_Params(HasTraits):
+    """Tracking parameters: the tracker, the search box all trackers share, and the options of
+    the chosen tracker, generated from what it declares (``Params``,
+    docs/plans/2026-12-05-method-pickers-and-generated-forms.md). The dialog knows no tracker's
+    options by name."""
+
     tracker = Enum(*TRACKERS)  # per experiment: the kept trackers, then its plugins (see __init__)
     tracker_labels = Dict()  # tracker -> "NN:label" for the picker; NN keeps the order
+    tracker_help = Str()
     direction = Enum(*DIRECTIONS)
-    epi_weight = Float(0.0)
-    accel_gate = Bool(False)
-    postprocess = Bool(True)
     align_4cam = Bool(False)
-    dvxmin = Float()
-    dvxmax = Float()
-    dvymin = Float()
-    dvymax = Float()
-    dvzmin = Float()
-    dvzmax = Float()
-    angle = Float()
-    dacc = Float()
-    leaf_weight = Float()
-    holistic_rounds = Int(0)
-    shared_correction = Bool(False)
-    vfc_mode = Enum("off", "pre", "post", "both")
-    vfc_radius = Float(10.0)
-    vfc_min_neighbors = Int(3)
-    vfc_gate = Float(0.0)
-    vfc_post_min_tol = Float(0.5)
-    vfc_bootstrap = Bool(False)
-    vfc_affine = Bool(False)
-    corrective_passes = Int(2)  # the default 3D tracker runs 2 passes when the key is absent
-    corrective_release_ghosts = Bool(True)
-    corrective_forward = Bool(True)
-
-    def _corrective_values(self) -> dict:
-        return {
-            "corrective_passes": int(self.corrective_passes),
-            "corrective_release_ghosts": bool(self.corrective_release_ghosts),
-            "corrective_forward": bool(self.corrective_forward),
-        }
-
-    def corrective_settings_to_write(self) -> dict:
-        """The corrective-pass keys to save: only if the YAML had them or the user
-        changed them (a YAML without them keeps the tracker's own default)."""
-        in_yaml, loaded = self._corrective_loaded
-        now = self._corrective_values()
-        return now if in_yaml or now != loaded else {}
+    limits = Instance(HasTraits)
+    limits_note = Str()
+    options = Instance(HasTraits)
+    has_options = Bool(False)
+    suggest = Button("Suggest from my data")
+    preview = Button("Preview on a few frames")
+    preview_frames = Int(5)
+    preview_text = Str()
+    has_preview = Bool(False)
+    advice = Str()
+    has_advice = Bool(False)
 
     def __init__(self, experiment: Experiment):
-        super(Tracking_Params, self).__init__()
+        super().__init__()
         self.experiment = experiment
-        tracking_params = experiment.pm.get_section("track")
-        plugins_params = experiment.pm.parameters.get("plugins", {})
+        params = experiment.pm.parameters
+        self._track = dict(experiment.pm.get_section("track"))  # a missing section names itself
+        plugins = params.get("plugins")
+        self._plugins = dict(plugins) if isinstance(plugins, dict) else {}
+        self._forms: dict = {}
+        self._shared_pass: bool | None = None  # what "Suggest from my data" advised for ptv.shared_pass
 
-        self.dvxmin = float(tracking_params.get("dvxmin", -10.0))
-        self.dvxmax = float(tracking_params.get("dvxmax", 10.0))
-        self.dvymin = float(tracking_params.get("dvymin", -10.0))
-        self.dvymax = float(tracking_params.get("dvymax", 10.0))
-        self.dvzmin = float(tracking_params.get("dvzmin", -10.0))
-        self.dvzmax = float(tracking_params.get("dvzmax", 10.0))
-        self.angle = float(tracking_params.get("angle", 120.0))
-        self.dacc = float(tracking_params.get("dacc", 5.0))
-        self.postprocess = bool(tracking_params.get("postprocess", True))
-        self.leaf_weight = float(tracking_params.get("leaf_weight", 1.0))
-        raw_vfc_mode = str(tracking_params.get("vfc_mode", "off"))
-        self.vfc_mode = (
-            raw_vfc_mode
-            if raw_vfc_mode in ("off", "pre", "post", "both")
-            else "off"
-        )
-        self.vfc_radius = float(tracking_params.get("vfc_radius", 10.0))
-        self.vfc_min_neighbors = int(tracking_params.get("vfc_min_neighbors", 3))
-        raw_gate = tracking_params.get("vfc_gate", None)
-        self.vfc_gate = 0.0 if raw_gate is None else float(raw_gate)
-        self.vfc_post_min_tol = float(tracking_params.get("vfc_post_min_tol", 0.5))
-        self.vfc_bootstrap = bool(tracking_params.get("vfc_bootstrap", False))
-        self.vfc_affine = bool(tracking_params.get("vfc_affine", False))
-        self.corrective_passes = int(tracking_params.get("corrective_passes", 2))
-        self.corrective_release_ghosts = bool(
-            tracking_params.get("corrective_release_ghosts", True)
-        )
-        self.corrective_forward = bool(tracking_params.get("corrective_forward", True))
-        # remembered so that saving the dialog does not add keys the YAML never had
-        self._corrective_loaded = (
-            any(k in tracking_params for k in _CORRECTIVE_KEYS),
-            self._corrective_values(),
+        self.methods = _methods("tracking", experiment)
+        self.add_trait("tracker", Enum(*self.methods))
+        self.tracker_labels = _picker_labels(self.methods)
+        self.limits = ParamsForm(
+            TrackingLimits, shown_values(TrackingLimits, self._track), title="Search box"
         )
 
-        # the kept trackers, then the experiment's own tracking plugins (found by
-        # their Tracking class, labelled with their docstring's first line)
-        custom = _custom_trackers(experiment)
-        options = [*TRACKERS, *(name for name in custom if name not in TRACKERS)]
-        self.add_trait("tracker", Enum(*options))
-        labels = [TRACKER_LABELS[t] for t in TRACKERS] + [
-            f"{name} (plugin)" + (f" - {custom[name]}" if custom[name] else "")
-            for name in options[len(TRACKERS):]
-        ]
-        # TraitsUI sorts the labels and strips an "NN:" prefix: the built-ins stay first
-        self.tracker_labels = {
-            option: f"{i:02d}:{label}" for i, (option, label) in enumerate(zip(options, labels))
-        }
         # one resolver for new and old YAMLs (docs/trackers.md)
-        setup = resolve_tracking_setup(tracking_params, plugins_params)
-        if setup.tracker in options:
-            self.tracker = setup.tracker
-        else:
+        setup = resolve_tracking_setup(self._track, self._plugins)
+        chosen = setup.tracker
+        if chosen not in self.methods:
             if setup.custom:
                 print(
                     f"Warning: tracking plugin {setup.tracker!r} is selected but not found in the "
                     f"experiment's plugins folder; showing {TRACKERS[0]!r}, which OK will save"
                 )
-            self.tracker = TRACKERS[0]
+            chosen = TRACKERS[0]
         self.direction = setup.direction
-        self.postprocess = setup.postprocess
         self.align_4cam = setup.align_4cam
-        self.holistic_rounds = setup.holistic_rounds
-        self.shared_correction = setup.shared_correction
-        self.epi_weight = setup.epi_weight
-        self.accel_gate = setup.accel_gate
+        self.tracker = chosen
+        self._show(chosen)
+        self.observe(lambda event: self._show(event.new), "tracker")
+
+    def form_for(self, name: str) -> ParamsForm:
+        """The options form of a tracker, made once per dialog: switching trackers back and forth
+        keeps what was typed."""
+        if name not in self._forms:
+            m = self.methods[name]
+            self._forms[name] = ParamsForm(
+                m.model, shown_values(m.model, tracker_section(self.experiment.pm.parameters, m)), title=_short_title(m.label),
+                empty_text="This tracker has no options of its own.",
+            )
+        return self._forms[name]
+
+    def _show(self, name: str) -> None:
+        if name not in getattr(self, "methods", {}):
+            return
+        self.options = self.form_for(name)
+        self.has_options = self.methods[name].model is not None
+        self.tracker_help = _wrapped(self.methods[name].description)
+        self.limits_note = _wrapped(TRACKER_LIMITS_NOTES.get(
+            name, "A custom tracker: its description says which of these limits it uses."))
+
+    def _suggest_fired(self) -> None:
+        self.advice = self.suggest_from_data()
+        self.has_advice = True
+
+    def suggest_from_data(self) -> str:
+        """Measure this YAML's sequence results and choose the tracker and the extras the measurements
+        call for (``openptv2.tracking_advice``, docs/trackers.md "Choosing"). Returns the explanation;
+        the choices are put into the dialog and saved on OK."""
+        from openptv2.pipeline.ptv import run_store_root
+        from openptv2.storage import RunStore, find_existing_store
+        from openptv2.tracking_advice import advise, describe_store, format_advice
+
+        try:
+            path = find_existing_store(run_store_root(self.experiment))
+            store = RunStore(path, mode="r") if path is not None else None
+            if store is None or not list(store.frames()):
+                return "Run the sequence step first: the advice is measured on its results."
+            seq = self.experiment.pm.parameters.get("sequence") or {}
+            measured = describe_store(store, seq.get("first"), seq.get("last"))
+        except Exception as exc:  # an old or partial store: say so, keep the dialog usable
+            return f"Could not measure the sequence results: {exc}"
+        advice = advise(measured)
+        self.tracker = advice.tracker
+        if "shared_correction" in self.options.values():
+            self.options.shared_correction = advice.shared_correction
+        self._shared_pass = advice.shared_pass
+        lines = format_advice(advice).strip().splitlines()
+        step = measured.step_mm
+        if step == step and step > 0:
+            bounds = self.limits.values()
+            box = max(abs(float(bounds[k])) for k in ("dvxmin", "dvxmax", "dvymin", "dvymax", "dvzmin", "dvzmax"))
+            lines.append(f"    - Typical step {step:.3g} mm/frame: a search box of about +-{3 * step:.2g} mm/frame "
+                         f"(3 steps) or the largest real step; the largest bound is {box:g} now.")
+        if measured.n_frames < 20:
+            lines.append(f"    - Measured on {measured.n_frames} frames only: the numbers are rough; process more "
+                         "frames for firmer advice.")
+        lines.append("Put into this dialog: the tracker" + (", the shared-blob correction" if advice.tracker ==
+                     "two_phase" else "") + " and the shared-blob pass (Main parameters). OK saves them.")
+        return "\n".join(_wrap_keep_indent(line) for line in lines)
+
+    def problems(self) -> list[str]:
+        """What OK would refuse: values outside what the search box or the chosen tracker declares."""
+        return self.limits.problems() + self.options.problems()
+
+    def save(self) -> None:
+        """Write the chosen tracker, the search box and the chosen tracker's options into the
+        YAML and save it. An option the YAML does not have is written only if it was changed."""
+        self.apply(self.experiment.pm.parameters)
+        self.experiment.save_active()
+        print("Tracking parameters saved successfully!")
+
+    def _preview_fired(self) -> None:
+        self.preview_text = self.preview_with_these_values()
+        self.has_preview = True
+
+    def preview_with_these_values(self) -> str:
+        """Run the first frames with the dialog's values, without saving them (``openptv2.batch.preview``)."""
+        import copy
+
+        from openptv2.batch.preview import preview
+
+        found = self.problems()
+        if found:
+            return "Not run: " + "; ".join(found)
+        yaml_path = getattr(self.experiment.pm, "yaml_path", None)
+        if yaml_path is None:
+            return "Not run: save the parameters to a YAML file first."
+        parameters = copy.deepcopy(self.experiment.pm.parameters)
+        self.apply(parameters)
+        try:
+            return preview(yaml_path, self.preview_frames, parameters=parameters).text()
+        except Exception as exc:  # the dialog stays open and says why
+            return f"The preview failed: {exc}"
+
+    def apply(self, parameters: dict) -> None:
+        """Put the dialog's choices into ``parameters`` (a parameter file's content)."""
+        m = self.methods[self.tracker]
+        apply_tracking_choices(
+            parameters, m, direction=self.direction, align_4cam=self.align_4cam, limits=self.limits.values(),
+            values=self.form_for(self.tracker).values(), shared_pass=self._shared_pass,
+        )
 
     Tracking_Params_View = View(
+        VGroup(  # one page, top to bottom (top-level groups would become tabs)
         VGroup(
-            Item(
-                name="tracker",
-                label="Tracker:",
-                editor=EnumEditor(name="object.tracker_labels"),
+            HGroup(
+                Item(name="tracker", label="Tracker:", editor=EnumEditor(name="object.tracker_labels"),
+                     tooltip=_wrapped("Which tracker links the 3D points of the frames into trajectories. "
+                                      "Two-phase for real or noisy data, Fast 3D for exact (simulated) data, "
+                                      "Trackcorr to reproduce the old OpenPTV. 'Suggest from my data' "
+                                      "chooses from your points. [YAML: track.tracker]")),
+                Item(name="suggest", show_label=False,
+                     tooltip="Measure the points of the sequence step and choose the tracker and the "
+                             "overlapping-particle options they call for (docs/trackers.md, 'Choosing')."),
             ),
-            Item(
-                name="direction",
-                label="Direction:",
-                editor=EnumEditor(values=dict(DIRECTION_LABELS)),
-            ),
-            Item(
-                name="postprocess",
-                label="Post-process (trackcorr, fast_3d: reciprocity + gap bridging):",
-                enabled_when="tracker != 'two_phase'",
-            ),
-            Item(
-                name="align_4cam",
-                label="Align 4-camera subsets (fixes 3-cam calibration jumps for all trackers):",
-            ),
+            Item(name="tracker_help", style="readonly", show_label=False),
+            Item(name="advice", style="readonly", show_label=False, visible_when="has_advice"),
+            Item(name="direction", label="Direction:", editor=EnumEditor(values=dict(DIRECTION_LABELS)),
+                 tooltip=_wrapped("Track forward in time only, or forward and then backward: the backward "
+                                  "pass finds track starts the forward pass missed. Forward + backward is "
+                                  "the default and gives better tracks. [YAML: track.direction]")),
+            Item(name="align_4cam", label="Align 4-camera subsets",
+                 tooltip="Align the points seen by 3 cameras onto those seen by all 4 before tracking "
+                         "(fixes jumps from small calibration differences; all trackers)."),
             show_border=True,
-            label="Pipeline",
+            label="Method",
+        ),
+        VGroup(
+            Item(name="limits_note", style="readonly", show_label=False),
+            Item(name="limits", style="custom", show_label=False, editor=InstanceEditor()),
+            show_border=True,
+            label="How far a particle can move between frames (all trackers)",
+        ),
+        VGroup(
+            Item(name="options", style="custom", show_label=False, editor=InstanceEditor()),
+            show_border=True,
+            label="Options of the chosen tracker",
+            visible_when="has_options",
         ),
         VGroup(
             HGroup(
-                Item(name="dvxmin", label="dvxmin (mm/frame):"),
-                Item(name="dvxmax", label="dvxmax (mm/frame):"),
+                Item(name="preview", show_label=False,
+                     tooltip=_wrapped("Run the first frames of the sequence with the values shown here, without "
+                                      "saving them. Only the stages a change affects run again; your results are "
+                                      "not touched.")),
+                Item(name="preview_frames", label="Frames:"),
             ),
-            HGroup(
-                Item(name="dvymin", label="dvymin (mm/frame):"),
-                Item(name="dvymax", label="dvymax (mm/frame):"),
-            ),
-            HGroup(
-                Item(name="dvzmin", label="dvzmin (mm/frame):"),
-                Item(name="dvzmax", label="dvzmax (mm/frame):"),
-            ),
-            HGroup(
-                Item(name="angle", label="Angle [gon]:"),
-                Item(name="dacc", label="dacc (mm/frame2):"),
-            ),
-            HGroup(
-                Item(name="leaf_weight", label="two_phase: 2D leaf weight (0=off):",
-                     enabled_when="tracker == 'two_phase'"),
-                Item(name="shared_correction", label="Correct shared blobs (two_phase):",
-                     enabled_when="tracker == 'two_phase'"),
-                Item(name="holistic_rounds", label="Merged-blob rounds (two_phase; 0=off):",
-                     enabled_when="tracker == 'two_phase'"),
-            ),
-            HGroup(
-                Item(name="epi_weight", label="fast_3d: epipolar penalty (0=off):",
-                     enabled_when="tracker == 'fast_3d'"),
-                Item(name="accel_gate", label="fast_3d: limit by dacc/angle:",
-                     enabled_when="tracker == 'fast_3d'"),
-            ),
+            Item(name="preview_text", style="readonly", show_label=False, visible_when="has_preview"),
             show_border=True,
-            label="Search Box & Kinematic Limits",
+            label="Try it",
         ),
-        VGroup(
-            HGroup(
-                Item(name="vfc_mode", label="VFC mode (off/pre/post/both):"),
-                Item(name="vfc_radius", label="Radius (mm):"),
-                Item(name="vfc_min_neighbors", label="Min neighbors:"),
-            ),
-            HGroup(
-                Item(name="vfc_gate", label="Pre-gate (mm/f, 0=off):"),
-                Item(name="vfc_post_min_tol", label="Post min tol (mm/f):"),
-            ),
-            HGroup(
-                Item(name="vfc_bootstrap", label="Cold-start bootstrap:"),
-                Item(name="vfc_affine", label="Affine consensus (tr(A)=0):"),
-            ),
-            show_border=True,
-            label="Spatial Consensus (VFC — Two-Phase Tracker)",
         ),
-        VGroup(
-            HGroup(
-                Item(name="corrective_passes", label="Passes (0=off, 1 is enough):"),
-                Item(name="corrective_release_ghosts", label="Release ghosts:"),
-                Item(name="corrective_forward", label="Extend track ends too:"),
-            ),
-            show_border=True,
-            label="Corrective Pass (extend tracks with free detections; "
-            "default 3D tracker)",
-        ),
-        buttons=["Undo", "OK", "Cancel"],
+        buttons=["OK", "Cancel"],
         handler=TrackHandler(),
+        resizable=True,
         title="Tracking Parameters",
     )
 
 
+def _stage_group(stage: str, title: str, help_text: str) -> Group:
+    """The picker of one stage (detection or correspondence) with the chosen method's options."""
+    return Group(
+        Item(name=f"{stage}_method", label="Method:", editor=EnumEditor(name=f"object.{stage}_labels"),
+             tooltip=_wrapped(help_text)),
+        Item(name=f"{stage}_help", style="readonly", show_label=False),
+        Group(
+            Item(name=f"{stage}_options", style="custom", show_label=False, editor=InstanceEditor()),
+            label="Options of the chosen method",
+            show_border=True,
+            visible_when=f"{stage}_has_options",
+        ),
+        orientation="vertical",
+        show_border=True,
+        label=title,
+    )
+
+
 class Main_Params(HasTraits):
+    # Sequence tab: the method (a sequence plugin) and its options, generated from what it declares
+    detection_method = Enum("default")
+    detection_labels = Dict()
+    detection_help = Str()
+    detection_options = Instance(HasTraits)
+    detection_has_options = Bool(False)
+    correspondence_method = Enum("default")
+    correspondence_labels = Dict()
+    correspondence_help = Str()
+    correspondence_options = Instance(HasTraits)
+    correspondence_has_options = Bool(False)
+
     # Panel 1: General
-    Num_Cam = Int(label="Number of cameras: ")
-    Accept_OnlyAllCameras = Bool(label="Accept only points seen from all cameras?")
-    pair_Flag = Bool(label="Include pairs")
+    Num_Cam = Int(label="Number of cameras: ", tooltip=tip("Num_Cam"))
+    Accept_OnlyAllCameras = Bool(label="Accept only points seen from all cameras?", tooltip=tip("Accept_OnlyAllCameras"))
+    pair_Flag = Bool(label="Include pairs", tooltip=tip("pair_Flag"))
     Triangulation = Enum(
-        "lsq", "pairs", "weighted", label="3D from rays (lsq = nearest all rays)"
+        "lsq", "pairs", "weighted", label="3D from rays (lsq = nearest all rays)", tooltip=tip("Triangulation")
     )
     pair_enable_flag = True
     all_enable_flag = False
     # hp_enable_flag = Bool()
     negative_image_flag = Bool()
-    Splitter = Bool(label="Split images into 4?")
-    Splitter_Order = Str("0,1,3,2", label="Splitter view order (TL,TR,BL,BR)")
+    Splitter = Bool(label="Split images into 4?", tooltip=tip("Splitter"))
+    Splitter_Order = Str("0,1,3,2", label="Splitter view order (TL,TR,BL,BR)", tooltip=tip("Splitter_Order"))
 
     tiff_flag = Bool()
     imx = Int()
@@ -717,67 +761,70 @@ class Main_Params(HasTraits):
     fixp_name = Str()
     img_ori = List()
 
-    Name_1_Image = Str(label="Name of 1. image")
-    Name_2_Image = Str(label="Name of 2. image")
-    Name_3_Image = Str(label="Name of 3. image")
-    Name_4_Image = Str(label="Name of 4. image")
-    Cali_1_Image = Str(label="Calibration data for 1. image")
-    Cali_2_Image = Str(label="Calibration data for 2. image")
-    Cali_3_Image = Str(label="Calibration data for 3. image")
-    Cali_4_Image = Str(label="Calibration data for 4. image")
+    Name_1_Image = Str(label="Name of 1. image", tooltip=tip("Name_1_Image"))
+    Name_2_Image = Str(label="Name of 2. image", tooltip=tip("Name_2_Image"))
+    Name_3_Image = Str(label="Name of 3. image", tooltip=tip("Name_3_Image"))
+    Name_4_Image = Str(label="Name of 4. image", tooltip=tip("Name_4_Image"))
+    Cali_1_Image = Str(label="Calibration data for 1. image", tooltip=tip("Cali_1_Image"))
+    Cali_2_Image = Str(label="Calibration data for 2. image", tooltip=tip("Cali_2_Image"))
+    Cali_3_Image = Str(label="Calibration data for 3. image", tooltip=tip("Cali_3_Image"))
+    Cali_4_Image = Str(label="Calibration data for 4. image", tooltip=tip("Cali_4_Image"))
 
-    Refr_Air = Float(label="Air (n):")
-    Refr_Glass = Float(label="Glass (n):")
-    Refr_Water = Float(label="Water (n):")
-    Thick_Glass = Float(label="Glass thickness (mm):")
+    Refr_Air = Float(label="Air (n):", tooltip=tip("Refr_Air"))
+    Refr_Glass = Float(label="Glass (n):", tooltip=tip("Refr_Glass"))
+    Refr_Water = Float(label="Water (n):", tooltip=tip("Refr_Water"))
+    Thick_Glass = Float(label="Glass thickness (mm):", tooltip=tip("Thick_Glass"))
 
     # New panel 2: ImageProcessing
-    HighPass = Bool(label="High pass filter")
-    Gray_Tresh_1 = Int(label="1st image (0-255)")
-    Gray_Tresh_2 = Int(label="2nd image (0-255)")
-    Gray_Tresh_3 = Int(label="3rd image (0-255)")
-    Gray_Tresh_4 = Int(label="4th image (0-255)")
-    Min_Npix = Int(label="min npix (px)")
-    Max_Npix = Int(label="max npix (px)")
-    Min_Npix_x = Int(label="min npix x (px)")
-    Max_Npix_x = Int(label="max npix x (px)")
-    Min_Npix_y = Int(label="min npix y (px)")
-    Max_Npix_y = Int(label="max npix y (px)")
-    Sum_Grey = Int(label="Sum of grey (0-255 sum)")
-    Tol_Disc = Int(label="Tolerable discont. (grey)")
-    Size_Cross = Int(label="Size of crosses (px)")
-    Subtr_Mask = Bool(label="Subtract mask")
-    Base_Name_Mask = Str(label="Base name for the mask")
-    Existing_Target = Bool(label="Use existing_target files?")
-    Negative = Bool(label="Negative images?")
+    HighPass = Bool(label="High pass filter", tooltip=tip("HighPass"))
+    HighPass_Size = Int(label="High pass filter size (px)", tooltip=tip("HighPass_Size"))
+    Gray_Tresh_1 = Int(label="1st image (0-255)", tooltip=tip("Gray_Tresh_1"))
+    Gray_Tresh_2 = Int(label="2nd image (0-255)", tooltip=tip("Gray_Tresh_2"))
+    Gray_Tresh_3 = Int(label="3rd image (0-255)", tooltip=tip("Gray_Tresh_3"))
+    Gray_Tresh_4 = Int(label="4th image (0-255)", tooltip=tip("Gray_Tresh_4"))
+    Min_Npix = Int(label="min npix (px)", tooltip=tip("Min_Npix"))
+    Max_Npix = Int(label="max npix (px)", tooltip=tip("Max_Npix"))
+    Min_Npix_x = Int(label="min npix x (px)", tooltip=tip("Min_Npix_x"))
+    Max_Npix_x = Int(label="max npix x (px)", tooltip=tip("Max_Npix_x"))
+    Min_Npix_y = Int(label="min npix y (px)", tooltip=tip("Min_Npix_y"))
+    Max_Npix_y = Int(label="max npix y (px)", tooltip=tip("Max_Npix_y"))
+    Sum_Grey = Int(label="Sum of grey (0-255 sum)", tooltip=tip("Sum_Grey"))
+    Tol_Disc = Int(label="Tolerable discont. (grey)", tooltip=tip("Tol_Disc"))
+    Size_Cross = Int(label="Size of crosses (px)", tooltip=tip("Size_Cross"))
+    Subtr_Mask = Bool(label="Subtract mask", tooltip=tip("Subtr_Mask"))
+    Base_Name_Mask = Str(label="Base name for the mask", tooltip=tip("Base_Name_Mask"))
+    Negative = Bool(label="Negative images?", tooltip=tip("Negative"))
 
     # New panel 3: Sequence
-    Seq_First = Int(label="First sequence image:")
-    Seq_Last = Int(label="Last sequence image:")
-    Basename_1_Seq = Str(label="Basename for 1. sequence")
-    Basename_2_Seq = Str(label="Basename for 2. sequence")
-    Basename_3_Seq = Str(label="Basename for 3. sequence")
-    Basename_4_Seq = Str(label="Basename for 4. sequence")
-    Parallel_Preprocess = Bool(label="Parallel Pre-processing")
-    Num_Workers = Int(label="Number of workers (0 for auto)")
+    Seq_First = Int(label="First sequence image:", tooltip=tip("Seq_First"))
+    Seq_Last = Int(label="Last sequence image:", tooltip=tip("Seq_Last"))
+    Basename_1_Seq = Str(label="Basename for 1. sequence", tooltip=tip("Basename_1_Seq"))
+    Basename_2_Seq = Str(label="Basename for 2. sequence", tooltip=tip("Basename_2_Seq"))
+    Basename_3_Seq = Str(label="Basename for 3. sequence", tooltip=tip("Basename_3_Seq"))
+    Basename_4_Seq = Str(label="Basename for 4. sequence", tooltip=tip("Basename_4_Seq"))
+    Parallel_Preprocess = Bool(label="Parallel Pre-processing", tooltip=tip("Parallel_Preprocess"))
+    Num_Workers = Int(label="Number of workers (0 for auto)", tooltip=tip("Num_Workers"))
+    Result_Store = Str(label="Results store (.zarr)", tooltip=tip("Result_Store"))
+    splitter_note = Str()
 
     # Panel 4: ObservationVolume
-    Xmin = Float(label="Xmin (mm)")
-    Xmax = Float(label="Xmax (mm)")
-    Zmin1 = Float(label="Zmin (mm)")
-    Zmin2 = Float(label="Zmin (mm)")
-    Zmax1 = Float(label="Zmax (mm)")
-    Zmax2 = Float(label="Zmax (mm)")
+    Xmin = Float(label="Xmin (mm)", tooltip=tip("Xmin"))
+    Xmax = Float(label="Xmax (mm)", tooltip=tip("Xmax"))
+    Zmin1 = Float(label="Zmin (mm)", tooltip=tip("Zmin1"))
+    Zmin2 = Float(label="Zmin (mm)", tooltip=tip("Zmin2"))
+    Zmax1 = Float(label="Zmax (mm)", tooltip=tip("Zmax1"))
+    Zmax2 = Float(label="Zmax (mm)", tooltip=tip("Zmax2"))
 
     # Panel 5: ParticleDetection
-    Min_Corr_nx = Float(label="min corr for ratio nx")
-    Min_Corr_ny = Float(label="min corr for ratio ny")
-    Min_Corr_npix = Float(label="min corr for ratio npix")
-    Sum_gv = Float(label="sum of gv")
-    Min_Weight_corr = Float(label="min for weighted correlation")
-    Tol_Band = Float(label="eps0, epipolar band (mm)")
-    Shared_Pass = Bool(label="Shared-blob second pass (recover overlapping particles)")
-    Light_Check = Bool(label="Light check on 3-cam points (drop ghosts)")
+    Min_Corr_nx = Float(label="min corr for ratio nx", tooltip=tip("Min_Corr_nx"))
+    Min_Corr_ny = Float(label="min corr for ratio ny", tooltip=tip("Min_Corr_ny"))
+    Min_Corr_npix = Float(label="min corr for ratio npix", tooltip=tip("Min_Corr_npix"))
+    Sum_gv = Float(label="sum of gv", tooltip=tip("Sum_gv"))
+    Min_Weight_corr = Float(label="min for weighted correlation", tooltip=tip("Min_Weight_corr"))
+    Tol_Band = Float(label="eps0, epipolar band (mm)", tooltip=tip("Tol_Band"))
+    Candidate_Limit = Int(label="Epipolar candidates per dot (0 = all)", tooltip=tip("Candidate_Limit"))
+    Shared_Pass = Bool(label="Shared-blob second pass (recover overlapping particles)", tooltip=tip("Shared_Pass"))
+    Light_Check = Bool(label="Light check on 3-cam points (drop ghosts)", tooltip=tip("Light_Check"))
 
     Group1 = Group(
         Group(
@@ -857,8 +904,8 @@ class Main_Params(HasTraits):
         Group(
             Item(name="Subtr_Mask"),
             Item(name="Base_Name_Mask"),
-            Item(name="Existing_Target"),
             Item(name="HighPass"),
+            Item(name="HighPass_Size", enabled_when="HighPass"),
             Item(name="Negative"),
             orientation="horizontal",
         ),
@@ -868,6 +915,13 @@ class Main_Params(HasTraits):
     )
 
     Group4 = Group(
+        _stage_group("detection", "Detection: find the particles",
+                     "How the particles are found in the camera images of each frame. Standard for tracer "
+                     "particles (also with splitter cameras); others for bubbles or masked objects; 'Keep' to "
+                     "match particles already in the store. [YAML: plugins.selected_detection]"),
+        _stage_group("correspondence", "Correspondence: match the cameras",
+                     "How the particles of the cameras are matched into 3D positions. [YAML: "
+                     "plugins.selected_correspondence]"),
         Group(
             Item(name="Seq_First"),
             Item(name="Seq_Last"),
@@ -885,7 +939,8 @@ class Main_Params(HasTraits):
             Item(name="Num_Workers"),
             orientation="horizontal",
         ),
-        label="Parameters for sequence processing",
+        Group(Item(name="Result_Store")),
+        label="Sequence",
         orientation="vertical",
         show_border=True,
     )
@@ -911,6 +966,7 @@ class Main_Params(HasTraits):
                 Item(name="Min_Corr_ny"),
                 Item(name="Sum_gv"),
                 Item(name="Tol_Band"),
+                Item(name="Candidate_Limit"),
                 orientation="vertical",
             ),
             orientation="horizontal",
@@ -926,7 +982,10 @@ class Main_Params(HasTraits):
     )
 
     Main_Params_View = View(
-        Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        VGroup(
+            Item(name="splitter_note", style="readonly", show_label=False, visible_when="splitter_note != ''"),
+            Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        ),
         resizable=True,
         width=0.5,
         height=0.3,
@@ -1020,8 +1079,6 @@ class Main_Params(HasTraits):
         self.Tol_Disc = int(targ_rec_params["disco"])
         self.Size_Cross = int(targ_rec_params["cr_sz"])
 
-        pft_version_params = pm.get_section("pft_version")
-        self.Existing_Target = bool(pft_version_params["Existing_Target"])
 
         sequence_params = pm.get_section("sequence")
         base_names = sequence_params["base_name"]
@@ -1052,6 +1109,10 @@ class Main_Params(HasTraits):
         self.Sum_gv = criteria_params["csumg"]
         self.Min_Weight_corr = criteria_params["corrmin"]
         self.Tol_Band = criteria_params["eps0"]
+        limit = criteria_params.get("candidate_limit", default("criteria", "candidate_limit"))
+        self.Candidate_Limit = 0 if limit is None else int(limit)
+        self.HighPass_Size = int(ptv_params.get("highpass_size", default("ptv", "highpass_size")))
+        self.Result_Store = str((pm.parameters.get("output") or {}).get("store", default("output", "store")))
 
         masking_params = pm.get_section("masking")
         self.Subtr_Mask = masking_params["mask_flag"]
@@ -1061,6 +1122,90 @@ class Main_Params(HasTraits):
         HasTraits.__init__(self)
         self.experiment = experiment
         self._reload(experiment.get_n_cam(), experiment.pm)
+        self._init_stage_methods()
+        self._show_splitter_note()
+        self.observe(lambda event: self._show_splitter_note(), "Splitter")
+
+    def _show_splitter_note(self) -> None:
+        parameters = self.experiment.pm.parameters
+        self.splitter_note = _wrapped(splitter_warning(
+            {"ptv": {"splitter": self.Splitter}, "cal_ori": parameters.get("cal_ori")}))
+
+    def problems(self) -> list[str]:
+        """What OK refuses, in the dialog and in the sequence method's options."""
+        found = [p for stage in STAGE_CHOICES for p in getattr(self, f"{stage}_options").problems()]
+        if self.Candidate_Limit == 1 or self.Candidate_Limit < 0:
+            found.append("Epipolar candidates per dot: 0 (all) or at least 2")
+        if self.HighPass_Size < 1:
+            found.append("High pass filter size: at least 1 px")
+        if not self.Result_Store.strip().endswith(".zarr"):
+            found.append("Results store: a name ending in .zarr")
+        return found
+
+    def write_extra_keys(self) -> None:
+        """The keys with a default: written when the YAML has them or the value differs."""
+        params = self.experiment.pm.parameters
+        for section, key, value in (
+            ("criteria", "candidate_limit", self.Candidate_Limit or None),
+            ("ptv", "highpass_size", self.HighPass_Size),
+            ("output", "store", self.Result_Store.strip()),
+        ):
+            values = params.get(section) or {}
+            if key in values or value != default(section, key):
+                params[section] = {**values, key: value}
+
+    def _init_stage_methods(self) -> None:
+        """The detection and correspondence pickers: the methods offered (built-ins, then plugins)
+        and the YAML's choice (``plugins.selected_detection`` / ``selected_correspondence``)."""
+        plugins = self.experiment.pm.parameters.get("plugins")
+        plugins = plugins if isinstance(plugins, dict) else {}
+        old = plugins.get("selected_sequence")  # an old name without translation: OK replaces it
+        if old is not None:
+            print(f"Warning: plugins.selected_sequence {old!r} is an old combined sequence plugin, which no "
+                  "longer runs; choose the detection and correspondence methods, then OK")
+        self.stage_methods: dict = {}
+        self._stage_forms: dict = {}
+        self._stage_shown: dict = {}
+        for stage in STAGE_CHOICES:
+            methods = _methods(stage, self.experiment)
+            self.stage_methods[stage] = methods
+            self.add_trait(f"{stage}_method", Enum(*methods))
+            setattr(self, f"{stage}_labels", _picker_labels(methods))
+            saved = str(plugins.get(f"selected_{stage}") or "default")
+            chosen = saved if saved in methods else "default"
+            if chosen != saved:
+                print(f"Warning: {stage} plugin {saved!r} is selected but not found; showing the standard "
+                      "method, which OK will save")
+            self._stage_shown[stage] = chosen if chosen == saved and old is None else None
+            setattr(self, f"{stage}_method", chosen)
+            self._show_stage(stage, chosen)
+            self.observe(lambda event, stage=stage: self._show_stage(stage, event.new), f"{stage}_method")
+
+    def stage_form_for(self, stage: str, name: str) -> ParamsForm:
+        if (stage, name) not in self._stage_forms:
+            m = self.stage_methods[stage][name]
+            section = self.experiment.pm.parameters.get(m.section)
+            self._stage_forms[stage, name] = ParamsForm(
+                m.model, shown_values(m.model, section if isinstance(section, dict) else {}),
+                title=_short_title(m.label),
+            )
+        return self._stage_forms[stage, name]
+
+    def _show_stage(self, stage: str, name: str) -> None:
+        methods = getattr(self, "stage_methods", {}).get(stage, {})
+        if name not in methods:
+            return
+        setattr(self, f"{stage}_options", self.stage_form_for(stage, name))
+        setattr(self, f"{stage}_has_options", methods[name].model is not None)
+        setattr(self, f"{stage}_help", _wrapped(methods[name].description))
+
+    def write_stage_methods(self) -> None:
+        """Put the chosen methods and their options into the parameters (saved with the rest)."""
+        chosen = {}
+        for stage in STAGE_CHOICES:
+            name = getattr(self, f"{stage}_method")
+            chosen[stage] = (self.stage_methods[stage][name], self.stage_form_for(stage, name).values())
+        apply_stage_choices(self.experiment.pm.parameters, chosen, self._stage_shown)
 
 
 # -----------------------------------------------------------------------------
@@ -1076,19 +1221,19 @@ class Calib_Params(HasTraits):
     mmp_n2 = Float
     mmp_n3 = Float
     mmp_d = Float
-    _cal_splitter = Bool(label="Split calibration image into 4?")
+    _cal_splitter = Bool(label="Split calibration image into 4?", tooltip=cal_tip("_cal_splitter"))
 
     # images data
-    cam_1 = Str(label="Calibration picture camera 1")
-    cam_2 = Str(label="Calibration picture camera 2")
-    cam_3 = Str(label="Calibration picture camera 3")
-    cam_4 = Str(label="Calibration picture camera 4")
-    ori_cam_1 = Str(label="Orientation data picture camera 1")
-    ori_cam_2 = Str(label="Orientation data picture camera 2")
-    ori_cam_3 = Str(label="Orientation data picture camera 3")
-    ori_cam_4 = Str(label="Orientation data picture camera 4")
+    cam_1 = Str(label="Calibration picture camera 1", tooltip=cal_tip("cam_1"))
+    cam_2 = Str(label="Calibration picture camera 2", tooltip=cal_tip("cam_2"))
+    cam_3 = Str(label="Calibration picture camera 3", tooltip=cal_tip("cam_3"))
+    cam_4 = Str(label="Calibration picture camera 4", tooltip=cal_tip("cam_4"))
+    ori_cam_1 = Str(label="Orientation data picture camera 1", tooltip=cal_tip("ori_cam_1"))
+    ori_cam_2 = Str(label="Orientation data picture camera 2", tooltip=cal_tip("ori_cam_2"))
+    ori_cam_3 = Str(label="Orientation data picture camera 3", tooltip=cal_tip("ori_cam_3"))
+    ori_cam_4 = Str(label="Orientation data picture camera 4", tooltip=cal_tip("ori_cam_4"))
 
-    fixp_name = Str(label="File of Coordinates on plate")
+    fixp_name = Str(label="File of Coordinates on plate", tooltip=cal_tip("fixp_name"))
     # tiff_head = Bool(True, label="TIFF-Header")
     # pair_head = Bool(True, label="Include pairs")
     # chfield = Enum("Frame", "Field odd", "Field even")
@@ -1111,6 +1256,7 @@ class Calib_Params(HasTraits):
     )
     Group1_3 = Group(
         Item(name="fixp_name"),
+        Item(name="_cal_splitter"),
         # Group(
         #     # Item(name="tiff_head"),
         #     # Item(name="pair_head", enabled_when="pair_enable_flag"),
@@ -1131,25 +1277,26 @@ class Calib_Params(HasTraits):
 
     # calibration data detection
 
-    h_image_size = Int(label="Image size horizontal")
-    v_image_size = Int(label="Image size vertical")
-    h_pixel_size = Float(label="Pixel size horizontal")
-    v_pixel_size = Float(label="Pixel size vertical")
+    h_image_size = Int(label="Image size horizontal", tooltip=cal_tip("h_image_size"))
+    v_image_size = Int(label="Image size vertical", tooltip=cal_tip("v_image_size"))
+    h_pixel_size = Float(label="Pixel size horizontal", tooltip=cal_tip("h_pixel_size"))
+    v_pixel_size = Float(label="Pixel size vertical", tooltip=cal_tip("v_pixel_size"))
 
-    grey_value_treshold_1 = Int(label="First Image")
-    grey_value_treshold_2 = Int(label="Second Image (0-255)")
-    grey_value_treshold_3 = Int(label="Third Image (0-255)")
-    grey_value_treshold_4 = Int(label="Forth Image (0-255)")
-    tolerable_discontinuity = Int(label="Tolerable discont. (grey)")
-    min_npix = Int(label="min npix (px)")
-    min_npix_x = Int(label="min npix in x (px)")
-    min_npix_y = Int(label="min npix in y (px)")
-    max_npix = Int(label="max npix (px)")
-    max_npix_x = Int(label="max npix in x (px)")
-    max_npix_y = Int(label="max npix in y (px)")
-    sum_of_grey = Int(label="Sum of grey (0-255 sum)")
-    size_of_crosses = Int(label="Size of crosses (px)")
-    sortgrid_radius = Int(5, label="Sortgrid search radius (px)")
+    grey_value_treshold_1 = Int(label="First Image", tooltip=cal_tip("grey_value_treshold_1"))
+    grey_value_treshold_2 = Int(label="Second Image (0-255)", tooltip=cal_tip("grey_value_treshold_2"))
+    grey_value_treshold_3 = Int(label="Third Image (0-255)", tooltip=cal_tip("grey_value_treshold_3"))
+    grey_value_treshold_4 = Int(label="Forth Image (0-255)", tooltip=cal_tip("grey_value_treshold_4"))
+    tolerable_discontinuity = Int(label="Tolerable discont. (grey)", tooltip=cal_tip("tolerable_discontinuity"))
+    min_npix = Int(label="min npix (px)", tooltip=cal_tip("min_npix"))
+    min_npix_x = Int(label="min npix in x (px)", tooltip=cal_tip("min_npix_x"))
+    min_npix_y = Int(label="min npix in y (px)", tooltip=cal_tip("min_npix_y"))
+    max_npix = Int(label="max npix (px)", tooltip=cal_tip("max_npix"))
+    max_npix_x = Int(label="max npix in x (px)", tooltip=cal_tip("max_npix_x"))
+    max_npix_y = Int(label="max npix in y (px)", tooltip=cal_tip("max_npix_y"))
+    sum_of_grey = Int(label="Sum of grey (0-255 sum)", tooltip=cal_tip("sum_of_grey"))
+    size_of_crosses = Int(label="Size of crosses (px)", tooltip=cal_tip("size_of_crosses"))
+    sortgrid_radius = Int(DEFAULT_SORTGRID_RADIUS, label="Sortgrid search radius (px)",
+                          tooltip=cal_tip("sortgrid_radius"))
 
     Group2_1 = Group(
         Item(name="h_image_size"),
@@ -1205,22 +1352,22 @@ class Calib_Params(HasTraits):
     )
 
     # manuel pre orientation
-    img_1_p1 = Int(label="P1")
-    img_1_p2 = Int(label="P2")
-    img_1_p3 = Int(label="P3")
-    img_1_p4 = Int(label="P4")
-    img_2_p1 = Int(label="P1")
-    img_2_p2 = Int(label="P2")
-    img_2_p3 = Int(label="P3")
-    img_2_p4 = Int(label="P4")
-    img_3_p1 = Int(label="P1")
-    img_3_p2 = Int(label="P2")
-    img_3_p3 = Int(label="P3")
-    img_3_p4 = Int(label="P4")
-    img_4_p1 = Int(label="P1")
-    img_4_p2 = Int(label="P2")
-    img_4_p3 = Int(label="P3")
-    img_4_p4 = Int(label="P4")
+    img_1_p1 = Int(label="P1", tooltip=cal_tip("img_1_p1"))
+    img_1_p2 = Int(label="P2", tooltip=cal_tip("img_1_p2"))
+    img_1_p3 = Int(label="P3", tooltip=cal_tip("img_1_p3"))
+    img_1_p4 = Int(label="P4", tooltip=cal_tip("img_1_p4"))
+    img_2_p1 = Int(label="P1", tooltip=cal_tip("img_2_p1"))
+    img_2_p2 = Int(label="P2", tooltip=cal_tip("img_2_p2"))
+    img_2_p3 = Int(label="P3", tooltip=cal_tip("img_2_p3"))
+    img_2_p4 = Int(label="P4", tooltip=cal_tip("img_2_p4"))
+    img_3_p1 = Int(label="P1", tooltip=cal_tip("img_3_p1"))
+    img_3_p2 = Int(label="P2", tooltip=cal_tip("img_3_p2"))
+    img_3_p3 = Int(label="P3", tooltip=cal_tip("img_3_p3"))
+    img_3_p4 = Int(label="P4", tooltip=cal_tip("img_3_p4"))
+    img_4_p1 = Int(label="P1", tooltip=cal_tip("img_4_p1"))
+    img_4_p2 = Int(label="P2", tooltip=cal_tip("img_4_p2"))
+    img_4_p3 = Int(label="P3", tooltip=cal_tip("img_4_p3"))
+    img_4_p4 = Int(label="P4", tooltip=cal_tip("img_4_p4"))
 
     Group3_1 = Group(
         Item(name="img_1_p1"),
@@ -1269,24 +1416,26 @@ class Calib_Params(HasTraits):
 
     # calibration orientation param.
 
-    Examine_Flag = Bool(False, label="Calibrate with different Z")
-    Combine_Flag = Bool(False, label="Combine preprocessed planes")
+    Examine_Flag = Bool(False, label="Calibrate with different Z", tooltip=cal_tip("Examine_Flag"))
+    Combine_Flag = Bool(False, label="Combine preprocessed planes", tooltip=cal_tip("Combine_Flag"))
+    plane_names = Str(label="Plane file names (comma separated)", tooltip=cal_tip("plane_names"))
+    splitter_note = Str()
 
-    point_number_of_orientation = Int(label="Point number of orientation")
-    cc = Bool(False, label="cc")
-    xh = Bool(False, label="xh")
-    yh = Bool(False, label="yh")
-    k1 = Bool(False, label="k1")
-    k2 = Bool(False, label="k2")
-    k3 = Bool(False, label="k3")
-    p1 = Bool(False, label="p1")
-    p2 = Bool(False, label="p2")
-    scale = Bool(False, label="scale")
-    shear = Bool(False, label="shear")
-    interf = Bool(False, label="interf (fit glass-interface tilt)")
+    cc = Bool(False, label="cc", tooltip=cal_tip("cc"))
+    xh = Bool(False, label="xh", tooltip=cal_tip("xh"))
+    yh = Bool(False, label="yh", tooltip=cal_tip("yh"))
+    k1 = Bool(False, label="k1", tooltip=cal_tip("k1"))
+    k2 = Bool(False, label="k2", tooltip=cal_tip("k2"))
+    k3 = Bool(False, label="k3", tooltip=cal_tip("k3"))
+    p1 = Bool(False, label="p1", tooltip=cal_tip("p1"))
+    p2 = Bool(False, label="p2", tooltip=cal_tip("p2"))
+    scale = Bool(False, label="scale", tooltip=cal_tip("scale"))
+    shear = Bool(False, label="shear", tooltip=cal_tip("shear"))
+    interf = Bool(False, label="interf (fit glass-interface tilt)", tooltip=cal_tip("interf"))
 
     Group4_0 = Group(
-        Item(name="Examine_Flag"), Item(name="Combine_Flag"), show_border=True
+        Item(name="Examine_Flag"), Item(name="Combine_Flag"),
+        Item(name="plane_names", enabled_when="Combine_Flag"), show_border=True
     )
 
     Group4_1 = Group(
@@ -1324,7 +1473,6 @@ class Calib_Params(HasTraits):
     Group4 = Group(
         Group(
             Group4_0,
-            Item(name="point_number_of_orientation"),
             Group4_1,
             Group4_2,
             Group4_3,
@@ -1337,22 +1485,18 @@ class Calib_Params(HasTraits):
         label="Calibration Orientation Param.",
     )
 
-    dumbbell_eps = Float(label="dumbbell epsilon (mm)")
-    dumbbell_scale = Float(label="dumbbell scale (mm)")
-    dumbbell_gradient_descent = Float(label="dumbbell gradient descent factor")
-    dumbbell_penalty_weight = Float(label="weight for dumbbell penalty")
-    dumbbell_step = Int(label="step size through sequence")
-    dumbbell_niter = Int(label="number of iterations per click")
-    dumbbell_fixed_camera = Int(label="fixed camera (0=auto)")
+    dumbbell_eps = Float(label="dumbbell epsilon (mm)", tooltip=cal_tip("dumbbell_eps"))
+    dumbbell_scale = Float(label="dumbbell scale (mm)", tooltip=cal_tip("dumbbell_scale"))
+    dumbbell_penalty_weight = Float(label="weight for dumbbell penalty", tooltip=cal_tip("dumbbell_penalty_weight"))
+    dumbbell_step = Int(label="step size through sequence", tooltip=cal_tip("dumbbell_step"))
+    dumbbell_fixed_camera = Int(label="fixed camera (0=auto)", tooltip=cal_tip("dumbbell_fixed_camera"))
 
     Group5 = HGroup(
         VGroup(
             Item(name="dumbbell_eps"),
             Item(name="dumbbell_scale"),
-            Item(name="dumbbell_gradient_descent"),
             Item(name="dumbbell_penalty_weight"),
             Item(name="dumbbell_step"),
-            Item(name="dumbbell_niter"),
             Item(name="dumbbell_fixed_camera"),
         ),
         spring,
@@ -1360,12 +1504,12 @@ class Calib_Params(HasTraits):
         show_border=True,
     )
 
-    shaking_first_frame = Int(label="shaking first frame")
-    shaking_last_frame = Int(label="shaking last frame")
-    shaking_max_num_points = Int(label="shaking max num points")
-    shaking_max_num_frames = Int(label="shaking max num frames")
-    shaking_tol_px = Float(2.0, label="match tolerance (px)")
-    shaking_hold_cam = Int(0, label="held camera (0=auto, 1..N=cam)")
+    shaking_first_frame = Int(label="shaking first frame", tooltip=cal_tip("shaking_first_frame"))
+    shaking_last_frame = Int(label="shaking last frame", tooltip=cal_tip("shaking_last_frame"))
+    shaking_max_num_points = Int(label="shaking max num points", tooltip=cal_tip("shaking_max_num_points"))
+    shaking_max_num_frames = Int(label="shaking max num frames", tooltip=cal_tip("shaking_max_num_frames"))
+    shaking_tol_px = Float(2.0, label="match tolerance (px)", tooltip=cal_tip("shaking_tol_px"))
+    shaking_hold_cam = Int(0, label="held camera (0=auto, 1..N=cam)", tooltip=cal_tip("shaking_hold_cam"))
 
     Group6 = HGroup(
         VGroup(
@@ -1384,7 +1528,10 @@ class Calib_Params(HasTraits):
     )
 
     Calib_Params_View = View(
-        Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        VGroup(
+            Item(name="splitter_note", style="readonly", show_label=False, visible_when="splitter_note != ''"),
+            Tabbed(Group1, Group2, Group3, Group4, Group5, Group6),
+        ),
         buttons=["Undo", "OK", "Cancel"],
         handler=CalHandler(),
         title="Calibration Parameters",
@@ -1428,9 +1575,7 @@ class Calib_Params(HasTraits):
         self.max_npix_y = int(detect_plate_params["max_npix_y"])
         self.sum_of_grey = int(detect_plate_params["sum_grey"])
         self.size_of_crosses = int(detect_plate_params["size_cross"])
-        self.sortgrid_radius = (
-            int(pm.parameters.get("sortgrid", {}).get("radius", 0)) or 5
-        )
+        self.sortgrid_radius = sortgrid_radius(pm.parameters)
 
         man_ori_params = pm.get_section("man_ori")
         nr = man_ori_params["nr"]
@@ -1442,9 +1587,11 @@ class Calib_Params(HasTraits):
         examine_params = pm.get_section("examine")
         self.Examine_Flag = bool(examine_params["Examine_Flag"])
         self.Combine_Flag = bool(examine_params["Combine_Flag"])
+        planes = pm.parameters.get("multi_planes") or {}
+        names = list(planes.get("plane_name") or [])[: planes.get("n_planes") or None]
+        self.plane_names = ", ".join(str(n) for n in names)
 
         orient_params = pm.get_section("orient")
-        self.point_number_of_orientation = int(orient_params["pnfo"])
         self.cc = bool(orient_params["cc"])
         self.xh = bool(orient_params["xh"])
         self.yh = bool(orient_params["yh"])
@@ -1460,10 +1607,8 @@ class Calib_Params(HasTraits):
         dumbbell_params = pm.get_section("dumbbell")
         self.dumbbell_eps = dumbbell_params["dumbbell_eps"]
         self.dumbbell_scale = dumbbell_params["dumbbell_scale"]
-        self.dumbbell_gradient_descent = dumbbell_params["dumbbell_gradient_descent"]
         self.dumbbell_penalty_weight = dumbbell_params["dumbbell_penalty_weight"]
         self.dumbbell_step = int(dumbbell_params["dumbbell_step"])
-        self.dumbbell_niter = int(dumbbell_params["dumbbell_niter"])
         self.dumbbell_fixed_camera = int(
             dumbbell_params.get("dumbbell_fixed_camera", 0)
         )
@@ -1480,6 +1625,20 @@ class Calib_Params(HasTraits):
         HasTraits.__init__(self)
         self.experiment = experiment
         self._reload(experiment.get_n_cam(), experiment.pm)
+        self._show_splitter_note()
+        self.observe(lambda event: self._show_splitter_note(), "_cal_splitter")
+
+    def _show_splitter_note(self) -> None:
+        self.splitter_note = _wrapped(splitter_warning(
+            {"ptv": self.experiment.pm.parameters.get("ptv"), "cal_ori": {"cal_splitter": self._cal_splitter}}))
+
+    def write_planes(self) -> None:
+        """multi_planes from the list of names (its count is the list's length)."""
+        params = self.experiment.pm.parameters
+        names = [n.strip() for n in self.plane_names.split(",") if n.strip()]
+        section = params.get("multi_planes") or {}
+        if names or section:
+            params["multi_planes"] = {**section, "n_planes": len(names), "plane_name": names}
 
 
 # Experiment and Paramset classes moved to experiment.py for better separation of concerns

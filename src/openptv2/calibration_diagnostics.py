@@ -73,7 +73,7 @@ def load_model(
     """
     path = Path(path_str).expanduser().resolve()
     if path.suffix.lower() in (".yaml", ".yml"):
-        from openptv2.gui.parameter_manager import ParameterManager
+        from openptv2.config.parameter_manager import ParameterManager
 
         pm = ParameterManager()
         pm.from_yaml(path)
@@ -265,3 +265,42 @@ def save_residual_field_figure(det, rep, err, img, dest, scale=15.0, title=None)
     fig.savefig(str(dest), dpi=120)
     plt.close(fig)
     return dest
+
+
+@dataclass
+class SortgridCheck:
+    """What one camera's sortgrid result says about ``sortgrid.radius``."""
+
+    radius: int
+    matched: int
+    spacing: float | None  # median distance between neighbouring detected dots [px]
+    reused: int  # dots taken by more than one known point (a wrong match)
+
+    @property
+    def too_large(self) -> bool:
+        """Above half the dot spacing a known point whose dot was missed can take a neighbour."""
+        return self.spacing is not None and self.radius > self.spacing / 2
+
+    def text(self, cam: int) -> str:
+        spacing = f", dots {self.spacing:.0f} px apart" if self.spacing is not None else ""
+        out = f"cam{cam}: {self.matched} points{spacing}"
+        if self.reused:
+            out += f", {self.reused} dot(s) used twice"
+        if self.too_large or self.reused:
+            out += " - lower the radius"
+        return out
+
+
+def check_sortgrid(detected_xy: np.ndarray, matched_xy: np.ndarray, radius: int) -> SortgridCheck:
+    """``detected_xy``: every detected dot of one camera [px]; ``matched_xy``: the dots sortgrid
+    gave to known points. The calibration target only; particle images have their own radii."""
+    from scipy.spatial import cKDTree
+
+    detected_xy = np.asarray(detected_xy, dtype=float).reshape(-1, 2)
+    matched_xy = np.asarray(matched_xy, dtype=float).reshape(-1, 2)
+    spacing = None
+    if len(detected_xy) >= 2:
+        d, _ = cKDTree(detected_xy).query(detected_xy, k=2)
+        spacing = float(np.median(d[:, 1]))
+    unique = len({(round(x, 3), round(y, 3)) for x, y in matched_xy})
+    return SortgridCheck(int(radius), len(matched_xy), spacing, len(matched_xy) - unique)

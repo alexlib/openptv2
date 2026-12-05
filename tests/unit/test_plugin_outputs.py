@@ -1,6 +1,6 @@
 """A plugin declares what it writes; after the run the store is checked.
 
-A sequence plugin writes correspondences and targets, a tracking plugin writes
+A detection plugin writes targets, a correspondence plugin correspondences, a tracking plugin writes
 linkage, for every frame of the run (checked on test_cavity_small with the
 default sequence and the three kept trackers). A plugin class can declare
 otherwise with ``writes``. A plugin that writes nothing, or misses frames,
@@ -8,14 +8,17 @@ used to pass unnoticed until something downstream found the store empty.
 docs/plans/2026-12-04-plugin-design-from-trackntrace.md, step 5.
 """
 
+import functools
 import warnings
 
 import pytest
 
-from openptv2.plugins.loader import run_sequence_plugin, run_tracking_plugin
+from openptv2.plugins.loader import run_stage_plugin, run_tracking_plugin
 from openptv2.storage import RunStore
 
 pytestmark = pytest.mark.ci
+
+run_detection = functools.partial(run_stage_plugin, "detection")
 
 FRAMES = range(101, 106)
 
@@ -33,15 +36,14 @@ class Tracking:
             )
 '''
 
-SEQUENCE = '''
+DETECTION = '''
 import numpy as np
 
-class Sequence:
+class Detection:
     def __init__(self, ptv=None, exp=None):
         self.exp = exp
-    def do_sequence(self):
+    def do_detection(self):
         for f in range(101, 106):
-            self.exp._store.write_correspondences(f, np.zeros((1, 3)), np.zeros((1, 2), int))
             {targets}
 '''
 
@@ -73,7 +75,12 @@ def _run(runner, name, plugins, store):
 
 @pytest.fixture
 def store(tmp_path):
-    return RunStore(tmp_path / "res" / "run.zarr", mode="w")
+    import numpy as np
+
+    store = RunStore(tmp_path / "res" / "run.zarr", mode="w")
+    for f in FRAMES:  # what a tracker reads: a tracking run stops without it
+        store.write_correspondences(f, np.zeros((1, 3)), np.zeros((1, 2), int))
+    return store
 
 
 def test_a_tracker_that_writes_all_frames_passes(tmp_path, store):
@@ -106,17 +113,15 @@ def test_a_plugin_that_declares_no_output_is_not_checked(tmp_path, store):
     assert _run(run_tracking_plugin, "exporter", plugins, store) == []
 
 
-def test_a_sequence_step_must_write_targets_too(tmp_path, store):
-    good = SEQUENCE.format(
-        targets="for c in range(2): self.exp._store.write_targets(c, f, np.zeros((1, 8)))"
-    )
-    plugins = _plugin(tmp_path, "seq_good", good)
-    assert _run(run_sequence_plugin, "seq_good", plugins, store) == []
+def test_a_detection_step_must_write_targets(tmp_path, store):
+    good = DETECTION.format(targets="for c in range(2): self.exp._store.write_targets(c, f, np.zeros((1, 8)))")
+    plugins = _plugin(tmp_path, "det_good", good)
+    assert _run(run_detection, "det_good", plugins, store) == []
 
     # a fresh store: the targets written above would hide the missing ones
     fresh = RunStore(tmp_path / "res2" / "run.zarr", mode="w")
-    plugins = _plugin(tmp_path, "seq_no_targets", SEQUENCE.format(targets="pass"))
-    (msg,) = _run(run_sequence_plugin, "seq_no_targets", plugins, fresh)
+    plugins = _plugin(tmp_path, "det_no_targets", DETECTION.format(targets="pass"))
+    (msg,) = _run(run_detection, "det_no_targets", plugins, fresh)
     assert "targets" in msg and "5 of 5" in msg
 
 
@@ -142,7 +147,7 @@ def test_the_range_of_the_run_is_checked_not_the_yaml_one(tmp_path, store):
 def test_default_declarations():
     from openptv2.plugins.loader import declared_outputs
 
-    class Sequence:
+    class Detection:
         pass
 
     class Tracking:
@@ -151,6 +156,7 @@ def test_default_declarations():
     class Custom:
         writes = ("linkage:other",)
 
-    assert declared_outputs(Sequence, "sequence") == ("correspondences", "targets")
+    assert declared_outputs(Detection, "detection") == ("targets",)
+    assert declared_outputs(Detection, "correspondence") == ("correspondences",)
     assert declared_outputs(Tracking, "tracking") == ("linkage",)
     assert declared_outputs(Custom, "tracking") == ("linkage:other",)
