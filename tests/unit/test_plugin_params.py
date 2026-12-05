@@ -166,7 +166,7 @@ def test_an_old_custom_sequence_name_is_refused():
 def _code_defaults(path: Path, keys: set[str]) -> dict[str, list]:
     """``<dict>.get("key", <constant>)`` calls in a source file, for the declared keys: key -> defaults."""
     found: dict[str, list] = {}
-    for node in ast.walk(ast.parse(path.read_text())):
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
                 and len(node.args) == 2 and isinstance(node.args[0], ast.Constant)
                 and node.args[0].value in keys and isinstance(node.args[1], ast.Constant)):

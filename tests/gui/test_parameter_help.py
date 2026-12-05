@@ -181,7 +181,7 @@ def test_suggest_measures_the_points_and_fills_the_dialog(tmp_path, monkeypatch)
 def _track_keys_read(path: Path) -> set[str]:
     """Keys a module reads from its ``track_cfg``."""
     keys = set()
-    for n in ast.walk(ast.parse(path.read_text())):
+    for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         var = key = None
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and n.args \
                 and isinstance(n.args[0], ast.Constant):

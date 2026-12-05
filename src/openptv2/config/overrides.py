@@ -118,7 +118,8 @@ def write_overrides(
     """
     path = Path(yaml_path)
     text = path.read_text(encoding="utf-8")
-    result = YamlOverrides(yaml_path=path, sha256_before=hashlib.sha256(text.encode("utf-8")).hexdigest())
+    # the file's bytes, as every other hash of the YAML: on Windows the text has other line ends
+    result = YamlOverrides(yaml_path=path, sha256_before=hashlib.sha256(path.read_bytes()).hexdigest())
     data = yaml.safe_load(text) or {}
     new = copy.deepcopy(data)
 

@@ -83,7 +83,7 @@ def test_no_code_has_its_own_default_for_a_yaml_key():
     wrong = []
     for path in sorted(SRC.rglob("*.py")):
         name = path.relative_to(SRC).as_posix()
-        for line, key, fallback in _fallbacks(ast.parse(path.read_text())):
+        for line, key, fallback in _fallbacks(ast.parse(path.read_text(encoding="utf-8"))):
             if key not in keys or (name, key) in OTHER_KEYS:
                 continue
             required, defaults = keys[key]

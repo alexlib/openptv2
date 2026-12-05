@@ -55,6 +55,12 @@ def test_values_equal_to_the_yaml_leave_it_untouched(tmp_path):
     assert y.read_bytes() == before
 
 
+def test_the_hash_before_is_of_the_file_bytes_whatever_its_line_ends(tmp_path):
+    y = _yaml(tmp_path, output={"store": "res/run.zarr"})
+    y.write_bytes(y.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    assert write_overrides(y).sha256_before == hashlib.sha256(y.read_bytes()).hexdigest()
+
+
 def test_changed_values_are_written_with_old_and_new(tmp_path):
     y = _yaml(tmp_path)
     original = y.read_text()
@@ -160,7 +166,7 @@ def test_a_batch_run_writes_its_overrides_and_logs_them(tmp_path):
 
     work = _cavity(tmp_path)
     y = work / "parameters_Run1.yaml"
-    original = y.read_text()
+    original, original_bytes = y.read_text(), y.read_bytes()
     _quiet(run_batch, y, 10000, 10002, mode="both", tracking_plugin="trackcorr", output="run_b.zarr")
 
     data = yaml.safe_load(y.read_text())
@@ -176,7 +182,7 @@ def test_a_batch_run_writes_its_overrides_and_logs_them(tmp_path):
     assert started["overrides"]["track.tracker"]["new"] == "trackcorr"
     assert started["overrides"]["sequence.last"] == {"old": 10004, "new": 10002}
     assert started["previous_yaml"] == original
-    assert started["yaml_sha256_before"] == hashlib.sha256(original.encode()).hexdigest()
+    assert started["yaml_sha256_before"] == hashlib.sha256(original_bytes).hexdigest()
     assert started["yaml_sha256"] == hashlib.sha256(y.read_bytes()).hexdigest()
     assert finished["event"] == "finished"
 
