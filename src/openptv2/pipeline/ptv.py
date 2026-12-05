@@ -507,6 +507,14 @@ def _populate_vpar(crit_params: dict) -> VolumeParams:
     vpar.set_csumg(crit_params["csumg"])
     vpar.set_corrmin(crit_params["corrmin"])
 
+    # The epipolar candidate limit is the YAML's too (criteria.candidate_limit,
+    # default 200, null: none): every run that reads its criteria applies it,
+    # so a limit a script or an earlier run set never carries over.
+    from openptv2.algorithms.correspondences import set_candidate_limit
+    from openptv2.algorithms.epi import MAXCAND
+
+    set_candidate_limit(crit_params.get("candidate_limit", int(MAXCAND)))
+
     return vpar
 
 

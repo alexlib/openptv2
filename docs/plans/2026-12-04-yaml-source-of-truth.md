@@ -181,6 +181,11 @@ progress. Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.
    correspondences holistic tracking (`holistic_rounds` > 0, off by default)
    already corrected starts from the corrected ones; `input.store` gives
    every run the same starting correspondences.
-8. `criteria.candidate_limit` (15).
+8. `criteria.candidate_limit` (15). **Done** on `feat/run-log`: a
+   `CriteriaParams` field (default 200, `null`: no limit, at least 2),
+   applied where every run reads its criteria (`_populate_vpar`: batch,
+   parallel workers, the GUI's sequence and single-frame correspondences),
+   so a limit a script or an earlier run set never carries over into a run.
+   `set_candidate_limit` stays for direct library use.
 9. GUI: save before run, changed-on-disk check (11, 12).
 10. Determinism test (14).

@@ -47,6 +47,17 @@ class CriteriaParams(SectionModel):
     corrmin: float = 33.0
     csumg: float = 0.02
     eps0: float = 0.05
+    # epipolar candidates kept per target and camera pair, the best by
+    # corr/dist; None: all (see algorithms.correspondences.set_candidate_limit)
+    candidate_limit: int | None = 200
+
+    @model_validator(mode="after")
+    def candidate_limit_at_least_two(self) -> "CriteriaParams":
+        if self.candidate_limit is not None and self.candidate_limit < 2:
+            raise ValueError(
+                f"criteria.candidate_limit must be at least 2 or null, got {self.candidate_limit}"
+            )
+        return self
 
 
 class DetectPlateParams(SectionModel):

@@ -96,8 +96,10 @@ matches are identical before and after in all 9 scenes tried:
 **Decided: (b), the best 200 by quality** (2026-12-04). `MAXCAND` = 200
 used to cut a list at the 200th candidate in x order, whatever its quality.
 Now the best 200 by `corr/dist` are kept, in x order;
-`openptv2.algorithms.correspondences.set_candidate_limit(n)` changes the
-number (at least 2), `None` removes the limit. Lists of fewer than 200 are
+the YAML key `criteria.candidate_limit` changes the number (at least 2;
+`null` removes the limit) and every run applies it;
+`openptv2.algorithms.correspondences.set_candidate_limit(n)` does the same
+for direct library use. Lists of fewer than 200 are
 untouched, so the scenes above give the same matches. On the 6 px band scene
 (1,500 targets, up to 65 candidates, perfect calibration) the limit hardly
 matters for accuracy: 0.999 of the particles are found with no limit and
@@ -130,7 +132,7 @@ Check it when both of these hold on real data:
 1. the warning that candidate lists reached the limit is common, on a setup
    whose calibration is believed good and whose band is not wider than the
    calibration error requires;
-2. a sample of frames run with `set_candidate_limit(None)` finds clearly
+2. a sample of frames run with `criteria.candidate_limit: null` finds clearly
    more particles (quadruplets, and tracks after tracking) than with the
    default.
 
