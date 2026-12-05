@@ -60,13 +60,23 @@ BUILTIN_SEQUENCE_PLUGINS = {
     # first in resolve_plugin_module, so this can never be shadowed by an
     # experiment-local plugins/default_sequence.py — deliberately.
     "default": "openptv2.plugins.default_sequence",
-    "splitter_sequence": "openptv2.plugins.splitter_sequence",
+    "splitter_sequence": "openptv2.plugins.default_sequence",  # retired, see SEQUENCE_ALIASES
     "contour_sequence": "openptv2.plugins.contour_sequence",
     "rembg_sequence": "openptv2.plugins.rembg_sequence",
     "rembg_contour_sequence": "openptv2.plugins.rembg_contour_sequence",
     "bubble_sequence": "openptv2.plugins.bubble_sequence",
     "bubble": "openptv2.plugins.bubble_sequence",
     "bubble_detection": "openptv2.plugins.bubble_sequence",
+}
+
+# Sequence names still accepted (saved YAMLs, --sequence-plugin) but not offered in the picker:
+# name -> the method it runs. ``splitter_sequence`` only checked that ``ptv.splitter`` is on and
+# ran the standard sequence, which splits the images when it is.
+SEQUENCE_ALIASES = {
+    "splitter_sequence": "default",
+    "ext_sequence_splitter": "default",
+    "bubble": "bubble_sequence",
+    "bubble_detection": "bubble_sequence",
 }
 
 BUILTIN_TRACKING_PLUGINS = {
@@ -202,6 +212,8 @@ def run_sequence_plugin(
     from openptv2.pipeline import ptv as ptv_module
 
     with logged_stage(exp, "sequence", name, source) as run:
+        _check_retired_sequence(exp, name)
+        check_plugin_params(exp, module.Sequence, canonical_sequence_name(name))
         _refuse_sequence_with_input_store(exp)
         clear_stale_for_sequence(_existing_store(exp), run)
         plugin = _construct(module.Sequence, ptv_module, exp)
@@ -306,6 +318,7 @@ def run_tracking_plugin(
 
     ran = name if setup.custom else setup.tracker
     with logged_stage(exp, "tracking", ran, source) as run:
+        check_plugin_params(exp, module.Tracking, ran, tracking=True)
         seeded = _seed_from_input_store(exp)
         if "correspondences" in declared_inputs(module.Tracking, "tracking"):
             check_correspondences(exp, seeded)
@@ -317,6 +330,89 @@ def run_tracking_plugin(
         _note_stage(run, "tracking", ran, module, t0, requested=name)
         _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
         _check_declared_outputs(exp, "tracking", ran, module.Tracking)
+
+
+def canonical_sequence_name(name: str) -> str:
+    """The offered sequence method a name runs: ``splitter_sequence`` -> ``default``, ``bubble`` ->
+    ``bubble_sequence``, an ``ext_sequence_*`` name -> its plugin; other names unchanged."""
+    name = SEQUENCE_ALIASES.get(name, name)
+    canonical = _canonical_name(name)
+    return SEQUENCE_ALIASES.get(canonical, canonical)
+
+
+def _check_retired_sequence(exp: Any, name: str) -> None:
+    if canonical_sequence_name(name) != "default" or name == "default":
+        return
+    ptv = _experiment_params(exp).get("ptv", {})
+    if not (isinstance(ptv, dict) and ptv.get("splitter", False)):
+        raise PluginError(
+            f"sequence plugin {name!r} is for splitter cameras, but ptv.splitter is off in "
+            f"{_yaml_name(exp)}: turn the splitter on (Main parameters, General), or select the "
+            "standard sequence ('default')"
+        )
+    _log.warning("sequence plugin %r is retired: the standard sequence ('default') splits the images "
+                 "when ptv.splitter is on, and runs now", name)
+
+
+def _yaml_name(exp: Any) -> str:
+    path = _yaml_of(exp)
+    return path.name if path is not None else "the YAML"
+
+
+def check_plugin_params(exp: Any, plugin_cls: Any, name: str, *, tracking: bool = False) -> None:
+    """Refuse to run a plugin whose YAML options break its declared ``Params`` (bounds, types,
+    choices), with a message naming the YAML, each key and the problem. Trackers are also checked
+    against the search box every tracker uses (``TrackingLimits``)."""
+    from openptv2.plugins.params import check_section, params_model, params_section
+
+    params = _experiment_params(exp)
+    section = params_section(plugin_cls, name)
+    found = check_section(params_model(plugin_cls, name), params.get(section), section)
+    if tracking:
+        from openptv2.tracking_setup import TrackingLimits
+
+        found = check_section(TrackingLimits, params.get("track"), "track") + found
+    if found:
+        raise PluginError(f"{_yaml_name(exp)}: " + "; ".join(dict.fromkeys(found)))
+
+
+def sequence_methods(plugins_dir: Path | str | None = None) -> dict:
+    """The sequence methods to offer, name -> :class:`~openptv2.plugins.params.Method`: the
+    standard one first, the other built-ins, then the plugins installed as packages and those in
+    the experiment's ``plugins/`` folder. Aliases and retired names are left out; a plugin that
+    fails to import is left out with a warning."""
+    from openptv2.plugins.params import method
+
+    found = {}
+    for name, module_path in BUILTIN_SEQUENCE_PLUGINS.items():
+        if name in SEQUENCE_ALIASES:
+            continue
+        try:
+            found[name] = method(name, importlib.import_module(module_path).Sequence)
+        except Exception as exc:  # an optional dependency missing must not hide the others
+            _warn_unloadable(f"{name!r}", exc)
+    for name, obj in _scan_plugins(plugins_dir):
+        if "sequence" in plugin_stages(obj) and name not in found:
+            found[name] = method(name, obj.Sequence, label=getattr(obj.Sequence, "label", None) or f"{name} (plugin)")
+    return found
+
+
+def tracking_methods(plugins_dir: Path | str | None = None) -> dict:
+    """The trackers to offer, name -> :class:`~openptv2.plugins.params.Method`: the three kept
+    trackers (docs/trackers.md), then the plugins installed as packages and those in the
+    experiment's ``plugins/`` folder."""
+    from openptv2.plugins.params import method
+    from openptv2.tracking_setup import TRACKER_DESCRIPTIONS, TRACKER_LABELS
+
+    found = {
+        name: method(name, importlib.import_module(path).Tracking,
+                     label=TRACKER_LABELS[name], description=TRACKER_DESCRIPTIONS[name])
+        for name, path in TRACKER_MODULES.items()
+    }
+    for name, obj in _scan_plugins(plugins_dir):
+        if "tracking" in plugin_stages(obj) and name not in found and name != "default":
+            found[name] = method(name, obj.Tracking, label=getattr(obj.Tracking, "label", None) or f"{name} (plugin)")
+    return found
 
 
 def logged_stage(exp: Any, stage: str, plugin: str, source: str = "library") -> Any:
@@ -801,18 +897,6 @@ def _scan_plugins(plugins_dir: Path | str | None) -> list[tuple[str, Any]]:
                     except Exception as exc:
                         _warn_unloadable(str(entry.name), exc)
     return found
-
-
-def custom_tracking_plugins(plugins_dir: Path | str | None = None) -> dict[str, str]:
-    """The tracking plugins beyond the kept trackers (entry points and the
-    experiment-local ``plugins/`` folder), name -> the first line of their
-    ``Tracking`` class docstring ("" if none), sorted by name."""
-    found = {}
-    for name, obj in _scan_plugins(plugins_dir):
-        if "tracking" in plugin_stages(obj) and name not in TRACKER_MODULES and name != "default":
-            doc = (obj.Tracking.__doc__ or "").strip()
-            found[name] = doc.splitlines()[0].strip() if doc else ""
-    return dict(sorted(found.items()))
 
 
 def discover_available_plugins(plugins_dir: Path | str | None = None) -> dict:

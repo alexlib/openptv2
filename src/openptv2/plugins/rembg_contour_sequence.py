@@ -103,6 +103,9 @@ class Sequence:
     the active experiment via ``self.exp``, both injected by the loader.
     """
 
+    label = "Remove background (rembg), record mask area"
+    description = "Removes the background with rembg, records the mask area of each frame in res/mask_areas.csv, then detects and matches as the standard method. Needs openptv2[rembg]."
+
     def __init__(self, ptv=None, exp=None):
         self.ptv = ptv
         self.exp = exp

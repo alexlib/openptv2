@@ -103,7 +103,7 @@ def test_the_question_decides(yaml_file, choice, saved, last_in_memory, last_on_
 
 
 def _main_gui(exp: Experiment) -> SimpleNamespace:
-    return SimpleNamespace(exp1=exp, pm=exp.pm, plugins=SimpleNamespace(sequence_alg="recorder"))
+    return SimpleNamespace(exp1=exp, pm=exp.pm)
 
 
 def test_the_gui_saves_before_a_run(yaml_file, monkeypatch):
@@ -125,11 +125,13 @@ def test_a_run_whose_save_is_declined_does_not_start(yaml_file, monkeypatch):
 
     seen = []
     monkeypatch.setattr(plugins, "run_tracking_plugin", lambda name, exp, **kw: seen.append(name))
+    data = yaml.safe_load(yaml_file.read_text())
+    data.setdefault("plugins", {})["selected_tracking"] = "trackcorr"  # the run reads its choice from the YAML
+    yaml_file.write_text(yaml.safe_dump(data, sort_keys=False))
     exp = _experiment(yaml_file)
     exp.on_yaml_changed = lambda path: "cancel"
     _edit_on_disk(yaml_file, 10002)
     main = _main_gui(exp)
-    main.plugins.track_alg = "trackcorr"
     ptv.run_tracking_plugin(main)
     assert seen == []
     exp.on_yaml_changed = lambda path: "reload"  # reloaded: run again to use it

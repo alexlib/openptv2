@@ -248,8 +248,10 @@ broken plugin warns and the rest load; entry-point plugins are listed.
 **Done (GUI part)** (ff635ceb): the Tracking Parameters tracker field lists
 the kept trackers, then the custom tracking plugins with the first line of
 their `Tracking` docstring; a custom selection is shown and survives OK (it
-used to be replaced by two_phase). Still to do: the same descriptions in the
-sequence picker, and `retired`/aliases as plugin attributes instead of the
+used to be replaced by two_phase). **Done (sequence picker)** (2026-12-05, docs/plans/2026-12-05-method-pickers-and-generated-forms.md):
+the Plugins dialog is gone; the sequence method is picked at the top of Main
+parameters → Sequence, with the method's description and options, like the
+tracker. Still to do: `retired`/aliases as plugin attributes instead of the
 loader's dicts.
 
 ### 3. Each run records what produced it
@@ -312,7 +314,7 @@ these settings for the other folders" would follow from 3. Lowest priority.
 |---|---|---|
 | 2. Plugins declare name/stage; discovery imports and warns | small | a broken local plugin warns and the GUI starts; an entry-point plugin is listed; `my_linker.py` with a `Tracking` class is listed |
 | 1a. Shared tracking `Params` model; one source of defaults | medium | the table above has one value per key; YAMLs in `test_data/` all validate; loading then saving a YAML changes nothing |
-| 1b. Form generated from `Params` (TraitsUI) for a plugin's own settings | medium | a plugin with a `Params` model gets an editable form with no GUI code |
+| 1b. Form generated from `Params` (TraitsUI) for a plugin's own settings — **done 2026-12-05** | medium | a plugin with a `Params` model gets an editable form with no GUI code |
 | 3. Run records plugin, version, parameters | small | every tracking/sequence run's store has them; a test reads them back |
 | 4. Preview with stage caching | medium-large | changing a tracking key re-runs tracking only (timed) |
 | 5. Declared outputs checked | small | a plugin that writes no linkage gets a warning |

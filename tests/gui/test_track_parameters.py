@@ -98,10 +98,15 @@ def test_tracking_params_gui_postprocess(tmp_path):
     }
     exp = Experiment(pm=pm)
     tp = Tracking_Params(experiment=exp)
-    assert tp.postprocess is True
-    assert tp.vfc_mode == "off"
-    assert tp.vfc_radius == 10.0
-    assert tp.vfc_gate == 0.0
+    # the default tracker (two_phase) shows its own options, with their declared defaults
+    assert tp.tracker == "two_phase"
+    assert tp.options.vfc_mode == "off"
+    assert tp.options.vfc_radius == 10.0
+    assert tp.options.vfc_gate == 0.0  # None shown as 0 (off)
+    # postprocess belongs to trackcorr and fast_3d
+    assert "postprocess" not in tp.options.values()
+    tp.tracker = "trackcorr"
+    assert tp.options.postprocess is True
 
 
 def test_tracking_params_gui_vfc_roundtrip(tmp_path):
@@ -139,18 +144,19 @@ def test_tracking_params_gui_vfc_roundtrip(tmp_path):
     exp = Experiment(pm=pm)
     exp.save_active = lambda: None
     tp = Tracking_Params(experiment=exp)
-    assert tp.vfc_mode == "both"
-    assert tp.vfc_radius == 12.0
-    assert tp.vfc_min_neighbors == 4
-    assert tp.vfc_gate == 0.4
-    assert tp.vfc_post_min_tol == 0.4
-    assert tp.vfc_bootstrap is True
-    assert tp.vfc_affine is True
+    form = tp.options
+    assert form.vfc_mode == "both"
+    assert form.vfc_radius == 12.0
+    assert form.vfc_min_neighbors == 4
+    assert form.vfc_gate == 0.4
+    assert form.vfc_post_min_tol == 0.4
+    assert form.vfc_bootstrap is True
+    assert form.vfc_affine is True
 
     # Modify in dialog and click OK (TrackHandler.closed)
-    tp.vfc_mode = "post"
-    tp.vfc_gate = 0.0  # 0.0 -> None in YAML
-    tp.vfc_radius = 15.0
+    form.vfc_mode = "post"
+    form.vfc_gate = 0.0  # 0.0 -> None in YAML
+    form.vfc_radius = 15.0
     TrackHandler().closed(SimpleNamespace(object=tp), is_ok=True)
     saved = exp.pm.parameters["track"]
     assert saved["vfc_mode"] == "post"
@@ -187,19 +193,23 @@ def test_tracking_params_gui_corrective_pass_roundtrip(tmp_path):
     exp = Experiment(pm=pm)
     exp.save_active = lambda: None
     tp = Tracking_Params(experiment=exp)
-    # a YAML without the keys shows the default 3D tracker's own default (2 passes)
-    assert tp.corrective_passes == 2
-    assert tp.corrective_release_ghosts is True
-    assert tp.corrective_forward is True
-    # and saving without touching them does not add the keys (keeps that default)
-    assert tp.corrective_settings_to_write() == {}
+    tp.tracker = "fast_3d"
+    # a YAML without the keys shows what fast_3d runs then: no corrective pass
+    assert tp.options.corrective_passes == 0
+    assert tp.options.corrective_release_ghosts is True
+    assert tp.options.corrective_forward is True
+    # and saving without touching them does not add the keys
+    TrackHandler().closed(SimpleNamespace(object=tp), is_ok=True)
+    assert not any(k.startswith("corrective_") for k in exp.pm.parameters["track"])
 
-    tp.corrective_passes = 1
-    tp.corrective_forward = False
+    tp = Tracking_Params(experiment=exp)
+    assert tp.tracker == "fast_3d"
+    tp.options.corrective_passes = 1
+    tp.options.corrective_forward = False
     TrackHandler().closed(SimpleNamespace(object=tp), is_ok=True)
     saved = exp.pm.parameters["track"]
     assert saved["corrective_passes"] == 1
-    assert saved["corrective_release_ghosts"] is True
+    assert "corrective_release_ghosts" not in saved  # left at its default: not written
     assert saved["corrective_forward"] is False
 
 

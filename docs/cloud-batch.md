@@ -50,11 +50,11 @@ openptv2-batch /data/exp1/parameters_Run1.yaml 1000001 1000002
 
 `--sequence-plugin`/`--tracking-plugin` override that selection — for
 example, an image-splitter dataset that multiplexes four views onto one
-sensor:
+sensor (its YAML has `ptv.splitter: true`, so the standard sequence splits
+each frame):
 
 ```bash
-openptv2-batch /data/exp1/parameters_Run1.yaml 1000001 1000002 \
-  --sequence-plugin splitter_sequence --tracking-plugin splitter_tracking
+openptv2-batch /data/exp1/parameters_Run1.yaml 1000001 1000002 --tracker fast_3d
 ```
 
 In splitter mode the multiplexed frame is split into per-camera views in
@@ -119,8 +119,10 @@ tail -n 2 /data/exp1/run_log.jsonl | python -m json.tool --json-lines
 
 `default` and every other plugin name go through the same
 `openptv2.plugins` loader — see `src/openptv2/plugins/` for the built-ins
-(`splitter_sequence`/`splitter_tracking`, `contour_sequence`,
-`rembg_sequence`, `rembg_contour_sequence`) and how to add your own.
+(`bubble_sequence`, `contour_sequence`, `rembg_sequence`,
+`rembg_contour_sequence`, the trackers) and docs/tutorials/plugins.md for how
+to add your own. The old names `splitter_sequence`/`splitter_tracking` still
+run (the standard sequence with `ptv.splitter: true`, and `fast_3d`).
 
 ## Free-threading (3.14t): measured, not assumed
 
@@ -168,8 +170,7 @@ docker run --rm openptv2-cloud sh -c \
 # zero-data smoke test of a non-default plugin (image-splitter dataset):
 docker run --rm openptv2-cloud sh -c \
   "cp -r /demo/test_splitter /tmp/s && cd /tmp/s && \
-   openptv2-batch parameters_Run1.yaml 1000001 1000002 \
-   --sequence-plugin splitter_sequence --tracking-plugin splitter_tracking"
+   openptv2-batch parameters_Run1.yaml 1000001 1000002 --tracker fast_3d"
 
 # your own data (mounted at /data):
 docker run --rm -v "$PWD:/data" openptv2-cloud \

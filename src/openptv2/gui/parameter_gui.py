@@ -1,9 +1,10 @@
-from traits.api import Bool, Dict, Enum, Float, HasTraits, Int, List, Str
+from traits.api import Bool, Dict, Enum, Float, HasTraits, Instance, Int, List, Str
 from traitsui.api import (
     EnumEditor,
     Group,
     Handler,
     HGroup,
+    InstanceEditor,
     Item,
     Tabbed,
     VGroup,
@@ -11,17 +12,19 @@ from traitsui.api import (
     spring,
 )
 
+from openptv2.plugins.params import shown_values, values_to_write
 from openptv2.tracking_setup import (
     DIRECTION_LABELS,
     DIRECTIONS,
-    TRACKER_LABELS,
     TRACKERS,
+    TrackingLimits,
     TrackingSetup,
     apply_tracking_setup,
     resolve_tracking_setup,
 )
 
 from .experiment import Experiment
+from .params_form import ParamsForm
 
 DEFAULT_STRING = "---"
 DEFAULT_INT = -999
@@ -47,6 +50,15 @@ def parse_splitter_order(text) -> list:
 
 # define handler function for main parameters
 class ParamHandler(Handler):
+    def close(self, info, is_ok):
+        """OK with a value the chosen sequence method refuses keeps the dialog open and says which."""
+        if is_ok:
+            found = info.object.sequence_options.problems()
+            if found:
+                _show_problems("Main parameters", found)
+                return False
+        return True
+
     def closed(self, info, is_ok):
         if is_ok:
             main_params = info.object
@@ -204,6 +216,8 @@ class ParamHandler(Handler):
                     "mask_base_name": main_params.Base_Name_Mask,
                 }
             )
+
+            main_params.write_sequence_method()
 
             # Save all changes to the YAML file through the experiment
             experiment.save_active()
@@ -389,309 +403,236 @@ class CalHandler(Handler):
             print("Calibration parameters saved successfully!")
 
 
-class TrackHandler(Handler):
-    def closed(self, info, is_ok):
-        if is_ok:
-            track_params = info.object
-            experiment = track_params.experiment
-
-            print("Updating tracking parameters via Experiment...")
-
-            if "track" not in experiment.pm.parameters:
-                experiment.pm.parameters["track"] = {}
-            if "plugins" not in experiment.pm.parameters:
-                experiment.pm.parameters["plugins"] = {}
-
-            setup = TrackingSetup(
-                tracker=track_params.tracker,
-                direction=track_params.direction,
-                postprocess=bool(track_params.postprocess),
-                align_4cam=bool(track_params.align_4cam),
-                holistic_rounds=int(track_params.holistic_rounds),
-                shared_correction=bool(track_params.shared_correction),
-                epi_weight=float(track_params.epi_weight),
-                accel_gate=bool(track_params.accel_gate),
-            )
-            t_dict, p_dict = apply_tracking_setup(
-                setup,
-                {
-                    "dvxmin": track_params.dvxmin,
-                    "dvxmax": track_params.dvxmax,
-                    "dvymin": track_params.dvymin,
-                    "dvymax": track_params.dvymax,
-                    "dvzmin": track_params.dvzmin,
-                    "dvzmax": track_params.dvzmax,
-                    "angle": track_params.angle,
-                    "dacc": track_params.dacc,
-                    "leaf_weight": track_params.leaf_weight,
-                    "vfc_mode": track_params.vfc_mode,
-                    "vfc_radius": track_params.vfc_radius,
-                    "vfc_min_neighbors": int(track_params.vfc_min_neighbors),
-                    "vfc_gate": (
-                        None
-                        if track_params.vfc_gate <= 0
-                        else float(track_params.vfc_gate)
-                    ),
-                    "vfc_post_min_tol": track_params.vfc_post_min_tol,
-                    "vfc_bootstrap": bool(track_params.vfc_bootstrap),
-                    "vfc_affine": bool(track_params.vfc_affine),
-                    **track_params.corrective_settings_to_write(),
-                },
-                experiment.pm.parameters.get("plugins", {}),
-            )
-
-            t_dict["leaf_weight"] = float(track_params.leaf_weight)
-            experiment.pm.parameters["track"].update(t_dict)
-            experiment.pm.parameters["plugins"].update(p_dict)
-
-            # Keep the live GUI plugin selector in sync immediately, so the
-            # next "Track" run picks up this choice without a detour
-            # through the (now sequence-only) Plugins dialog -- see
-            # ptv.run_tracking_plugin()'s persisted-selection preference,
-            # which makes this belt-and-suspenders rather than load-bearing.
-            live_plugins = getattr(experiment, "plugins", None)
-            if live_plugins is not None and hasattr(live_plugins, "track_alg"):
-                try:
-                    live_plugins.track_alg = p_dict["selected_tracking"]
-                except Exception:
-                    pass
-
-            experiment.save_active()
-            print("Tracking parameters saved successfully!")
+_SETUP_KEYS = ("postprocess", "holistic_rounds", "shared_correction", "epi_weight", "accel_gate")
 
 
-_CORRECTIVE_KEYS = (
-    "corrective_passes",
-    "corrective_release_ghosts",
-    "corrective_forward",
-)
-
-
-def _custom_trackers(experiment) -> dict:
-    """The experiment's own tracking plugins (its ``plugins/`` folder, beside the
-    YAML) and those installed as packages: name -> first docstring line."""
+def _plugins_dir(experiment):
     from pathlib import Path
-
-    from openptv2.plugins.loader import custom_tracking_plugins
 
     pm = getattr(experiment, "pm", None)
     yaml_path = getattr(pm, "yaml_path", None) if pm is not None else None
-    plugins_dir = Path(yaml_path).parent / "plugins" if yaml_path else None
+    return Path(yaml_path).parent / "plugins" if yaml_path else None
+
+
+def _methods(stage: str, experiment) -> dict:
+    """The methods offered for a stage: the built-ins, then the plugins installed as
+    packages and those in the experiment's ``plugins/`` folder (beside the YAML)."""
+    from openptv2.plugins import loader
+
+    listing = loader.tracking_methods if stage == "tracking" else loader.sequence_methods
     try:
-        return custom_tracking_plugins(plugins_dir)
+        return listing(_plugins_dir(experiment))
     except Exception as exc:  # the dialog must open whatever a plugin folder holds
-        print(f"Warning: could not list the tracking plugins: {exc}")
-        return {}
+        print(f"Warning: could not list the {stage} plugins: {exc}")
+        return listing(None)
+
+
+def _picker_labels(methods: dict) -> dict:
+    # TraitsUI sorts the labels and strips an "NN:" prefix: the order of `methods` is kept
+    return {name: f"{i:02d}:{m.label}" for i, (name, m) in enumerate(methods.items())}
+
+
+def _short_title(label: str) -> str:
+    return label.split(" (")[0].split(":")[0].strip()
+
+
+def _wrapped(text: str) -> str:
+    import textwrap
+
+    return textwrap.fill(text, 78) if text else ""
+
+
+def _as_int(value, default: int = 0) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return default
+
+
+def _show_problems(title: str, found: list[str]) -> None:
+    try:
+        from pyface.api import error
+
+        error(None, "Please correct:\n\n" + "\n".join(found), title=title)
+    except Exception:  # no toolkit (a script): the console
+        print(f"{title}: " + "; ".join(found))
+
+
+class TrackHandler(Handler):
+    def close(self, info, is_ok):
+        """OK with a value the chosen tracker refuses keeps the dialog open and says which."""
+        if is_ok:
+            found = info.object.problems()
+            if found:
+                _show_problems("Tracking parameters", found)
+                return False
+        return True
+
+    def closed(self, info, is_ok):
+        if is_ok:
+            info.object.save()
 
 
 class Tracking_Params(HasTraits):
+    """Tracking parameters: the tracker, the search box all trackers share, and the options of
+    the chosen tracker, generated from what it declares (``Params``,
+    docs/plans/2026-12-05-method-pickers-and-generated-forms.md). The dialog knows no tracker's
+    options by name."""
+
     tracker = Enum(*TRACKERS)  # per experiment: the kept trackers, then its plugins (see __init__)
     tracker_labels = Dict()  # tracker -> "NN:label" for the picker; NN keeps the order
+    tracker_help = Str()
     direction = Enum(*DIRECTIONS)
-    epi_weight = Float(0.0)
-    accel_gate = Bool(False)
-    postprocess = Bool(True)
     align_4cam = Bool(False)
-    dvxmin = Float()
-    dvxmax = Float()
-    dvymin = Float()
-    dvymax = Float()
-    dvzmin = Float()
-    dvzmax = Float()
-    angle = Float()
-    dacc = Float()
-    leaf_weight = Float()
-    holistic_rounds = Int(0)
-    shared_correction = Bool(False)
-    vfc_mode = Enum("off", "pre", "post", "both")
-    vfc_radius = Float(10.0)
-    vfc_min_neighbors = Int(3)
-    vfc_gate = Float(0.0)
-    vfc_post_min_tol = Float(0.5)
-    vfc_bootstrap = Bool(False)
-    vfc_affine = Bool(False)
-    corrective_passes = Int(2)  # the default 3D tracker runs 2 passes when the key is absent
-    corrective_release_ghosts = Bool(True)
-    corrective_forward = Bool(True)
-
-    def _corrective_values(self) -> dict:
-        return {
-            "corrective_passes": int(self.corrective_passes),
-            "corrective_release_ghosts": bool(self.corrective_release_ghosts),
-            "corrective_forward": bool(self.corrective_forward),
-        }
-
-    def corrective_settings_to_write(self) -> dict:
-        """The corrective-pass keys to save: only if the YAML had them or the user
-        changed them (a YAML without them keeps the tracker's own default)."""
-        in_yaml, loaded = self._corrective_loaded
-        now = self._corrective_values()
-        return now if in_yaml or now != loaded else {}
+    limits = Instance(HasTraits)
+    options = Instance(HasTraits)
+    has_options = Bool(False)
 
     def __init__(self, experiment: Experiment):
-        super(Tracking_Params, self).__init__()
+        super().__init__()
         self.experiment = experiment
-        tracking_params = experiment.pm.get_section("track")
-        plugins_params = experiment.pm.parameters.get("plugins", {})
+        params = experiment.pm.parameters
+        self._track = dict(experiment.pm.get_section("track"))  # a missing section names itself
+        plugins = params.get("plugins")
+        self._plugins = dict(plugins) if isinstance(plugins, dict) else {}
+        self._forms: dict = {}
 
-        self.dvxmin = float(tracking_params.get("dvxmin", -10.0))
-        self.dvxmax = float(tracking_params.get("dvxmax", 10.0))
-        self.dvymin = float(tracking_params.get("dvymin", -10.0))
-        self.dvymax = float(tracking_params.get("dvymax", 10.0))
-        self.dvzmin = float(tracking_params.get("dvzmin", -10.0))
-        self.dvzmax = float(tracking_params.get("dvzmax", 10.0))
-        self.angle = float(tracking_params.get("angle", 120.0))
-        self.dacc = float(tracking_params.get("dacc", 5.0))
-        self.postprocess = bool(tracking_params.get("postprocess", True))
-        self.leaf_weight = float(tracking_params.get("leaf_weight", 1.0))
-        raw_vfc_mode = str(tracking_params.get("vfc_mode", "off"))
-        self.vfc_mode = (
-            raw_vfc_mode
-            if raw_vfc_mode in ("off", "pre", "post", "both")
-            else "off"
-        )
-        self.vfc_radius = float(tracking_params.get("vfc_radius", 10.0))
-        self.vfc_min_neighbors = int(tracking_params.get("vfc_min_neighbors", 3))
-        raw_gate = tracking_params.get("vfc_gate", None)
-        self.vfc_gate = 0.0 if raw_gate is None else float(raw_gate)
-        self.vfc_post_min_tol = float(tracking_params.get("vfc_post_min_tol", 0.5))
-        self.vfc_bootstrap = bool(tracking_params.get("vfc_bootstrap", False))
-        self.vfc_affine = bool(tracking_params.get("vfc_affine", False))
-        self.corrective_passes = int(tracking_params.get("corrective_passes", 2))
-        self.corrective_release_ghosts = bool(
-            tracking_params.get("corrective_release_ghosts", True)
-        )
-        self.corrective_forward = bool(tracking_params.get("corrective_forward", True))
-        # remembered so that saving the dialog does not add keys the YAML never had
-        self._corrective_loaded = (
-            any(k in tracking_params for k in _CORRECTIVE_KEYS),
-            self._corrective_values(),
+        self.methods = _methods("tracking", experiment)
+        self.add_trait("tracker", Enum(*self.methods))
+        self.tracker_labels = _picker_labels(self.methods)
+        self.limits = ParamsForm(
+            TrackingLimits, shown_values(TrackingLimits, self._track), title="Search box"
         )
 
-        # the kept trackers, then the experiment's own tracking plugins (found by
-        # their Tracking class, labelled with their docstring's first line)
-        custom = _custom_trackers(experiment)
-        options = [*TRACKERS, *(name for name in custom if name not in TRACKERS)]
-        self.add_trait("tracker", Enum(*options))
-        labels = [TRACKER_LABELS[t] for t in TRACKERS] + [
-            f"{name} (plugin)" + (f" - {custom[name]}" if custom[name] else "")
-            for name in options[len(TRACKERS):]
-        ]
-        # TraitsUI sorts the labels and strips an "NN:" prefix: the built-ins stay first
-        self.tracker_labels = {
-            option: f"{i:02d}:{label}" for i, (option, label) in enumerate(zip(options, labels))
-        }
         # one resolver for new and old YAMLs (docs/trackers.md)
-        setup = resolve_tracking_setup(tracking_params, plugins_params)
-        if setup.tracker in options:
-            self.tracker = setup.tracker
-        else:
+        setup = resolve_tracking_setup(self._track, self._plugins)
+        chosen = setup.tracker
+        if chosen not in self.methods:
             if setup.custom:
                 print(
                     f"Warning: tracking plugin {setup.tracker!r} is selected but not found in the "
                     f"experiment's plugins folder; showing {TRACKERS[0]!r}, which OK will save"
                 )
-            self.tracker = TRACKERS[0]
+            chosen = TRACKERS[0]
         self.direction = setup.direction
-        self.postprocess = setup.postprocess
         self.align_4cam = setup.align_4cam
-        self.holistic_rounds = setup.holistic_rounds
-        self.shared_correction = setup.shared_correction
-        self.epi_weight = setup.epi_weight
-        self.accel_gate = setup.accel_gate
+        self.tracker = chosen
+        self._show(chosen)
+        self.observe(lambda event: self._show(event.new), "tracker")
+
+    def _shown_section(self, name: str) -> dict:
+        """What a tracker's options are read from: its YAML section; for the kept trackers the
+        ``track`` section with the tracker setup's reading of it (old spellings, nested keys)."""
+        m = self.methods[name]
+        if name in TRACKERS:
+            setup = resolve_tracking_setup(self._track, self._plugins, name=name)
+            declared = m.model.model_fields if m.model is not None else {}
+            return {**self._track, **{k: getattr(setup, k) for k in _SETUP_KEYS if k in declared}}
+        section = self.experiment.pm.parameters.get(m.section)
+        return dict(section) if isinstance(section, dict) else {}
+
+    def form_for(self, name: str) -> ParamsForm:
+        """The options form of a tracker, made once per dialog: switching trackers back and forth
+        keeps what was typed."""
+        if name not in self._forms:
+            m = self.methods[name]
+            self._forms[name] = ParamsForm(
+                m.model, shown_values(m.model, self._shown_section(name)), title=_short_title(m.label),
+                empty_text="This tracker has no options of its own.",
+            )
+        return self._forms[name]
+
+    def _show(self, name: str) -> None:
+        if name not in getattr(self, "methods", {}):
+            return
+        self.options = self.form_for(name)
+        self.has_options = self.methods[name].model is not None
+        self.tracker_help = _wrapped(self.methods[name].description)
+
+    def problems(self) -> list[str]:
+        """What OK would refuse: values outside what the search box or the chosen tracker declares."""
+        return self.limits.problems() + self.options.problems()
+
+    def save(self) -> None:
+        """Write the chosen tracker, the search box and the chosen tracker's options into the
+        YAML and save it. An option the YAML does not have is written only if it was changed."""
+        pm = self.experiment.pm
+        if not isinstance(pm.parameters.get("track"), dict):
+            pm.parameters["track"] = {}
+        if not isinstance(pm.parameters.get("plugins"), dict):
+            pm.parameters["plugins"] = {}
+        track, plugins = pm.parameters["track"], pm.parameters["plugins"]
+        name = self.tracker
+        m = self.methods[name]
+        values = self.form_for(name).values()
+        kept = name in TRACKERS
+
+        # what the chosen tracker does not declare stays as the YAML has it
+        setup = TrackingSetup(
+            tracker=name,
+            direction=self.direction,
+            align_4cam=bool(self.align_4cam),
+            postprocess=bool(values.get("postprocess", track.get("postprocess", True))),
+            holistic_rounds=_as_int(values.get("holistic_rounds", track.get("holistic_rounds", 0))),
+            shared_correction=bool(values.get("shared_correction", track.get("shared_correction", False))),
+            epi_weight=float(values.get("epi_weight", 0.0)),
+            accel_gate=bool(values.get("accel_gate", False)),
+            custom=not kept,
+        )
+        updates = {**track, **self.limits.values()}  # every run needs the search box: always written
+        if kept:
+            updates.update(values_to_write(m.model, track, values))
+        t_dict, p_dict = apply_tracking_setup(setup, updates, plugins)
+        track.update(t_dict)
+        plugins.update(p_dict)
+        if not kept and m.model is not None:
+            if not isinstance(pm.parameters.get(m.section), dict):
+                pm.parameters[m.section] = {}
+            section = pm.parameters[m.section]
+            section.update(values_to_write(m.model, section, values))
+
+        self.experiment.save_active()
+        print("Tracking parameters saved successfully!")
 
     Tracking_Params_View = View(
+        VGroup(  # one page, top to bottom (top-level groups would become tabs)
         VGroup(
-            Item(
-                name="tracker",
-                label="Tracker:",
-                editor=EnumEditor(name="object.tracker_labels"),
-            ),
-            Item(
-                name="direction",
-                label="Direction:",
-                editor=EnumEditor(values=dict(DIRECTION_LABELS)),
-            ),
-            Item(
-                name="postprocess",
-                label="Post-process (trackcorr, fast_3d: reciprocity + gap bridging):",
-                enabled_when="tracker != 'two_phase'",
-            ),
-            Item(
-                name="align_4cam",
-                label="Align 4-camera subsets (fixes 3-cam calibration jumps for all trackers):",
-            ),
+            Item(name="tracker", label="Tracker:", editor=EnumEditor(name="object.tracker_labels")),
+            Item(name="tracker_help", style="readonly", show_label=False),
+            Item(name="direction", label="Direction:", editor=EnumEditor(values=dict(DIRECTION_LABELS))),
+            Item(name="align_4cam", label="Align 4-camera subsets",
+                 tooltip="Align the points seen by 3 cameras onto those seen by all 4 before tracking "
+                         "(fixes jumps from small calibration differences; all trackers)."),
             show_border=True,
-            label="Pipeline",
+            label="Method",
         ),
         VGroup(
-            HGroup(
-                Item(name="dvxmin", label="dvxmin (mm/frame):"),
-                Item(name="dvxmax", label="dvxmax (mm/frame):"),
-            ),
-            HGroup(
-                Item(name="dvymin", label="dvymin (mm/frame):"),
-                Item(name="dvymax", label="dvymax (mm/frame):"),
-            ),
-            HGroup(
-                Item(name="dvzmin", label="dvzmin (mm/frame):"),
-                Item(name="dvzmax", label="dvzmax (mm/frame):"),
-            ),
-            HGroup(
-                Item(name="angle", label="Angle [gon]:"),
-                Item(name="dacc", label="dacc (mm/frame2):"),
-            ),
-            HGroup(
-                Item(name="leaf_weight", label="two_phase: 2D leaf weight (0=off):",
-                     enabled_when="tracker == 'two_phase'"),
-                Item(name="shared_correction", label="Correct shared blobs (two_phase):",
-                     enabled_when="tracker == 'two_phase'"),
-                Item(name="holistic_rounds", label="Merged-blob rounds (two_phase; 0=off):",
-                     enabled_when="tracker == 'two_phase'"),
-            ),
-            HGroup(
-                Item(name="epi_weight", label="fast_3d: epipolar penalty (0=off):",
-                     enabled_when="tracker == 'fast_3d'"),
-                Item(name="accel_gate", label="fast_3d: limit by dacc/angle:",
-                     enabled_when="tracker == 'fast_3d'"),
-            ),
+            Item(name="limits", style="custom", show_label=False, editor=InstanceEditor()),
             show_border=True,
-            label="Search Box & Kinematic Limits",
+            label="How far a particle can move between frames (all trackers)",
         ),
         VGroup(
-            HGroup(
-                Item(name="vfc_mode", label="VFC mode (off/pre/post/both):"),
-                Item(name="vfc_radius", label="Radius (mm):"),
-                Item(name="vfc_min_neighbors", label="Min neighbors:"),
-            ),
-            HGroup(
-                Item(name="vfc_gate", label="Pre-gate (mm/f, 0=off):"),
-                Item(name="vfc_post_min_tol", label="Post min tol (mm/f):"),
-            ),
-            HGroup(
-                Item(name="vfc_bootstrap", label="Cold-start bootstrap:"),
-                Item(name="vfc_affine", label="Affine consensus (tr(A)=0):"),
-            ),
+            Item(name="options", style="custom", show_label=False, editor=InstanceEditor()),
             show_border=True,
-            label="Spatial Consensus (VFC — Two-Phase Tracker)",
+            label="Options of the chosen tracker",
+            visible_when="has_options",
         ),
-        VGroup(
-            HGroup(
-                Item(name="corrective_passes", label="Passes (0=off, 1 is enough):"),
-                Item(name="corrective_release_ghosts", label="Release ghosts:"),
-                Item(name="corrective_forward", label="Extend track ends too:"),
-            ),
-            show_border=True,
-            label="Corrective Pass (extend tracks with free detections; "
-            "default 3D tracker)",
         ),
-        buttons=["Undo", "OK", "Cancel"],
+        buttons=["OK", "Cancel"],
         handler=TrackHandler(),
+        resizable=True,
         title="Tracking Parameters",
     )
 
 
 class Main_Params(HasTraits):
+    # Sequence tab: the method (a sequence plugin) and its options, generated from what it declares
+    sequence_method = Enum("default")
+    sequence_labels = Dict()
+    sequence_help = Str()
+    sequence_options = Instance(HasTraits)
+    sequence_has_options = Bool(False)
+
     # Panel 1: General
     Num_Cam = Int(label="Number of cameras: ")
     Accept_OnlyAllCameras = Bool(label="Accept only points seen from all cameras?")
@@ -869,6 +810,19 @@ class Main_Params(HasTraits):
 
     Group4 = Group(
         Group(
+            Item(name="sequence_method", label="Method:", editor=EnumEditor(name="object.sequence_labels")),
+            Item(name="sequence_help", style="readonly", show_label=False),
+            Group(
+                Item(name="sequence_options", style="custom", show_label=False, editor=InstanceEditor()),
+                label="Options of the chosen method",
+                show_border=True,
+                visible_when="sequence_has_options",
+            ),
+            orientation="vertical",
+            show_border=True,
+            label="Method",
+        ),
+        Group(
             Item(name="Seq_First"),
             Item(name="Seq_Last"),
             orientation="horizontal",
@@ -885,7 +839,7 @@ class Main_Params(HasTraits):
             Item(name="Num_Workers"),
             orientation="horizontal",
         ),
-        label="Parameters for sequence processing",
+        label="Sequence",
         orientation="vertical",
         show_border=True,
     )
@@ -1061,6 +1015,63 @@ class Main_Params(HasTraits):
         HasTraits.__init__(self)
         self.experiment = experiment
         self._reload(experiment.get_n_cam(), experiment.pm)
+        self._init_sequence_method()
+
+    def _init_sequence_method(self) -> None:
+        """The sequence picker: the methods offered (built-ins, then plugins), the YAML's choice
+        (``plugins.selected_sequence``; an old name shows the method it runs)."""
+        from openptv2.plugins.loader import canonical_sequence_name
+
+        plugins = self.experiment.pm.parameters.get("plugins")
+        saved = (plugins.get("selected_sequence") if isinstance(plugins, dict) else None) or "default"
+        self.sequence_methods = _methods("sequence", self.experiment)
+        self.add_trait("sequence_method", Enum(*self.sequence_methods))
+        self.sequence_labels = _picker_labels(self.sequence_methods)
+        self._sequence_forms: dict = {}
+        chosen = canonical_sequence_name(str(saved))
+        if chosen not in self.sequence_methods:
+            print(f"Warning: sequence plugin {saved!r} is selected but not found; showing the standard "
+                  "method, which OK will save")
+            chosen = "default"
+        self._sequence_shown = chosen if chosen == canonical_sequence_name(str(saved)) else None
+        self.sequence_method = chosen
+        self._show_sequence(chosen)
+        self.observe(lambda event: self._show_sequence(event.new), "sequence_method")
+
+    def sequence_form_for(self, name: str) -> ParamsForm:
+        if name not in self._sequence_forms:
+            m = self.sequence_methods[name]
+            section = self.experiment.pm.parameters.get(m.section)
+            self._sequence_forms[name] = ParamsForm(
+                m.model, shown_values(m.model, section if isinstance(section, dict) else {}),
+                title=_short_title(m.label),
+            )
+        return self._sequence_forms[name]
+
+    def _show_sequence(self, name: str) -> None:
+        if name not in getattr(self, "sequence_methods", {}):
+            return
+        self.sequence_options = self.sequence_form_for(name)
+        self.sequence_has_options = self.sequence_methods[name].model is not None
+        self.sequence_help = _wrapped(self.sequence_methods[name].description)
+
+    def write_sequence_method(self) -> None:
+        """Put the chosen method and its options into the parameters (saved with the rest). The
+        choice is written when it changed (an old name the user left alone stays), an option when
+        the YAML has it or it changed."""
+        params = self.experiment.pm.parameters
+        name = self.sequence_method
+        if name != self._sequence_shown:
+            if not isinstance(params.get("plugins"), dict):
+                params["plugins"] = {}
+            params["plugins"]["selected_sequence"] = name
+        m = self.sequence_methods[name]
+        if m.model is not None:
+            section = params.get(m.section)
+            section = section if isinstance(section, dict) else {}
+            changed = values_to_write(m.model, section, self.sequence_form_for(name).values())
+            if changed:
+                params[m.section] = {**section, **changed}
 
 
 # -----------------------------------------------------------------------------

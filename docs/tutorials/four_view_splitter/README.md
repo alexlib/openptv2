@@ -234,17 +234,16 @@ Workflow to produce them:
 
 ---
 
-## 6. The splitter plugins
+## 6. The splitter plugins (retired)
 
-Splitter behavior lives in two built-in plugins, shipped in
-`src/openptv2/plugins/`:
+Splitting needs no plugin: with `ptv.splitter: true` in the YAML (Main
+parameters → General → "Split images into 4?") the standard sequence
+(`default`) splits each frame in memory before detection. The old names still
+run, so older YAMLs and commands keep working:
 
-- `splitter_sequence.py` — detection + correspondence (the `Sequence` class,
-  `do_sequence()`). Selected as `sequence_plugin="ext_sequence_splitter"`
-  below — the legacy name is an alias, resolved by
-  `openptv2.plugins.loader.LEGACY_ALIASES`.
-- `splitter_tracking.py` — temporal tracking (the `Tracking` class,
-  `do_tracking()`). Selected as `tracking_plugin="ext_tracker_splitter"`.
+- `splitter_sequence` (and `ext_sequence_splitter`) runs the standard
+  sequence, and stops with a message if `ptv.splitter` is off;
+- `splitter_tracking` (and `ext_tracker_splitter`) runs `fast_3d`, forward.
 
 You do not need to copy these into your experiment folder. If you need a
 one-off variant for a specific dataset, drop a `.py` file in an
@@ -287,8 +286,8 @@ routes views to quadrants.
 If you write your own plugin (built-in or experiment-local), import from
 `openptv2`, not the legacy `optv` C package — mixing them silently feeds
 openptv2-detected targets to optv's C structures and you get **zero
-correspondences**. The built-in `splitter_sequence.py` / `splitter_tracking.py`
-already do this; keep new plugin headers consistent:
+correspondences**. The built-in plugins already do this; keep new plugin
+headers consistent:
 
 ```python
 from openptv2.correspondences import correspondences, MatchedCoords

@@ -52,6 +52,9 @@ class Sequence:
     the active experiment via ``self.exp``, both injected by the loader.
     """
 
+    label = "Remove background (rembg) before detection"
+    description = "Removes the background of every image with the rembg neural network before the standard detection and matching. Needs openptv2[rembg]."
+
     def __init__(self, ptv=None, exp=None):
         self.ptv = ptv
         self.exp = exp

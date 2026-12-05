@@ -169,6 +169,8 @@ class Sequence:
     the active experiment via ``self.exp``, both injected by the loader.
     """
 
+    label = "Contour mask: keep only the largest smooth region"
+
     def __init__(self, ptv=None, exp=None):
         self.ptv = ptv
         self.exp = exp

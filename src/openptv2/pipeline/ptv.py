@@ -847,39 +847,33 @@ def _save_before_run(exp) -> bool:
     return True
 
 
+def _selected_plugins(exp) -> tuple[str, str]:
+    """The sequence and tracking methods the YAML selects (``plugins.selected_sequence`` /
+    ``selected_tracking``), read as a batch run reads them, so the GUI runs what the batch runs."""
+    from openptv2.batch.pyptv_batch import resolve_selected_plugins
+
+    pm = getattr(exp, "pm", None)
+    if pm is None:
+        pm = getattr(getattr(exp, "exp1", None), "pm", None)
+    return resolve_selected_plugins(pm)
+
+
 def run_sequence_plugin(exp) -> None:
-    """Load and run the sequence plugin selected in ``exp.plugins.sequence_alg``."""
+    """Save the YAML, then run the sequence method it selects (Main parameters, Sequence tab)."""
     from openptv2.plugins import run_sequence_plugin as _run_sequence_plugin
 
     if not _save_before_run(exp):
         return
-    _run_sequence_plugin(exp.plugins.sequence_alg, exp, source="gui")
+    _run_sequence_plugin(_selected_plugins(exp)[0], exp, source="gui")
 
 
 def run_tracking_plugin(exp) -> None:
-    """Load and run the tracking plugin.
-
-    Prefers the persisted ``pm.parameters['plugins']['selected_tracking']``
-    (kept current by Tracking Parameters' TrackHandler on every save) over
-    ``exp.plugins.track_alg``, which is a cached trait on a Plugins dialog
-    instance that only refreshes when that dialog is reopened -- falling
-    back to it here means a choice made only in Tracking Parameters, without
-    ever opening the (now sequence-only) Plugins dialog, still takes effect
-    immediately.
-    """
+    """Save the YAML, then run the tracker it selects (Tracking parameters)."""
     from openptv2.plugins import run_tracking_plugin as _run_tracking_plugin
 
     if not _save_before_run(exp):
         return
-    selected = None
-    pm = getattr(getattr(exp, "plugins", None), "experiment", None)
-    pm = getattr(pm, "pm", None)
-    if pm is not None:
-        selected = pm.parameters.get("plugins", {}).get("selected_tracking")
-    if not selected:
-        selected = exp.plugins.track_alg
-
-    _run_tracking_plugin(selected, exp, source="gui")
+    _run_tracking_plugin(_selected_plugins(exp)[1], exp, source="gui")
 
 
 _IMAGE_SUFFIXES = (".tif", ".tiff", ".png", ".jpg", ".jpeg", ".bmp")

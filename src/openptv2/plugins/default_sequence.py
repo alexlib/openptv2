@@ -11,6 +11,12 @@ class Sequence:
     to the active experiment via ``self.exp``, both injected by the loader.
     """
 
+    label = "Standard: find particles, match cameras, 3D positions"
+    description = ("Finds particles in every camera image (threshold and size limits under Particle "
+                   "recognition), matches them across cameras along epipolar lines (Criteria for "
+                   "correspondences) and computes their 3D positions. Splits each image into four views when "
+                   "the splitter is on (General).")
+
     def __init__(self, ptv=None, exp=None):
         self.ptv = ptv
         self.exp = exp

@@ -14,9 +14,11 @@ from __future__ import annotations
 import warnings
 from dataclasses import dataclass
 from itertools import chain
-from typing import Any, Sequence, cast
+from typing import Any, Literal, Sequence, cast
 
 import numpy as np
+from pydantic import BaseModel, Field
+from pydantic.json_schema import JsonDict
 from scipy.optimize import linear_sum_assignment
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -2310,6 +2312,54 @@ def track_store(
     return links
 
 
+_LINK: JsonDict = {"group": "Linking"}
+_SHARED: JsonDict = {"group": "Overlapping particles"}
+_VFC: JsonDict = {"group": "Spatial consensus"}
+
+
+class TwoPhaseParams(BaseModel):
+    """The ``track`` keys of two_phase that the GUI shows (docs/two-phase-tracking.md,
+    docs/two-phase-spatial-consensus.md). The other keys keep working from the YAML."""
+
+    leaf_weight: float = Field(1.0, ge=0, title="Image cost weight", json_schema_extra=_LINK,
+                               description="Weight of the camera-image cost in a link's score; 0 scores on "
+                                           "3D distance only. Lower it when the calibration is poor.")
+    max_gap: int = Field(2, ge=0, title="Largest gap [steps]", json_schema_extra=_LINK,
+                         description="A track that misses more steps ends; 1 = no bridging.")
+    shared_correction: bool = Field(False, title="Correct points in shared blobs", json_schema_extra=_SHARED,
+                                    description="Re-estimate the points that touch a blob shared by several "
+                                                "particles from their tracks, then link again.")
+    holistic_rounds: int = Field(0, ge=0, title="Merged-blob rounds (0 = off)", json_schema_extra=_SHARED,
+                                 description="Repeat correspondence and linking to recover particles hidden "
+                                             "in merged blobs. Costs run time.")
+    vfc_mode: Literal["off", "pre", "post", "both"] = Field(
+        "off", title="Use the neighbours' motion",
+        json_schema_extra={**_VFC, "choices": {"off": "Off", "pre": "Before linking (drop candidates)",
+                                              "post": "After linking (drop links)", "both": "Both"}},
+        description="Compare each link with the median motion of the points around it, to remove ghosts.")
+    vfc_radius: float = Field(10.0, gt=0, title="Neighbourhood radius [mm]",
+                              json_schema_extra={**_VFC, "row": "nb"},
+                              description="Size of the neighbourhood.")
+    vfc_min_neighbors: int = Field(3, ge=1, title="Fewest neighbours", json_schema_extra={**_VFC, "row": "nb"},
+                                   description="A point with fewer neighbours is not checked.")
+    vfc_gate: float | None = Field(None, ge=0, title="Gate before linking [mm/frame] (0 = off)",
+                                   json_schema_extra={**_VFC, "row": "tol", "none_as": 0.0},
+                                   description="Drop a candidate whose motion differs from its neighbours' by "
+                                               "more than this. Use 6-8 times the noise of the 3D positions.")
+    vfc_post_min_tol: float = Field(0.5, ge=0, title="Smallest tolerance after linking [mm/frame]",
+                                    json_schema_extra={**_VFC, "row": "tol"},
+                                    description="After linking, a link is dropped when it differs from its "
+                                                "neighbours by more than 3 MADs, and never below this.")
+    vfc_bootstrap: bool = Field(False, title="Start velocities from neighbours",
+                                json_schema_extra={**_VFC, "row": "opt"},
+                                description="Estimate the velocity of the tracks that start in the first frame "
+                                            "from their neighbourhood.")
+    vfc_affine: bool = Field(False, title="Fit the local velocity gradient",
+                             json_schema_extra={**_VFC, "row": "opt"},
+                             description="Compare with an affine fit of the neighbours' motion (zero "
+                                         "divergence) instead of their median; better in shear or rotation.")
+
+
 class Tracking:
     """Plugin interface for the GUI/batch pipeline.
 
@@ -2320,6 +2370,8 @@ class Tracking:
     """
 
     default_holistic_rounds = 0
+    params_section = "track"
+    Params = TwoPhaseParams
 
     q_model = DEFAULT_Q_MODEL
 

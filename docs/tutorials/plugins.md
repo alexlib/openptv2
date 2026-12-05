@@ -19,11 +19,16 @@ Shipped in `src/openptv2/plugins/`:
 
 | Name | Kind | What it does |
 | --- | --- | --- |
-| `default` | sequence + tracking | The core pipeline. Always available, cannot be shadowed. |
-| `splitter_sequence` / `splitter_tracking` | sequence + tracking | Four-view image-splitter cameras: one physical sensor split into per-view images before detection. See the [4-view splitter tutorial](four_view_splitter/README.md). |
+| `default` | sequence | The standard sequence: detection, matching across cameras, 3D positions. Always available, cannot be shadowed. Splits four-view splitter images when `ptv.splitter` is on (see the [4-view splitter tutorial](four_view_splitter/README.md)). |
+| `two_phase`, `trackcorr`, `fast_3d` | tracking | The three trackers ([trackers](../trackers.md)); `default` means the YAML's `track.tracker`. |
+| `bubble_sequence` | sequence | Faint bubbles and glare points: local-contrast detection, glare spots merged. Options in `bubble_detection:`. |
 | `contour_sequence` | sequence | Masks each frame to its largest smooth contour before detection. |
 | `rembg_sequence` | sequence | Removes the background with [rembg](https://github.com/danielgatis/rembg) before detection. Requires `pip install openptv2[rembg]`. |
 | `rembg_contour_sequence` | sequence | Like `rembg_sequence`, but also tracks the mask area per frame and writes `res/mask_areas.csv`. Requires `openptv2[rembg]`. |
+
+Retired names that still run: `splitter_sequence` runs `default` (it needs
+`ptv.splitter: true`), `splitter_tracking` runs `fast_3d`, `bubble` and
+`bubble_detection` run `bubble_sequence`. They are not offered in the GUI.
 
 ## Selecting a plugin
 
@@ -45,20 +50,29 @@ writes only the target/`rt_is` files. See
 [Cloud-like batch deployment](../cloud-batch.md) for the Docker image (which
 ships every built-in plugin — no extra data-folder setup needed).
 
-**GUI** (`openptv2-gui`): open the experiment, then **Plugins → Select
-plugin**. The dialog always shows the full, current list — built-ins plus
-anything in the experiment's `plugins/` folder — rescanned fresh each time
-it opens, so a file you just dropped into `plugins/` shows up immediately.
-Your choice is saved into the experiment's YAML `plugins:` section the next
-time you save parameters.
+**GUI** (`openptv2-gui`): each stage has one method picker, in the dialog
+where its other parameters are:
+
+- the sequence method: **Main parameters → Sequence** tab, at the top;
+- the tracker: **Tracking parameters**, at the top.
+
+Under the picker, a few lines say what the chosen method does, and below them
+its own options appear (only the chosen method's). Every option has a tooltip;
+a value outside what the method accepts keeps the dialog open with a message
+naming the option. The list is the built-ins, then plugins installed as
+packages, then the files in the experiment's `plugins/` folder, rescanned each
+time the dialog opens. OK saves the choice and the options into the YAML; Run
+reads them from the YAML, exactly as a batch run does.
 
 **YAML** (read by both GUI and batch): the `plugins:` section records the
 current selection —
 
 ```yaml
 plugins:
-  selected_sequence: splitter_sequence
-  selected_tracking: splitter_tracking
+  selected_sequence: bubble_sequence
+  selected_tracking: two_phase
+bubble_detection:       # the options of bubble_sequence
+  z_thresh: 5.0
 ```
 
 Only the selection is persisted: which plugins are *available* is a runtime
@@ -97,8 +111,61 @@ class Tracking:
 Both classes are instantiated as `Cls(ptv=<module>, exp=<experiment>)` and
 called with no arguments — never construct `ptv` yourself. See
 `src/openptv2/plugins/default_sequence.py` and `default_tracking.py` for the
-minimal reference implementation, or `splitter_sequence.py` for a fuller
-example (masking, per-camera image splitting, error handling).
+minimal reference implementation, or `bubble_sequence.py` for a fuller
+example (its own options, background estimation, error handling).
+
+### Declaring options: a GUI form for free
+
+A plugin's own options are declared once, as a pydantic model named `Params`
+on the class. The GUI draws a form from it, every run checks the YAML against
+it, and the plugin imports no GUI toolkit:
+
+```python
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class Tracking:
+    """Links particles by nearest neighbour in 3D.
+
+    The first paragraph of the docstring is shown under the picker.
+    """
+
+    label = "Nearest neighbour"        # optional: the picker text (default: the plugin's name)
+    params_section = "my_linker"       # optional: the YAML section (default: the plugin's name)
+
+    class Params(BaseModel):
+        radius: float = Field(5.0, gt=0, title="Search radius [mm]",
+                              description="Largest distance to a candidate in the next frame.",
+                              json_schema_extra={"group": "Linking"})
+        mode: Literal["near", "far"] = Field("near", title="Mode",
+                                             json_schema_extra={"choices": {"near": "Nearest first"}})
+        gate: float | None = Field(None, ge=0, title="Gate (0 = off)",
+                                   json_schema_extra={"none_as": 0.0})
+
+    def __init__(self, ptv=None, exp=None):
+        self.ptv, self.exp = ptv, exp
+
+    def do_tracking(self) -> None:
+        options = self.exp.pm.parameters.get("my_linker", {})
+        radius = options.get("radius", 5.0)
+        ...
+```
+
+- Every option needs a default. `title` is the label, `description` the
+  tooltip, `ge`/`gt`/`le`/`lt` the bounds, `Literal[...]` a dropdown.
+- `json_schema_extra`: `group` gathers options (several groups become tabs),
+  `row` puts options on one line, `none_as` shows `None` as a value (saved
+  back as `None`), `choices` labels the dropdown values.
+- The YAML keeps only what the user changed or what it already had: opening
+  the dialog and pressing OK adds no option.
+- A run stops before the plugin starts if a value in its section breaks the
+  declaration, with a message naming the YAML, the key and the problem.
+- A class that runs several names (`default_tracking.py` runs `trackcorr` and
+  `fast_3d`) declares `Params = {"trackcorr": ..., "fast_3d": ...}`.
+
+The design: [docs/plans/2026-12-05-method-pickers-and-generated-forms.md](../plans/2026-12-05-method-pickers-and-generated-forms.md).
 
 Plugins are deliberately **pure Python, not Cython** — they're I/O-and-glue
 code around the compiled `algorithms/` kernels, and users need to be able to

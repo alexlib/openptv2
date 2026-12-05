@@ -24,6 +24,10 @@ import argparse
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from pydantic import BaseModel, Field
+
+from openptv2.config.parameter_models import TrackParams
+
 TRACKERS: tuple[str, ...] = ("two_phase", "trackcorr", "fast_3d")
 DEFAULT_TRACKER = "two_phase"
 DEFAULT_DIRECTION = "both"
@@ -34,10 +38,51 @@ TRACKER_LABELS: dict[str, str] = {
     "trackcorr": "Trackcorr (legacy algorithm: 2D search in the images)",
     "fast_3d": "Fast 3D (3D points only, fastest)",
 }
+# The text under the tracker picker (docs/trackers.md says more).
+TRACKER_DESCRIPTIONS: dict[str, str] = {
+    "two_phase": "Builds 3D candidates, scores each link by its 3D distance and by how well it projects onto "
+                 "the camera images, and confirms links with the next frames. The most accurate of the three; "
+                 "the default.",
+    "trackcorr": "The classic openptv algorithm: predicts each particle, projects the prediction into every "
+                 "camera and searches the 2D targets there.",
+    "fast_3d": "Links the 3D points of consecutive frames only, without looking at the images. The fastest; "
+               "good when the 3D points are reliable.",
+}
 DIRECTION_LABELS: dict[str, str] = {
     "forward": "Forward only",
     "both": "Forward + backward",
 }
+
+
+
+def _default(key: str) -> float:
+    return float(TrackParams.model_fields[key].default)
+
+
+class TrackingLimits(BaseModel):
+    """How far a particle may move between frames: the search box every tracker uses (``track`` section).
+
+    The defaults are those of ``parameter_models.TrackParams``; a run needs all eight keys."""
+
+    dvxmin: float = Field(_default("dvxmin"), title="x min [mm/frame]", json_schema_extra={"row": "x"},
+                          description="Smallest displacement along x from one frame to the next.")
+    dvxmax: float = Field(_default("dvxmax"), title="x max [mm/frame]", json_schema_extra={"row": "x"},
+                          description="Largest displacement along x from one frame to the next.")
+    dvymin: float = Field(_default("dvymin"), title="y min [mm/frame]", json_schema_extra={"row": "y"},
+                          description="Smallest displacement along y from one frame to the next.")
+    dvymax: float = Field(_default("dvymax"), title="y max [mm/frame]", json_schema_extra={"row": "y"},
+                          description="Largest displacement along y from one frame to the next.")
+    dvzmin: float = Field(_default("dvzmin"), title="z min [mm/frame]", json_schema_extra={"row": "z"},
+                          description="Smallest displacement along z from one frame to the next.")
+    dvzmax: float = Field(_default("dvzmax"), title="z max [mm/frame]", json_schema_extra={"row": "z"},
+                          description="Largest displacement along z from one frame to the next.")
+    angle: float = Field(_default("angle"), title="Largest turn [gon]", json_schema_extra={"row": "turn"},
+                         description="Largest change of direction between two steps of a track "
+                                     "(gon: 200 = reversing).")
+    dacc: float = Field(_default("dacc"), title="Largest velocity change [mm/frame]",
+                        json_schema_extra={"row": "turn"},
+                        description="Largest change of the displacement between two steps of a track.")
+
 
 # Trackers that can run the merged-blob loop. Tried with fast_3d and rejected: it made the velocity error worse
 # (0.1665 -> 0.1986) while the loop cost 100 s; trackcorr works on 2D targets (docs/plans/2026-11-21-tracker-setup.md).

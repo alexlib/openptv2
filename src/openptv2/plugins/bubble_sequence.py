@@ -41,6 +41,8 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from pydantic import BaseModel, Field
+from pydantic.json_schema import JsonDict
 
 from openptv2.algorithms.bubble_background import (
     estimate_background,
@@ -52,6 +54,30 @@ from openptv2.correspondences import MatchedCoords, correspondences
 from openptv2.image_processing import preprocess_image
 from openptv2.orientation import point_positions
 
+_FIND: JsonDict = {"group": "Detection"}
+_SIZE: JsonDict = {"group": "Detection", "row": "size"}
+
+
+class BubbleParams(BaseModel):
+    """The ``bubble_detection:`` section (the ``background:`` section stays YAML-only)."""
+
+    win: int = Field(25, ge=3, title="Background window [px]", json_schema_extra=_FIND,
+                     description="Side of the window the local background mean and spread are taken over.")
+    z_thresh: float = Field(7.0, gt=0, title="Contrast threshold [local sigma]", json_schema_extra=_FIND,
+                            description="A pixel is part of a bubble when it is this many local standard "
+                                        "deviations above the local background.")
+    merge_radius: int = Field(4, ge=0, title="Glare merge radius [px]", json_schema_extra=_FIND,
+                              description="Glare spots closer than this are merged into one bubble.")
+    nnmin: int = Field(1, ge=1, title="Smallest blob [px]", json_schema_extra=_SIZE,
+                       description="Blobs with fewer pixels are dropped.")
+    nnmax: int = Field(5000, ge=1, title="Largest blob [px]", json_schema_extra=_SIZE,
+                       description="Blobs with more pixels are dropped.")
+    lowpass_dim: int = Field(1, ge=1, title="Low-pass box [px] (1 = off)", json_schema_extra=_FIND,
+                             description="Box filter before detection; 3 suppresses single-pixel sensor noise "
+                                         "and steadies the centres of small bubbles.")
+    filter_hp: int = Field(0, ge=0, title="High-pass mode", json_schema_extra=_FIND,
+                           description="High-pass mode of the image preprocessing (0 = default).")
+
 
 class Sequence:
     """Sequence plugin that uses local z-score bubble detection and glare-merging.
@@ -59,6 +85,13 @@ class Sequence:
     Connection to the ptv module is given via ``self.ptv`` and connection to
     the active experiment via ``self.exp``, both injected by the loader.
     """
+
+    label = "Bubbles: local-contrast detection, glare spots merged"
+    description = ("For faint bubbles and glare points (helium-filled soap bubbles at large distance): finds "
+                   "pixels well above their local background and merges the glare spots of one bubble, "
+                   "then matches cameras and computes 3D positions as the standard method does.")
+    params_section = "bubble_detection"
+    Params = BubbleParams
 
     def __init__(self, ptv: Any = None, exp: Any = None) -> None:
         self.ptv = ptv

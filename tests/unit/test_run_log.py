@@ -239,7 +239,8 @@ def test_a_gui_action_is_logged_as_gui(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     pm = ParameterManager()
     pm.from_yaml(y)
-    exp = SimpleNamespace(pm=pm, exp_path=str(tmp_path), plugins=SimpleNamespace(sequence_alg="noop"))
+    pm.parameters.setdefault("plugins", {})["selected_sequence"] = "noop"  # as the Sequence tab saves it
+    exp = SimpleNamespace(pm=pm, exp_path=str(tmp_path))
     _quiet(ptv.run_sequence_plugin, exp)
     started, finished = read_run_log(tmp_path)
     assert started["source"] == "gui" and started["plugins"] == {"sequence": "noop"}
@@ -275,7 +276,8 @@ def test_an_unknown_plugin_is_not_a_run(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     pm = ParameterManager()
     pm.from_yaml(y)
-    exp = SimpleNamespace(pm=pm, exp_path=str(tmp_path), plugins=SimpleNamespace(sequence_alg="nope"))
+    pm.parameters.setdefault("plugins", {})["selected_sequence"] = "nope"  # as the Sequence tab saves it
+    exp = SimpleNamespace(pm=pm, exp_path=str(tmp_path))
     with pytest.raises(PluginError):
         ptv.run_sequence_plugin(exp)
     assert read_run_log(tmp_path) == []

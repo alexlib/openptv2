@@ -246,7 +246,7 @@ Tracking algorithms in OpenPTV2 span a wide trade-off spectrum from high-through
 | `hybrid_deltat_3d` | Link every N-th frame first, then fill the frames between |
 | `cython_epipolar` etc. | Epipolar variants |
 
-Select via GUI **Plugins** or `plugins.selected_tracking`. Custom plugins implement `BaseTrackingPlugin` (`docs/developer_guide/custom_tracking_plugins.md`).
+Select in the GUI's **Tracking parameters** (tracker picker) or with `track.tracker` / `plugins.selected_tracking`. Custom plugins implement `BaseTrackingPlugin` (`docs/developer_guide/custom_tracking_plugins.md`).
 
 ---
 

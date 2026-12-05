@@ -349,10 +349,6 @@ module = "openptv2.plugins.rembg_sequence"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = "openptv2.plugins.splitter_sequence"
-disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
 module = "openptv2.plugins.two_phase_tracking"
 disallow_untyped_defs = false
 

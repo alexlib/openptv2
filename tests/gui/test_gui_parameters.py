@@ -238,13 +238,13 @@ def test_tracking_params_binding(temp_experiment):
     track_params = Tracking_Params(exp)
 
     # Verify attributes initialized correctly
-    assert track_params.dvxmin == -10.0
-    assert track_params.dvxmax == 10.0
-    assert track_params.angle == 45.0
+    assert track_params.limits.dvxmin == -10.0
+    assert track_params.limits.dvxmax == 10.0
+    assert track_params.limits.angle == 45.0
 
     # Modify values
-    track_params.dvxmin = -5.0
-    track_params.angle = 30.0
+    track_params.limits.dvxmin = -5.0
+    track_params.limits.angle = 30.0
 
     # Trigger TrackHandler.closed simulating clicking OK
     handler = TrackHandler()

@@ -20,10 +20,9 @@ uv run openptv2-batch <experiment_directory_or_yaml> <first_frame> <last_frame> 
   * `sequence`: Detection + correspondence only → `correspondences/` + `targets/`
   * `tracking`: Tracking only → reads existing `correspondences/`/`targets/` → writes `linkage/` + `trajectories/`/`traj` via `seal`
 * `--track3d`: the same as `--tracker fast_3d`.
-* `--sequence-plugin <name>` / `--tracking-plugin <name>`: Alternate strategy (`default`, `two_phase`, `hybrid_deltat_3d`, …). Example for splitter:
+* `--sequence-plugin <name>` / `--tracking-plugin <name>`: Alternate strategy (`default`, `bubble_sequence`, `two_phase`, `fast_3d`, …). A splitter dataset needs no plugin: its YAML has `ptv.splitter: true` and the standard sequence splits each frame:
   ```bash
-  uv run openptv2-batch test_data/test_splitter 1000001 1000002 \
-    --sequence-plugin splitter_sequence --tracking-plugin splitter_tracking
+  uv run openptv2-batch test_data/test_splitter 1000001 1000002 --tracker fast_3d
   ```
   See [Plugins tutorial](plugins.md).
 * `--output <name>`: the store the run writes, saved in the YAML as `output.store`. A bare name goes under `res/` (`bench.zarr` → `res/bench.zarr`); a path is relative to the YAML's folder. A new store starts empty, so run both steps into it:

@@ -9,7 +9,41 @@ Both take ``direction`` (forward | both) and ``postprocess`` from the one tracke
 
 from typing import Any
 
+from pydantic import BaseModel, Field
+from pydantic.json_schema import JsonDict
+
 from openptv2.tracking_setup import tracking_setup_for
+
+_LINK: JsonDict = {"group": "Linking"}
+_CORR: JsonDict = {"group": "Corrective pass"}
+
+
+class TrackcorrParams(BaseModel):
+    """The ``track`` keys of trackcorr (docs/trackers.md)."""
+
+    postprocess: bool = Field(True, title="Post-process", json_schema_extra=_LINK,
+                              description="After linking: keep a link only if it is found from both ends "
+                                          "(reciprocity), and bridge short gaps.")
+    corrective_passes: int = Field(0, ge=0, title="Corrective passes (0 = off)", json_schema_extra=_CORR,
+                                   description="After tracking, extend tracks into free detections the "
+                                               "sequence step left unused; 1 pass is usually enough.")
+    corrective_release_ghosts: bool = Field(True, title="Release ghosts", json_schema_extra=_CORR,
+                                            description="Detections used only by points no track accepted "
+                                                        "(mostly ghosts) count as free.")
+    corrective_forward: bool = Field(True, title="Extend track ends too", json_schema_extra=_CORR,
+                                     description="Extend tracks forward from where they end, not only "
+                                                 "backward from where they start.")
+
+
+class Fast3DParams(TrackcorrParams):
+    """The ``track`` keys of fast_3d (docs/trackers.md)."""
+
+    epi_weight: float = Field(0.0, ge=0, title="Epipolar penalty (0 = off)", json_schema_extra=_LINK,
+                              description="Adds a penalty for links whose points disagree with the camera "
+                                          "images; 0 links on 3D distance only.")
+    accel_gate: bool = Field(False, title="Limit by largest turn and velocity change", json_schema_extra=_LINK,
+                             description="Also refuse links beyond the largest turn and velocity change "
+                                         "(off: only the search box limits the links).")
 
 
 def _report(stats: dict) -> None:
@@ -23,6 +57,9 @@ class Tracking:
     """Connection to the ptv module is given via ``self.ptv`` and connection
     to the active experiment via ``self.exp``, both injected by the loader.
     """
+
+    params_section = "track"
+    Params = {"trackcorr": TrackcorrParams, "fast_3d": Fast3DParams}
 
     def __init__(self, ptv=None, exp=None):
         self.ptv = ptv

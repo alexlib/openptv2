@@ -209,3 +209,9 @@ Status: decided 2026-12-04 (design interview, three rounds); implemented
     cache. All identical; no bug found. Compared through the store's API, not
     file by file: linkage block files carry a generation number that a rerun
     increments.
+11. One method picker per stage, options generated from the plugin's
+    declaration (plugin plan step 1b). **Done** on `feat/run-log`:
+    [2026-12-05-method-pickers-and-generated-forms.md](2026-12-05-method-pickers-and-generated-forms.md).
+    The GUI's run buttons read the selected methods from the YAML with the
+    batch's own `resolve_selected_plugins`, so GUI and batch run the same
+    names; every run checks the plugin's YAML section against its `Params`.
