@@ -22,10 +22,12 @@ from openptv2.benchmarking.camera_rig import CameraRig
 from openptv2.benchmarking.datawriter import DatasetSpec, write_dataset_store
 from openptv2.storage import RunStore
 
-# Realistic refractive indices (YAML convention: n2 = water, n3 = glass).
+# Realistic refractive indices, in the order the loader reads them: ``mmp_n2`` is the window layer
+# (glass), ``mmp_n3`` the medium the particles are in (water), as in test_cavity (1.46 / 1.33).
+# The rig itself is built that way (camera_rig.py: n2 = glass, n3 = water).
 _N1 = 1.0
-_N2_WATER = 1.33
-_N3_GLASS = 1.46
+_N2_GLASS = 1.46
+_N3_WATER = 1.33
 
 
 def write_experiment(
@@ -88,8 +90,8 @@ def write_experiment(
     imx, imy = rig.cpar.imx, rig.cpar.imy
 
     misc = num_cams == 4 and rig.refract
-    n2 = _N2_WATER if misc else 1.0
-    n3 = _N3_GLASS if misc else 1.0
+    n2 = _N2_GLASS if misc else 1.0
+    n3 = _N3_WATER if misc else 1.0
     d = float(getattr(rig.cpar.mm, "d", (0.0,))[0]) if rig.refract else 0.0
 
     half = [float(v) for v in (np.array(volume) / 2.0)]
