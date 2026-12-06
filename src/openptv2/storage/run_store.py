@@ -55,6 +55,19 @@ def _require_group(parent: Any, name: str) -> Any:
             time.sleep(0.02 * (attempt + 1))
 
 
+def _retry(write: Any, attempts: int = 10) -> Any:
+    """Run ``write()``, retrying through the Windows race where two worker processes replace the same
+    ``zarr.json`` at once (a bare PermissionError; POSIX rename is atomic here). ``write`` must be safe to
+    repeat, so a read-modify-write reads inside it."""
+    for attempt in range(attempts):
+        try:
+            return write()
+        except Exception:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.02 * (attempt + 1))
+
+
 from openptv2.algorithms.tracking_frame_buf import Target, TargetArray  # noqa: E402
 
 STORE_DIRNAME = "run.zarr"
@@ -569,9 +582,13 @@ class RunStore:
         ``meta.attrs["plugin_runs"]``. It describes the data, it doesn't change
         it, so the store's seal is left as it is."""
         meta = _require_group(self.root, "meta")
-        runs = list(meta.attrs.get("plugin_runs", []))
-        runs.append(dict(record))
-        meta.attrs["plugin_runs"] = runs
+
+        def append() -> None:
+            runs = list(meta.attrs.get("plugin_runs", []))  # read again on a retry: another worker may have written
+            runs.append(dict(record))
+            meta.attrs["plugin_runs"] = runs
+
+        _retry(append)
 
     def read_plugin_runs(self) -> list[dict]:
         """The plugin run records, oldest first (empty if none)."""
@@ -1131,7 +1148,7 @@ class RunStore:
                 cleared.append(group)
         if cleared:
             self._clean = {k: v for k, v in self._clean.items() if k[0] != "c"}
-            self.root["meta"].attrs.update({"sealed": False, "source_hash": None})
+            _retry(lambda: self.root["meta"].attrs.update({"sealed": False, "source_hash": None}))
         return cleared
 
     def clear_tracking_results(self) -> list[str]:
@@ -1157,7 +1174,7 @@ class RunStore:
                 _require_group(self.root, group)
         if cleared:
             meta = self.root["meta"]
-            meta.attrs.update({"sealed": False, "source_hash": None})
+            _retry(lambda: meta.attrs.update({"sealed": False, "source_hash": None}))
         return cleared
 
     def frames(self, source: Optional[str] = None) -> list[int]:
