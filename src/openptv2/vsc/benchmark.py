@@ -227,7 +227,21 @@ def trajectories(setup: Setup, seed: int) -> list:
     return out
 
 
-def record(setup: Setup, truth: TruthRig, path: Path, seed: int = 1) -> dict:
+def vibration(frames: int, n_cams: int, camera: int, amplitude_px: float, period_frames: float,
+              jitter_px: float = 0.0, seed: int = 0) -> np.ndarray:
+    """Image shifts (frames, n_cams, 2) [px] of one vibrating camera: a sine of ``amplitude_px`` and
+    ``period_frames`` along a random direction, plus white jitter of ``jitter_px`` RMS per axis."""
+    rng = np.random.default_rng(seed)
+    shifts = np.zeros((frames, n_cams, 2))
+    direction = rng.normal(0, 1, 2)
+    direction /= np.linalg.norm(direction)
+    t = np.arange(frames)
+    shifts[:, camera] = (amplitude_px * np.sin(2 * np.pi * t / period_frames + rng.uniform(0, 2 * np.pi)))[:, None] * direction
+    shifts[:, camera] += rng.normal(0, jitter_px, (frames, 2))
+    return shifts
+
+
+def record(setup: Setup, truth: TruthRig, path: Path, seed: int = 1, image_shift: np.ndarray | None = None) -> dict:
     """A run store of noisy blobs seen by ``truth``; returns ``{frame: true positions}`` (indexed by
     particle). A blob's target number is its particle's index (negative: a spurious blob)."""
     rng = np.random.default_rng(seed)
@@ -244,6 +258,8 @@ def record(setup: Setup, truth: TruthRig, path: Path, seed: int = 1) -> dict:
         px = np.full((len(pts), len(truth.cals), 2), np.nan)
         alive = np.isfinite(pts[:, 0])
         px[alive] = truth.observe(pts[alive], setup.noise_px, rng)
+        if image_shift is not None:  # a camera (or the window in front of it) moved in this frame
+            px = px + image_shift[frame - 1][None, :, :]
         seen = np.isfinite(px[:, :, 0]) & (rng.random((len(pts), len(truth.cals))) < setup.detect_prob)
         for c in range(len(truth.cals)):
             rows = np.flatnonzero(seen[:, c])

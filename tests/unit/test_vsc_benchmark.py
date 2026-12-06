@@ -111,3 +111,19 @@ def test_blob_tracks_follow_a_moving_particle():
     for lab in labels[1:]:
         assert np.mean(lab == labels[0]) > 0.97
         assert len(set(lab[lab == labels[0]])) == int(np.sum(lab == labels[0]))
+
+
+@pytest.mark.parametrize("amplitude, expected", [(0.0, []), (0.2, [1])])
+def test_the_vibrating_camera_is_found_from_the_tracers(tmp_path, amplitude, expected):
+    from openptv2.storage import RunStore
+    from openptv2.vsc.motion import attribute_motion
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=400, frames=12)
+    shifts = b.vibration(s.frames, len(s.rig.cals), camera=1, amplitude_px=amplitude, period_frames=6, seed=3)
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        pos = b.record(s, s.rig, tmp_path / "r.zarr", image_shift=shifts)
+        b.match(s, s.rig.cals, tmp_path / "r.zarr", pos)
+        att = attribute_motion(RunStore(str(tmp_path / "r.zarr"), mode="r"), list(pos), s.rig.cals, s.rig.cpar, s.vpar)
+    assert att.moving() == expected
