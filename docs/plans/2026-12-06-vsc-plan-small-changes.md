@@ -241,6 +241,30 @@ What is still open: the choice trusts consistent matches at three bands as the c
 model that wins this criterion also wins on tracking was checked for wp2 (lens terms) but not for
 lv_multi (too few frames to track); the target points are not used in the fit.
 
+## Next: what the 3D error does to the velocity (kept for future development, 2026-12-06)
+
+The user's goal is fluid mechanics, so the 3D error that matters is the part that reaches the
+velocity. Idea from Ling et al. 2026 (error split into bias and random part, normalised by the
+largest velocity: RMS^2 = bias^2 + sigma^2 per component). Expectation to test:
+
+| part of the 3D error (`vsc.frame.frame_error`) | effect on velocity |
+|---|---|
+| shift of the volume | none |
+| rotation | rotates the velocity vectors by the same small angle |
+| scale | all velocities scaled by the same fraction (a scale of -1.4 % gives velocities 1.4 % low) |
+| linear deformation (stretch, shear) | bias of each component by the deformation, same everywhere |
+| non-linear deformation | bias that varies with position: error in gradients, strain, vorticity |
+| random position noise | random velocity error that grows with 1/dt; larger still in accelerations |
+
+How: the truth benchmark has moving particles with a known smooth flow (`Setup.step_mm`,
+`benchmark.flow`). Track them (or just difference the true links) with the true cameras and with
+each wrong-camera case (drift, wedge, warp) before and after correction, and report per velocity
+component bias and random error against the flow, normalised by its maximum, next to the
+shift / rotation / scale / linear / non-linear split of the 3D error. Also gradient quantities
+(strain rate, vorticity), where a smooth deformation matters most. Result to aim for: a rule of
+which parts of "small disparity, large 3D error" must be controlled for fluid mechanics (scale and
+non-linear deformation) and which may be ignored (shift).
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen
