@@ -1,6 +1,6 @@
 # Plan: detect and correct small camera and window motion from the tracers
 
-Status: steps 1, 4 and 5 (fixed points, held-out) done 2026-12-06 (results below), branch `feat/volume-self-calibration`. Follows the research note
+Status: steps 1, 4 and 5 (fixed points, held-out, model choice) done 2026-12-06 (results below), branch `feat/volume-self-calibration`. Follows the research note
 [2026-12-06-vsc-research-direction.md](2026-12-06-vsc-research-direction.md) (goal, assumptions,
 what we learned). Each step is a commit; each is judged by tracking quality and the 3D change, never
 by disparity alone.
@@ -197,16 +197,49 @@ by the window, so lengths are lower bounds.) What this says:
 2. **It leaves the volume where the calibration put it**: the 3D points move by 40-70 um (about
    1/1000 of the volume); shift, rotation and scale of the whole set are below 10 um and 3e-4. Whether
    the volume was right to begin with is not tested here: that needs an independent length (step 7).
-3. **More parameters are only better with enough data.** With 40 training frames (28 000 points) the
-   lens terms win everywhere; with 12 frames (7800 points, lv_multi) they lose matches at wide bands,
-   while the principal point only gains. The next check is the number of training frames at which the
-   lens terms start to win, and a held-out test that decides the model automatically.
+3. **Which camera model is best depends on the recording, not on the number of frames.** (This
+   corrects an earlier reading, "more parameters need more data": wp2 with only 4 training frames, 2 800
+   points, still prefers the lens terms, see the model choice below.) lv_multi loses matches with the
+   lens terms; its points cover a narrower part of the images (camera 1: x 91-367 of 512, against
+   80-476 in wp2; 37-47 % of its points in the outer ring of cells, against 52-62 %).
 4. The correction removes about a third of the leave-one-camera-out residual (0.34 to 0.26 px). The
    rest is detection noise plus whatever a smooth camera model cannot represent.
 
 Not yet done: a correction that uses the calibration target points in the same fit (so regions the
 target covered stay tied to it), the 3D check against an independent length, and the choice of the
 model from the data.
+
+### Automatic choice of the camera model (2026-12-06)
+
+Tool: `uv run python -m openptv2.vsc.select <parameters.yaml> --frames 40` (`vsc.select.choose_model`).
+Cross-validation over blocks of frames: the cameras are fitted to the points of all but one block
+(fixed points), the held-out block's frames are matched again from their detections at bands 0.5, 1
+and 2 px, and the score is the log ratio of *consistent* four-camera matches (all blobs within 1 px of
+the match's reprojection) against the starting cameras. The simplest model within one standard error
+of the best is chosen, "as calibrated" unless the best gains 2 %.
+
+The first version scored the leave-one-camera-out residual of the held-out points instead. It chose
+the lens terms for lv_multi, where they lose 7-12 % of the matches at wider bands: the residual only
+covers points the starting calibration already matched, so it cannot see what a model loses elsewhere.
+The residual is still printed.
+
+| recording | frames | chosen | consistent matches vs as calibrated (0.5 / 1 / 2 px) |
+|---|---|---|---|
+| wp2 | 40 | exterior + interior + lens | +59 % / +11 % / +1 % |
+| wp2 | 4, 8, 16 | exterior + interior + lens | +58-60 % / +9-11 % / +1-2 % |
+| wp1 | 40 | exterior + interior + lens | (same as wp2) |
+| lv_multi wp5 | 20 | **exterior + principal point** | +55 % / +7 % / +2 % (lens terms: +54 % / -7 % / -12 %) |
+| wp2, training points restricted to x in 25-70 % of each image | 40 | exterior + principal point | lens terms: +9 % / -30 % / -36 % |
+
+The last row is a control: restricting where the training points lie makes the lens terms lose a
+third of the matches at wide bands, and flips the choice, while their held-out residual still looks
+best (0.305 px against 0.323 px). On the truth benchmark (wp2 rig) the choice is no correction for
+an exact calibration, exterior for camera drifts (0.25 and 0.5 px: the three models tie), and the
+lens terms for a smooth distortion (+22 / +27 / +30 % and +77 / +100 / +116 % for the three models).
+
+What is still open: the choice trusts consistent matches at three bands as the criterion; whether the
+model that wins this criterion also wins on tracking was checked for wp2 (lens terms) but not for
+lv_multi (too few frames to track); the target points are not used in the fit.
 
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 

@@ -165,3 +165,37 @@ def test_heldout_evaluation_helps_frames_it_was_not_fitted_on(tmp_path):
     before, after = (b.geometry(case.truth, variants[k], s) for k in ("as calibrated", "exterior"))
     assert after.disparity_px < 0.5 * before.disparity_px
     assert after.err3d_um < 1.3 * before.err3d_um  # the volume stays where the calibration put it
+
+
+def _choice(tmp_path, kind, size):
+    from openptv2.storage import RunStore
+    from openptv2.vsc import select
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=500, frames=8)
+    case = b.Case("none", 0.0, s.rig, list(s.rig.cals)) if kind == "none" else b.make_case(s, kind, size)
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        pos = b.record(s, case.truth, tmp_path / "r.zarr")
+        b.match(s, case.model, tmp_path / "r.zarr", pos)
+        store = RunStore(str(tmp_path / "r.zarr"), mode="r")
+        s.vpar.eps0 = 1.0 * s.rig.cpar.pix_x
+        return s, case, select.choose_model(store, sorted(pos), case.model, s.rig.cpar, s.vpar, folds=2, match_frames=2,
+                                             bands_px=(0.5, 1.0, 2.0))
+
+
+def test_an_exact_calibration_is_left_alone(tmp_path):
+    from openptv2.vsc import select
+
+    _, _, choice = _choice(tmp_path, "none", 0.0)
+    assert choice.name == select.NONE
+    assert "no correction" in choice.reason
+
+
+def test_a_drifted_camera_gets_a_correction(tmp_path):
+    from openptv2.vsc import select
+
+    s, case, choice = _choice(tmp_path, "drift", 0.4)
+    assert choice.name != select.NONE
+    assert np.mean(choice.scores[choice.name]) > 0.05  # clearly more consistent matches than as calibrated
+    assert "chosen" in choice.text()
