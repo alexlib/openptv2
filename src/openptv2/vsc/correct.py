@@ -29,8 +29,11 @@ class Correction:
     n_points: int = 0
 
 
-def _camera_fit(cal: Any, cpar: Any, points: np.ndarray, observed: np.ndarray, free: tuple, loss: str) -> Any:
-    """One camera fitted to fixed 3D points: its ``free`` parameters, robust loss, no priors."""
+def _camera_fit(cal: Any, cpar: Any, points: np.ndarray, observed: np.ndarray, free: tuple, loss: str,
+                weights: np.ndarray | None = None) -> Any:
+    """One camera fitted to fixed 3D points: its ``free`` parameters, robust loss, no priors. ``weights``:
+    a weight per point (the residual of a point is scaled by its square root)."""
+    root_w = np.ones(len(points)) if weights is None else np.sqrt(np.asarray(weights, float))
     trial = copy.deepcopy(cal)
     getters = [_PARAMS[n][0] for n in free]
     setters = [_PARAMS[n][1] for n in free]
@@ -44,21 +47,44 @@ def _camera_fit(cal: Any, cpar: Any, points: np.ndarray, observed: np.ndarray, f
 
     def residual(x: np.ndarray) -> np.ndarray:
         apply(x)
-        r = (_project(points, [trial], cpar)[:, 0] - observed).ravel()
-        return np.asarray(np.nan_to_num(r, nan=50.0))
+        r = (_project(points, [trial], cpar)[:, 0] - observed) * root_w[:, None]
+        return np.asarray(np.nan_to_num(r.ravel(), nan=50.0))
 
     sol = least_squares(residual, np.zeros(len(free)), loss=loss, f_scale=0.5, max_nfev=200, x_scale=1.0)
     apply(sol.x)
     return trial
 
 
+def _with_anchors(points: np.ndarray, observed: np.ndarray, anchors: list | None, cam: int,
+                  share: float) -> tuple:
+    """(points, observed, weights) of one camera with its anchors appended; every particle weighs 1."""
+    if not anchors or len(anchors[cam][0]) == 0:
+        return points, observed, None
+    xyz, px = (np.asarray(a, float) for a in anchors[cam])
+    each = share / max(1.0 - share, 1e-9) * len(points) / len(xyz)
+    return (np.concatenate([points, xyz]), np.concatenate([observed, px]),
+            np.concatenate([np.ones(len(points)), np.full(len(xyz), each)]))
+
+
+def fit_to_anchors(cals: list, cpar: Any, anchors: list, *, free: tuple = DEFAULT_FREE, loss: str = "soft_l1") -> list:
+    """Each camera fitted to its known points alone (a calibration from the target, for comparison)."""
+    return [_camera_fit(cals[c], cpar, np.asarray(anchors[c][0], float), np.asarray(anchors[c][1], float), free, loss)
+            for c in range(len(cals))]
+
+
 def correct_with_fixed_points(
     cals: list, cpar: Any, vpar: Any, observed: np.ndarray, *, free: tuple = DEFAULT_FREE, rounds: int = 4,
     loss: str = "soft_l1", max_points: int = 6000, inlier_px: float = 1.5, seed: int = 0,
+    anchors: list | None = None, anchor_share: float = 0.5,
 ) -> Correction:
     """``observed``: (N, n_cams, 2) pixels of points seen by every camera (matched with ``cals``).
     Each round: triangulate with the current cameras, keep the points whose cameras agree, fit every
-    camera alone to those fixed points."""
+    camera alone to those fixed points.
+
+    ``anchors``: per camera ``(xyz, pixels)`` of points whose 3D position is *known* (a calibration
+    target) and their detected pixels, fitted together with the particles and never triangulated:
+    they keep the cameras tied to the physical frame where the target is. ``anchor_share`` is the
+    share of each camera's total weight the anchors carry (0.5: as much as all the particles)."""
     cals = [copy.deepcopy(c) for c in cals]
     observed = np.asarray(observed, float)
     if len(observed) > max_points:
@@ -71,7 +97,11 @@ def correct_with_fixed_points(
         keep = np.isfinite(residual) & (residual <= max(inlier_px, 3 * np.nanmedian(residual)))
         history.append(float(np.sqrt(np.mean(residual[keep] ** 2))))
         used = int(keep.sum())
-        cals = [_camera_fit(cals[c], cpar, points[keep], observed[keep, c], free, loss) for c in range(len(cals))]
+        fitted = []
+        for c in range(len(cals)):
+            pts, obs, weights = _with_anchors(points[keep], observed[keep, c], anchors, c, anchor_share)
+            fitted.append(_camera_fit(cals[c], cpar, pts, obs, free, loss, weights))
+        cals = fitted
     points = _triangulate(observed, cals, cpar, vpar)
     residual = np.sqrt(np.mean(np.sum((_project(points, cals, cpar) - observed) ** 2, axis=2), axis=1))
     history.append(float(np.sqrt(np.nanmean(np.where(residual <= inlier_px, residual, np.nan) ** 2))))

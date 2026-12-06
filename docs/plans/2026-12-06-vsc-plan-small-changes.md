@@ -330,6 +330,58 @@ statistics; (c) `vsc.select` chooses by matches only and would take the lens ter
 distortion even though the exterior parameters give the better gradients: a second criterion is
 needed (see below).
 
+### Correction anchored to the calibration target, and an independent 3D check (wp2, 2026-12-06)
+
+The wp2 folder holds its calibration block (`cal/atrium_calblock_new.txt`, 135 points, 80 x 70 x 60 mm,
+z -70 to -10) and its calibration images. The block's dots were detected in the images and paired with
+their known points by the sortgrid association (radius 10 px, the current `.ori`): 46-64 pairs per
+camera, 92 distinct points, 46 of them seen by three or more cameras (the pairing used the current
+calibration, so it is biased towards it, which understates what the target fits gain).
+
+**Coverage, the user's concern, measured:** the tracers lie at z -18 to +18 mm, the block at z -70 to
+-10. Only 10 % of the tracers are inside the block's bounding box; the median tracer is 32 mm from the
+nearest known point (90th percentile 43 mm). The calibration extrapolates over most of the volume.
+
+`vsc.correct.correct_with_fixed_points(..., anchors=..., anchor_share=...)` fits the target points
+(known xyz, detected pixels, never triangulated) together with the particles; `fit_to_anchors` fits the
+target alone. The target points are left out of each fit by *point* (5 folds, across all cameras), so
+their reprojection and their triangulated 3D position (known xyz) are an **independent check**; the
+tracer columns are four frames not used for the fit (consistent matches, 1 px tolerance).
+
+| cameras | target 2D residual, held out (median / rms px) | target 3D error, held out (rms / median um, 46 points) | tracer matches 0.5 px | 1 px | tracer 3D change um |
+|---|---|---|---|---|---|
+| current calibration | 1.10 / 1.23 | 356 / 269 | baseline (1264) | baseline (2838) | 0 |
+| tracers only, principal point | 1.06 / 1.28 | 367 / 296 | +32 % | +4 % | 37 |
+| tracers only, + lens | 1.04 / 1.24 | 356 / 284 | **+61 %** | +10 % | 72 |
+| target only, principal point | 0.47 / 0.60 | 280 / 188 | -98 % | -79 % | 198 |
+| target only, + lens | 0.39 / 0.52 | 202 / 157 | **-97 %** | -77 % | 132 |
+| tracers + target (50 % weight), + lens | 0.58 / 0.73 | 280 / 169 | +53 % | +9 % | 67 |
+| tracers + target (20 % weight), + lens | 0.66 / 0.78 | 290 / 189 | +59 % | +9 % | 69 |
+
+1. **The tracer-only correction does not move the volume away from the target**: the known points are
+   as well placed after it as before (3D error 356 um rms either way, residual 1.04 against 1.10 px),
+   while the tracer matches rise 61 % at a 0.5 px band. This is the independent check the literature
+   does not make: the correction's 72 um change of the tracer points is not a drift away from the
+   physical frame, at least where the target is.
+2. **The target alone cannot calibrate the measurement volume**: fitted to the target it agrees with
+   the held-out target points much better (3D error 202 um, residual 0.39 px) and loses 97 % of the
+   tracer matches at the 0.5 px band, because the target does not reach the tracers. The finite target
+   is the reason VSC is needed.
+3. **Together, they cost almost nothing against each other**: with the target at 20 % of the weight the
+   tracer gain is +59 % / +9 % (against +61 % / +10 %) and the held-out target residual falls from
+   1.04 to 0.66 px, its median 3D error from 284 to 189 um. A 50 % weight moves that further
+   (169 um) at +53 %. Whether the volume *between* the target and the tracers is better placed cannot
+   be tested with this target; a target (or a plane) inside the tracer volume could.
+4. The current wp2 `.ori` files (dated 2025-11-21; the `.bak` files are from 2010 and unrelated) place
+   the block's points at a median 1.1 px from where they are seen: they are not the plate calibration
+   but a later one, which the target now disagrees with by about three times the tracer scatter
+   (0.34 px).
+
+Also found: `autocalibration._cam_view` splits the calibration image into four views whenever
+`ptv.splitter` is true, ignoring `cal_ori.cal_splitter: false` (wp2 has single-view calibration
+images); detecting the targets of wp2 fails with a reshape error unless `splitter` is set to false in a
+copy of the YAML. Not changed here.
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen

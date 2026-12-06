@@ -218,3 +218,34 @@ def test_a_change_of_the_positions_has_the_velocity_error_it_should():
     assert abs(rotation.isotropic) < 1e-4  # cos(0.5 degree) - 1 is -4e-5 on two axes
     wave = rows["non-linear, 0.3 mm over one box"]
     assert wave.strain > 0.01 and wave.residual > 0.001
+
+
+def test_anchor_points_tie_the_cameras_to_where_they_are_known(tmp_path):
+    """Points of known position (a calibration target) fitted with the particles pull the cameras towards the
+    truth there; fitted alone they do so too, the particles alone do not know about them."""
+    from openptv2.calibration_consistency import collect_clean_points
+    from openptv2.storage import RunStore
+    from openptv2.vsc import correct
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=500, frames=4)
+    case = b.make_case(s, "warp", 0.4)
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        pos = b.record(s, case.truth, tmp_path / "r.zarr")
+        b.match(s, case.model, tmp_path / "r.zarr", pos)
+        observed = collect_clean_points(RunStore(str(tmp_path / "r.zarr"), mode="r"), list(pos), 4)["centre"]
+        rng = np.random.default_rng(2)
+        xyz = rng.uniform(-30, 30, (60, 3))
+        anchors = [(xyz, case.truth.project_cam(c, xyz) + rng.normal(0, 0.1, (60, 2))) for c in range(4)]
+
+        def residual(cals):  # px at the anchors
+            return np.mean([np.linalg.norm(anchors[c][1] - b.TruthRig.from_cals(cals, s.rig.cpar).project_cam(c, xyz), axis=1).mean()
+                            for c in range(4)])
+
+        free = correct.MODELS["exterior + principal point"]
+        particles_only = correct.correct_with_fixed_points(case.model, s.rig.cpar, s.vpar, observed, free=free).cals
+        anchored = correct.correct_with_fixed_points(case.model, s.rig.cpar, s.vpar, observed, free=free, anchors=anchors,
+                                                     anchor_share=0.5).cals
+        alone = correct.fit_to_anchors(case.model, s.rig.cpar, anchors, free=free)
+    assert residual(alone) < residual(anchored) < residual(particles_only)
