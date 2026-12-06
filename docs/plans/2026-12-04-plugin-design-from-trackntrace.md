@@ -201,6 +201,20 @@ this:
    listed, and `track_sequence.py` lands in both pickers. Entry-point plugins
    can be run by name but are never listed.
 
+**Fixed 2026-12-05 (step 1a).** `config/parameter_models.py` is the only place with defaults;
+`parameter_defaults.py` and the GUI shim are gone. Keys that depend on the rig or the data are
+listed in each model's `run_requires` and are never assumed; YAML loading is strict. Enforced by
+`tests/unit/test_one_source_of_defaults.py` (no literal fallback for a model key anywhere in the
+package). Found and fixed on the way:
+
+- `get_orient_par` read `ccflag`... while the YAML says `cc`: it always fitted nothing.
+- `get_target_par` read `discont` while the YAML says `disco`.
+- two_phase's radius was `dvxmax` alone (or a hidden `v_max`), not the documented largest of the
+  six bounds; `v_max` is now a visible option.
+- choosing a tracker silently wrote `flagNewParticles` and `track_mode`; the add-particles flag is
+  now a trackcorr option and `track_mode` (read by no kernel) is no longer written.
+- a missing `dumbbell_eps` filtered nothing in the run while the dialog showed 3 mm.
+
 ## What to take, in order of value
 
 ### 1. Each plugin declares its parameters once (pydantic)
@@ -248,8 +262,10 @@ broken plugin warns and the rest load; entry-point plugins are listed.
 **Done (GUI part)** (ff635ceb): the Tracking Parameters tracker field lists
 the kept trackers, then the custom tracking plugins with the first line of
 their `Tracking` docstring; a custom selection is shown and survives OK (it
-used to be replaced by two_phase). Still to do: the same descriptions in the
-sequence picker, and `retired`/aliases as plugin attributes instead of the
+used to be replaced by two_phase). **Done (sequence picker)** (2026-12-05, docs/plans/2026-12-05-method-pickers-and-generated-forms.md):
+the Plugins dialog is gone; the sequence method is picked at the top of Main
+parameters → Sequence, with the method's description and options, like the
+tracker. Still to do: `retired`/aliases as plugin attributes instead of the
 loader's dicts.
 
 ### 3. Each run records what produced it
@@ -311,12 +327,12 @@ these settings for the other folders" would follow from 3. Lowest priority.
 | Step | Size | Check |
 |---|---|---|
 | 2. Plugins declare name/stage; discovery imports and warns | small | a broken local plugin warns and the GUI starts; an entry-point plugin is listed; `my_linker.py` with a `Tracking` class is listed |
-| 1a. Shared tracking `Params` model; one source of defaults | medium | the table above has one value per key; YAMLs in `test_data/` all validate; loading then saving a YAML changes nothing |
-| 1b. Form generated from `Params` (TraitsUI) for a plugin's own settings | medium | a plugin with a `Params` model gets an editable form with no GUI code |
+| 1a. Shared tracking `Params` model; one source of defaults — **done 2026-12-05** | medium | the table above has one value per key; YAMLs in `test_data/` all validate; loading then saving a YAML changes nothing |
+| 1b. Form generated from `Params` (TraitsUI) for a plugin's own settings — **done 2026-12-05** | medium | a plugin with a `Params` model gets an editable form with no GUI code |
 | 3. Run records plugin, version, parameters | small | every tracking/sequence run's store has them; a test reads them back |
-| 4. Preview with stage caching | medium-large | changing a tracking key re-runs tracking only (timed) |
+| 4. Preview with stage caching — **done 2026-12-05** | medium-large | changing a tracking key re-runs tracking only (timed) |
 | 5. Declared outputs checked | small | a plugin that writes no linkage gets a warning |
-| 1c. marimo renderer of the same `Params` | medium | one notebook form per plugin, no extra declarations |
+| 1c. marimo renderer of the same `Params` — **done 2026-12-05** | medium | one notebook form per plugin, no extra declarations |
 
 Decisions needed before starting:
 

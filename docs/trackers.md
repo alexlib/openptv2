@@ -28,7 +28,7 @@ track:
 
 | Where | How |
 |---|---|
-| GUI | Tracking Parameters: **Tracker**, **Direction**, Post-process, the bounds, and the add-on box *Merged-blob loop rounds*. Saved into the YAML above. |
+| GUI | Tracking Parameters: **Tracker** (with *Suggest from my data*), **Direction**, the search box, and the chosen tracker's own options (two_phase: *Overlapping particles* tab). Saved into the YAML above. See the [GUI parameters guide](gui-parameters-guide.md). |
 | Batch | `openptv-batch parameters_Run1.yaml 1 500` uses the YAML. Override on the command line: `--tracker fast_3d`, `--direction forward`, `--holistic-rounds 2`, `--shared-correction`. The same flags exist in the parallel batch. |
 | Python | `run_tracking_plugin("default", exp)` reads the YAML; `run_tracking_plugin("trackcorr", exp)` names the tracker. |
 | Advice | `openptv recommend res/run.zarr`: measures the data, names the tracker and the extras, with reasons. |

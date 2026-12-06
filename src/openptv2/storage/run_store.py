@@ -100,7 +100,171 @@ def resolve_store_path(experiment_root: Union[str, Path]) -> Path:
     return root / "res" / STORE_DIRNAME
 
 
+class AmbiguousStoreError(ValueError):
+    """A folder's run YAMLs name different stores; say which YAML is meant."""
+
+
+#: The run YAMLs of an experiment folder (as ``Experiment`` collects them).
+RUN_YAML_GLOB = "*parameters_*.yaml"
+
+
+def _is_yaml(path: Path) -> bool:
+    return path.suffix.lower() in (".yaml", ".yml") and path.is_file()
+
+
+def _named_store(yaml_path: Path, section: str = "output") -> Optional[Path]:
+    """The store a YAML names in ``output.store`` (or ``input.store``), relative
+    to the YAML's folder (absolute allowed), or None if it names none. The YAML
+    is the run's only source of truth (docs/plans/2026-12-04-yaml-source-of-truth.md)."""
+    import yaml
+
+    data = yaml.safe_load(Path(yaml_path).read_text(encoding="utf-8")) or {}
+    sec = data.get(section) if isinstance(data, dict) else None
+    name = sec.get("store") if isinstance(sec, dict) else None
+    if name is None:
+        return None
+    if not str(name).endswith(".zarr"):
+        raise ValueError(
+            f"{Path(yaml_path).name}: {section}.store must name a .zarr store, got {name!r}"
+        )
+    path = Path(str(name))
+    return path if path.is_absolute() else Path(yaml_path).parent / path
+
+
+def input_store(yaml_path: Union[str, Path]) -> Optional[Path]:
+    """The store a YAML's tracking reads its sequence results from
+    (``input.store``), or None when it names none or names its own output
+    store: then tracking reads the output store, as always."""
+    yaml_path = Path(yaml_path)
+    if not _is_yaml(yaml_path):
+        return None
+    named = _named_store(yaml_path, "input")
+    if named is None or named.resolve() == store_target(yaml_path).resolve():
+        return None
+    return named
+
+
+#: What a tracking run writes (or a sequence run makes stale): left out when a
+#: store's sequence results are copied into another store.
+TRACKING_GROUPS = (
+    "linkage", "traj", "trajectories", "particle_table", "quality", "obs", "psigma",
+    "correspondences_aligned",
+)
+
+
+def seed_store(source: Union[str, Path], target: Union[str, Path]) -> dict:
+    """Replace ``target`` with a copy of ``source``'s sequence results (targets,
+    correspondences, calibrations, stats; no tracking results), for a tracking
+    run of a YAML with ``input.store``. The copy is made beside ``target`` and
+    swapped in, so a failure leaves ``target`` as it was; ``source`` is only
+    read. The copied run records are marked ``from_input_store``. Returns what
+    was copied (for the run log)."""
+    import shutil
+
+    source, target = Path(source), Path(target)
+    if not source.is_dir():
+        raise RunStoreError(f"input store {source} does not exist")
+    tmp = target.with_name(f".{target.name}.seeding")
+    old = target.with_name(f".{target.name}.replaced")
+    for leftover in (tmp, old):
+        if leftover.exists():
+            shutil.rmtree(leftover)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(
+        source, tmp,
+        ignore=lambda folder, names: [n for n in names if Path(folder) == source and n in TRACKING_GROUPS],
+    )
+    try:
+        copy = RunStore(tmp, mode="a")
+        meta = copy.root["meta"]
+        runs = [dict(r, from_input_store=str(source)) for r in meta.attrs.get("plugin_runs", [])]
+        seeded = {
+            "store": str(source),
+            "sequence_runs": [r.get("run_id") for r in runs if r.get("stage") in ("sequence", "correspondence")],
+        }
+        meta.attrs.update({"plugin_runs": runs, "sealed": False, "source_hash": None, "seeded_from": seeded})
+        del copy
+        if target.exists():
+            target.rename(old)
+        tmp.rename(target)
+    except BaseException:
+        if old.exists() and not target.exists():
+            old.rename(target)
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+    return seeded
+
+
+def _default_store(folder: Path) -> Path:
+    """Where a YAML without ``output.store`` keeps its results, as before the
+    key existed: an existing store of the folder, else ``res/run.zarr``."""
+    return _legacy_existing_store(folder) or resolve_store_path(folder)
+
+
+def _folder_store(folder: Path) -> Optional[Path]:
+    """The store of a folder's runs when one of its YAMLs names a store: the one
+    they all resolve to; different ones raise AmbiguousStoreError. None when no
+    YAML names a store (then the folder behaves as before)."""
+    yamls = sorted(folder.glob(RUN_YAML_GLOB))
+    named = {y: _named_store(y) for y in yamls}
+    if all(v is None for v in named.values()):
+        return None
+    effective = {y: (v if v is not None else _default_store(folder)) for y, v in named.items()}
+    if len(set(effective.values())) == 1:
+        return next(iter(effective.values()))
+    listing = "; ".join(f"{y.name} -> {p}" for y, p in effective.items())
+    raise AmbiguousStoreError(
+        f"the run YAMLs in {folder} name different output stores ({listing}); "
+        "give the YAML of the run you mean instead of the folder"
+    )
+
+
+def store_target(root: Union[str, Path]) -> Path:
+    """The store path for ``root`` (a YAML, a folder of run YAMLs, a ``.zarr``
+    path, or an experiment root): what ``RunStore.open`` opens or creates."""
+    root = Path(root)
+    if root.suffix == ".zarr":
+        return root
+    if _is_yaml(root):
+        return _named_store(root) or _default_store(root.parent)
+    if root.is_dir():
+        named = _folder_store(root)
+        if named is not None:
+            return named
+    return _legacy_existing_store(root) or resolve_store_path(root)
+
+
+def default_store_name(folder: Union[str, Path]) -> str:
+    """The ``output.store`` value that keeps a YAML in ``folder`` where it was:
+    its existing store, else ``res/run.zarr``; relative to the folder."""
+    folder = Path(folder)
+    return _default_store(folder).relative_to(folder).as_posix()
+
+
 def find_existing_store(experiment_root: Union[str, Path]) -> Optional[Path]:
+    """The existing run store for ``experiment_root``, or None.
+
+    ``experiment_root`` may be a run YAML (its ``output.store``), a folder of
+    run YAMLs (the store they name; AmbiguousStoreError if they name different
+    ones), a ``.zarr`` path, or an experiment root as before.
+    """
+    root = Path(experiment_root)
+    if root.suffix == ".zarr":
+        return root if root.exists() else None
+    if _is_yaml(root):
+        named = _named_store(root)
+        if named is not None:
+            return named if named.exists() else None
+        return _legacy_existing_store(root.parent)
+    if root.is_dir():
+        named = _folder_store(root)
+        if named is not None:
+            return named if named.exists() else None
+    return _legacy_existing_store(root)
+
+
+def _legacy_existing_store(experiment_root: Union[str, Path]) -> Optional[Path]:
     """Return the path of an existing run store for this experiment, or None.
 
     Checks the canonical ``<root>/res/run.zarr`` first, then the legacy
@@ -295,12 +459,15 @@ class RunStore:
         ``res/run.zarr`` or fixture-style ``<root>/run.zarr``) so every entry
         point -- GUI, batch, plugins -- converges on the same data; only when
         none exists is a fresh store created at the canonical location.
+
+        ``experiment_root`` may also be a run YAML: the store its
+        ``output.store`` names (see ``find_existing_store``).
         """
         if mode != "w":
             existing = find_existing_store(experiment_root)
             if existing is not None:
                 return cls(existing, mode=mode)
-        return cls(resolve_store_path(experiment_root), mode=mode)
+        return cls(store_target(experiment_root), mode=mode)
 
     # -- meta -----------------------------------------------------------
 
@@ -949,6 +1116,49 @@ class RunStore:
         if key in self.root:
             del self.root[key]
             self._mark_unsealed()
+
+    def clear_matching(self, frames: Any) -> list[str]:
+        """Remove the correspondences (and ray miss) of ``frames``: new detections make them stale.
+        Returns the groups something was removed from."""
+        cleared = []
+        for group in ("correspondences", "rcm"):
+            if group not in self.root:
+                continue
+            keys = [k for k in (_frame_key(f) for f in frames) if k in self.root[group]]
+            for key in keys:
+                del self.root[group][key]
+            if keys:
+                cleared.append(group)
+        if cleared:
+            self._clean = {k: v for k, v in self._clean.items() if k[0] != "c"}
+            self.root["meta"].attrs.update({"sealed": False, "source_hash": None})
+        return cleared
+
+    def clear_tracking_results(self) -> list[str]:
+        """Remove everything tracking derived from the correspondences: every
+        linkage, the aligned positions, the ghost probabilities, the holistic
+        observations and point sigmas, the trajectory index and caches. A
+        sequence run calls this first (docs/plans/2026-12-04-yaml-source-of-
+        truth.md, decision 13): links left by an earlier run would point into
+        the new correspondences. Returns what was removed (``linkage/<name>``
+        or the group name), for the run log."""
+        cleared = [f"linkage/{name}" for name in self.linkage_names()]
+        for name in self.linkage_names():
+            self.clear_linkage(name)
+        for group in TRACKING_GROUPS:
+            if group == "linkage" or group not in self.root:
+                continue
+            if len(list(self.root[group].keys())) == 0:
+                continue
+            del self.root[group]
+            self._bs.pop(group, None)
+            cleared.append(group)
+            if group in self._GROUPS:
+                _require_group(self.root, group)
+        if cleared:
+            meta = self.root["meta"]
+            meta.attrs.update({"sealed": False, "source_hash": None})
+        return cleared
 
     def frames(self, source: Optional[str] = None) -> list[int]:
         """Sorted frame numbers present in the store.

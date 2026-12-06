@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from openptv2.gui.ptv_calibration import _read_calibrations, _resolve_ci
 from openptv2.parameters import ControlParams
+from openptv2.pipeline.calibration import _read_calibrations, _resolve_ci
 from openptv2.pipeline.ptv import _frame_image_name
 
 

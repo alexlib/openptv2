@@ -12,11 +12,13 @@ _PROBE = f"""
 import sys
 from openptv2.plugins import (
     resolve_plugin_module,
-    BUILTIN_SEQUENCE_PLUGINS,
+    BUILTIN_CORRESPONDENCE_PLUGINS,
+    BUILTIN_DETECTION_PLUGINS,
     BUILTIN_TRACKING_PLUGINS,
 )
-for name in BUILTIN_SEQUENCE_PLUGINS:
-    resolve_plugin_module(name, BUILTIN_SEQUENCE_PLUGINS)
+for registry in (BUILTIN_DETECTION_PLUGINS, BUILTIN_CORRESPONDENCE_PLUGINS):
+    for name in registry:
+        resolve_plugin_module(name, registry)
 for name in BUILTIN_TRACKING_PLUGINS:
     resolve_plugin_module(name, BUILTIN_TRACKING_PLUGINS)
 import openptv2.pipeline.ptv

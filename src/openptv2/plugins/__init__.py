@@ -1,4 +1,4 @@
-"""Sequence/tracking plugin system for openptv2.
+"""Detection, correspondence and tracking plugins for openptv2.
 
 Built-in plugins ship as modules in this package. Third-party plugins
 register via the ``openptv2.plugins`` entry-point group. An experiment-local
@@ -12,23 +12,27 @@ kernels), and compiling them would work against that.
 """
 
 from .loader import (
-    BUILTIN_SEQUENCE_PLUGINS,
+    BUILTIN_CORRESPONDENCE_PLUGINS,
+    BUILTIN_DETECTION_PLUGINS,
     BUILTIN_TRACKING_PLUGINS,
     LEGACY_ALIASES,
     PluginError,
     discover_available_plugins,
     resolve_plugin_module,
-    run_sequence_plugin,
+    run_sequence,
+    run_stage_plugin,
     run_tracking_plugin,
 )
 
 __all__ = [
-    "BUILTIN_SEQUENCE_PLUGINS",
+    "BUILTIN_CORRESPONDENCE_PLUGINS",
+    "BUILTIN_DETECTION_PLUGINS",
     "BUILTIN_TRACKING_PLUGINS",
     "LEGACY_ALIASES",
     "PluginError",
     "discover_available_plugins",
     "resolve_plugin_module",
-    "run_sequence_plugin",
+    "run_sequence",
+    "run_stage_plugin",
     "run_tracking_plugin",
 ]

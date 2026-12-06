@@ -1,7 +1,7 @@
 """PyPTV_BATCH: Batch processing script with plugin support
 
 Script for PyPTV experiments that have been set up using the GUI.
-Supports custom tracking and sequence plugins.
+Supports custom detection, correspondence and tracking plugins.
 
 Example:
     python pyptv_batch_plugins.py tests/test_splitter 10000 10004 --tracking splitter --sequence splitter
@@ -56,7 +56,7 @@ try:
 except ImportError:
     pass
 
-from openptv2.gui.experiment import Experiment
+from openptv2.config.experiment import Experiment
 
 
 def load_plugins_config(exp_path: Path) -> Any:
@@ -70,10 +70,10 @@ def load_plugins_config(exp_path: Path) -> Any:
         plugins_params = pm.parameters.get("plugins", None)
         if plugins_params is not None:
             return {
-                "tracking": plugins_params.get("available_tracking", ["default"]),
-                "sequence": plugins_params.get("available_sequence", ["default"]),
-                "selected_tracking": plugins_params.get("selected_tracking", "default"),
-                "selected_sequence": plugins_params.get("selected_sequence", "default"),
+                **{stage: plugins_params.get(f"available_{stage}", ["default"])
+                   for stage in ("detection", "correspondence", "tracking")},
+                **{f"selected_{stage}": plugins_params.get(f"selected_{stage}", "default")
+                   for stage in ("detection", "correspondence", "tracking")},
             }
     except Exception as e:
         print(f"Error loading plugins from YAML: {e}")
@@ -85,25 +85,22 @@ def load_plugins_config(exp_path: Path) -> Any:
         )
         with open(plugins_file, "r") as f:
             return json.load(f)
-    return {"tracking": ["default"], "sequence": ["default"]}
+    return {"tracking": ["default"], "detection": ["default"], "correspondence": ["default"]}
 
 
 def run_batch(
     yaml_file: Path,
     seq_first: int,
     seq_last: int,
-    tracking_plugin: str = "default",
-    sequence_plugin: str = "default",
+    tracking_plugin: str | None = None,
+    sequence_plugin: str | None = None,
     mode: str = "both",
 ) -> None:
     """Deprecated: use openptv2.batch.pyptv_batch.run_batch instead.
 
     Kept for backward compatibility with direct callers/tests using this
     module's legacy signature and keyword order (tracking_plugin before
-    sequence_plugin). "default" now resolves to the core pipeline through
-    the same plugin loader as any other plugin, so the two batch runners are
-    behaviorally identical — this module no longer maintains its own copy
-    of the sequence/tracking dispatch logic.
+    sequence_plugin).
     """
     from openptv2.batch.pyptv_batch import run_batch as _run_batch
 
@@ -131,10 +128,10 @@ def main():
         "--mode",
         type=str,
         default="both",
-        choices=["both", "sequence", "tracking"],
+        choices=["both", "sequence", "detect", "match", "tracking"],
         help="Which steps to run: both (default), sequence, or tracking.",
     )
-    parser.add_argument("--sequence", type=str, help="Sequence plugin to use.")
+    parser.add_argument("--sequence", type=str, help="Old combined sequence name (its detection method).")
     parser.add_argument("--tracking", type=str, help="Tracking plugin to use.")
     args = parser.parse_args()
     yaml_file = Path(args.yaml_file).resolve()
@@ -142,19 +139,11 @@ def main():
     last_frame = args.last_frame
     mode = args.mode
     # Show available plugins
-    plugins_config = load_plugins_config(yaml_file)
-    print(f"Available tracking plugins: {plugins_config.get('tracking', ['default'])}")
-    print(f"Available sequence plugins: {plugins_config.get('sequence', ['default'])}")
-    # Prefer the selection saved in the YAML over the first available name.
-    tracking_plugin = args.tracking or plugins_config.get(
-        "selected_tracking", plugins_config.get("tracking", ["default"])[0]
-    )
-    sequence_plugin = args.sequence or plugins_config.get(
-        "selected_sequence", plugins_config.get("sequence", ["default"])[0]
-    )
-    run_batch(
-        yaml_file, first_frame, last_frame, tracking_plugin, sequence_plugin, mode
-    )
+    config = load_plugins_config(yaml_file)
+    for stage in ("detection", "correspondence", "tracking"):
+        print(f"Available {stage} plugins: {config.get(stage, ['default'])}")
+    # names not given come from the selection saved in the YAML
+    run_batch(yaml_file, first_frame, last_frame, args.tracking, args.sequence, mode)
 
 
 if __name__ == "__main__":

@@ -122,10 +122,14 @@ uv run python C:/Users/alex/Downloads/aorta_phantom/wp1/copy_trajectories.py --i
 
 ```bash
 uv run openptv2-batch <exp_or_yaml> <first> <last> --mode both
-uv run openptv2-batch <exp> 1 50 --mode tracking --tracking-plugin two_phase --output bench_two_phase.zarr  # preserves run.zarr
+uv run openptv2-batch <exp>/parameters_Run1.yaml 1 50 --mode both --tracking-plugin two_phase --output bench_two_phase.zarr  # res/run.zarr left alone
 ```
 
-From Python: `from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="tracking", output="bench.zarr")` (`batch/pyptv_batch.py:264`)
+`--output` is written into the YAML as `output.store`, the store the run writes.
+A YAML with `input.store: res/run.zarr` tracks (`--mode tracking`) from that
+store's correspondences: they are copied into its own store first, and
+`res/run.zarr` is only read.
+From Python: `from openptv2.batch.pyptv_batch import main; main(yaml, 1, 5005, mode="both", output="bench.zarr")`
 
 ---
 

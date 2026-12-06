@@ -1120,43 +1120,17 @@ def test_control_par_from_yaml_allcam_false():
 
 
 # ===========================================================================
-# Edge-case: SequencePar.from_yaml with missing sequence section
+# A YAML without the section: nothing is assumed
 # ===========================================================================
 
 
-def test_sequence_par_from_yaml_missing_section(tmp_path):
+@pytest.mark.parametrize("cls, key", [(SequencePar, "sequence.first"), (TrackPar, "track.dvxmin"),
+                                      (VolumePar, "criteria.X_lay")])
+def test_from_yaml_missing_section_names_the_keys(tmp_path, cls, key):
     y = tmp_path / "empty.yaml"
     y.write_text("num_cams: 0\n")
-    sp = SequencePar.from_yaml(y)
-    assert sp.first == 0
-    assert sp.last == 0
-    assert sp.num_cams == 0
-
-
-# ===========================================================================
-# TrackPar.from_yaml — missing track section falls back to defaults
-# ===========================================================================
-
-
-def test_track_par_from_yaml_missing_section(tmp_path):
-    y = tmp_path / "empty.yaml"
-    y.write_text("num_cams: 0\n")
-    tp = TrackPar.from_yaml(y)
-    assert tp.dvxmin == 0.0
-    assert tp.add == 0
-
-
-# ===========================================================================
-# VolumePar.from_yaml — missing criteria section falls back to defaults
-# ===========================================================================
-
-
-def test_volume_par_from_yaml_missing_section(tmp_path):
-    y = tmp_path / "empty.yaml"
-    y.write_text("num_cams: 0\n")
-    vp = VolumePar.from_yaml(y)
-    np.testing.assert_array_equal(vp.X_lay, [0.0, 0.0])
-    assert vp.corrmin == 0.0
+    with pytest.raises(ValueError, match=key):
+        cls.from_yaml(y)
 
 
 # ===========================================================================

@@ -4,11 +4,10 @@
 This module is the SINGLE PLACE for converting YAML parameters (with key variations)
 to Python algorithm dataclasses.
 
-Design principles:
-1. Required parameters MUST be in YAML -> ValueError if missing
-2. Optional parameters use defaults from parameter_defaults.py
+Design principles (the rule of openptv2.config.parameter_models):
+1. A key in a section's ``run_requires`` must be in the YAML -> ValueError naming it
+2. Any other key's default comes from the parameter model, never from here
 3. All key variations handled here (criteria/volume, X_lay/x_lay)
-4. Backward compatible with existing YAML files
 
 Usage:
     from openptv2.algorithms.parameter_converters import (
@@ -26,22 +25,7 @@ Usage:
 
 import numpy as np
 
-from openptv2.gui.parameter_defaults import (
-    DEFAULT_CAL_ORI,
-    DEFAULT_CAL_ORI_OPTIONAL,
-    DEFAULT_CRITERIA,
-    DEFAULT_CRITERIA_OPTIONAL,
-    DEFAULT_DETECT_PLATE,
-    DEFAULT_EXAMINE,
-    DEFAULT_MULTI_PLANES,
-    DEFAULT_ORIENT,
-    DEFAULT_PFT_VERSION,
-    DEFAULT_PTV,
-    DEFAULT_PTV_OPTIONAL,
-    DEFAULT_SEQUENCE,
-    DEFAULT_TARG_REC,
-    DEFAULT_TRACK,
-)
+from openptv2.config.parameter_models import default, require
 
 from .parameters import (
     CalibrationPar,
@@ -140,73 +124,38 @@ def _get_section(yaml_params, *keys):
     return {}
 
 
-def _check_required(file_dict, required_defaults, section_name):
-    """Check for required keys that are None in defaults.
-
-    Returns list of missing required keys.
-    Case-insensitive key lookup is used.
-    """
-    lower_keys = {k.lower(): v for k, v in file_dict.items()}
-    missing = []
-    for key, default_value in required_defaults.items():
-        if default_value is None:
-            value = file_dict.get(key) or lower_keys.get(key.lower())
-            if value is None or (isinstance(value, list) and len(value) == 0):
-                missing.append(key)
-    return missing
+def _section(yaml_params, section, *aliases):
+    """The YAML section (or its older name) without the keys that are empty."""
+    values = _get_section(yaml_params, section, *aliases)
+    return {k: v for k, v in values.items() if v is not None}
 
 
-def _merge_with_defaults(file_dict, optional_defaults):
-    """Merge file values with optional defaults.
-
-    File values override defaults, but None values in file are skipped.
-    """
-    result = {**optional_defaults}
-    result.update({k: v for k, v in file_dict.items() if v is not None})
-    return result
+def _option(values, section, key):
+    """An optional key: the YAML's value, else the parameter model's default."""
+    return values[key] if key in values else default(section, key)
 
 
 # ============ Converters ============
 
 
 def get_multimedia_par(yaml_params):
-    """Get MultimediaPar from YAML parameters."""
-    ptv = yaml_params.get("ptv") or {}
-    opt = _merge_with_defaults(ptv, DEFAULT_PTV_OPTIONAL)
-
-    return MultimediaPar(
-        n1=opt.get("mmp_n1", 1.0),
-        n2=[opt.get("mmp_n2", 1.33)],
-        d=[opt.get("mmp_d", 6.0)],
-        n3=opt.get("mmp_n3", 1.46),
-    )
+    """Get MultimediaPar from the ptv section (all four multimedia keys required)."""
+    ptv = require("ptv", _section(yaml_params, "ptv"), ("mmp_n1", "mmp_n2", "mmp_n3", "mmp_d"))
+    return MultimediaPar(n1=ptv["mmp_n1"], n2=[ptv["mmp_n2"]], d=[ptv["mmp_d"]], n3=ptv["mmp_n3"])
 
 
 def get_control_par(yaml_params):
-    """Get ControlPar from YAML parameters.
-
-    Required in ptv section: imx, imy, pix_x, pix_y
-
-    Raises ValueError if required params missing.
-    """
-    ptv = yaml_params.get("ptv") or {}
+    """Get ControlPar from the ptv section."""
+    ptv = require("ptv", _section(yaml_params, "ptv"),
+                  ("imx", "imy", "pix_x", "pix_y", "hp_flag", "allcam_flag", "tiff_flag", "chfield"))
     num_cams = yaml_params.get("num_cams", 4)
 
-    missing = _check_required(ptv, DEFAULT_PTV, "ptv")
-    if missing:
-        raise ValueError(f"Missing required ptv parameters: {missing}")
-
-    opt = _merge_with_defaults(ptv, DEFAULT_PTV_OPTIONAL)
-    mm = get_multimedia_par(yaml_params)
-
-    pair_flag = opt.get("pair_flag", None)
     if "pair_flag" in ptv:
-        pair_flag = ptv.get("pair_flag")
+        pair_flag = ptv["pair_flag"]
     elif "use_pairs" in ptv:
-        pair_flag = ptv.get("use_pairs")
+        pair_flag = ptv["use_pairs"]
     else:
-        cal = yaml_params.get("cal_ori") or {}
-        pair_flag = cal.get("pair_flag", False)
+        pair_flag = _option(_section(yaml_params, "cal_ori"), "cal_ori", "pair_flag")
 
     cpar = ControlPar(
         num_cams=num_cams,
@@ -214,209 +163,138 @@ def get_control_par(yaml_params):
         imy=ptv["imy"],
         pix_x=ptv["pix_x"],
         pix_y=ptv["pix_y"],
-        hp_flag=1 if opt.get("hp_flag", True) else 0,
-        all_cam_flag=1 if opt.get("allcam_flag", False) else 0,
+        hp_flag=1 if ptv["hp_flag"] else 0,
+        all_cam_flag=1 if ptv["allcam_flag"] else 0,
         pair_flag=1 if pair_flag else 0,
-        tiff_flag=1 if opt.get("tiff_flag", True) else 0,
-        chfield=opt.get("chfield", 0),
+        tiff_flag=1 if ptv["tiff_flag"] else 0,
+        chfield=ptv["chfield"],
     )
-    cpar.mm = mm
+    cpar.mm = get_multimedia_par(yaml_params)
     return cpar
 
 
 def get_sequence_par(yaml_params):
-    """Get SequencePar from YAML parameters.
-
-    Required: first, last, base_name
-
-    Raises ValueError if required params missing.
-    """
-    seq = yaml_params.get("sequence") or {}
-
-    missing = _check_required(seq, DEFAULT_SEQUENCE, "sequence")
-    if missing:
-        raise ValueError(f"Missing required sequence parameters: {missing}")
-
-    return SequencePar(
-        first=seq["first"],
-        last=seq["last"],
-        img_base_name=seq["base_name"],
-    )
+    """Get SequencePar from the sequence section: first, last, base_name."""
+    seq = require("sequence", _section(yaml_params, "sequence"))
+    return SequencePar(first=seq["first"], last=seq["last"], img_base_name=seq["base_name"])
 
 
 def get_volume_par(yaml_params):
-    """Get VolumePar from YAML parameters.
+    """Get VolumePar from the criteria section.
 
     Key variations: criteria/volume, X_lay/x_lay, Zmin_lay/z_min_lay
-
-    Required: X_lay (or x_lay)
-
-    Raises ValueError if required params missing.
     """
-    vol = _get_section(yaml_params, "criteria", "volume")
-
-    missing = _check_required(vol, DEFAULT_CRITERIA, "criteria")
-    if missing:
-        raise ValueError(f"Missing required criteria parameters: {missing}")
-
-    opt = _merge_with_defaults(vol, DEFAULT_CRITERIA_OPTIONAL)
-
-    z_min = vol.get("Zmin_lay") or vol.get("z_min_lay") or opt.get("Zmin_lay", [-50])
-    z_max = vol.get("Zmax_lay") or vol.get("z_max_lay") or opt.get("Zmax_lay", [50])
-
-    x_lay = vol.get("X_lay") or vol.get("x_lay")
-
-    return VolumePar(
-        X_lay=x_lay,
-        Zmin_lay=z_min,
-        Zmax_lay=z_max,
-        cn=opt.get("cn", 0),
-        cnx=opt.get("cnx", 0),
-        cny=opt.get("cny", 0),
-        csumg=opt.get("csumg", 0),
-        eps0=opt.get("eps0", 0),
-        corrmin=opt.get("corrmin", 0),
-    )
+    vol = dict(_section(yaml_params, "criteria", "volume"))
+    for name, alias in (("X_lay", "x_lay"), ("Zmin_lay", "z_min_lay"), ("Zmax_lay", "z_max_lay")):
+        if name not in vol and alias in vol:
+            vol[name] = vol[alias]
+    require("criteria", vol)
+    return VolumePar(**{k: vol[k] for k in ("X_lay", "Zmin_lay", "Zmax_lay", "cn", "cnx", "cny", "csumg",
+                                             "eps0", "corrmin")})
 
 
 def get_track_par_tuple(yaml_params):
-    """Get TrackParTuple from YAML parameters.
+    """Get TrackParTuple from the track section: the search box is required.
 
-    Key variations: track/tracking, dangle/angle
-
-    All parameters have defaults - none required.
+    Key variations: track/tracking, angle/dangle, flagNewParticles/add
     """
-    track = _get_section(yaml_params, "track", "tracking")
-    t = _merge_with_defaults(track, DEFAULT_TRACK)
-
-    # Prefer user-supplied "angle" over default "dangle"
-    if "angle" in track:
-        dangle = track["angle"]
-    elif "dangle" in track:
-        dangle = track["dangle"]
-    else:
-        dangle = t.get("dangle", 10)
-
+    track = dict(_section(yaml_params, "track", "tracking"))
+    if "angle" not in track and "dangle" in track:
+        track["angle"] = track["dangle"]
+    require("track", track)
+    add = track["add"] if "add" in track else _option(track, "track", "flagNewParticles")
     return TrackParTuple(
-        dvxmin=t["dvxmin"],
-        dvxmax=t["dvxmax"],
-        dvymin=t["dvymin"],
-        dvymax=t["dvymax"],
-        dvzmin=t["dvzmin"],
-        dvzmax=t["dvzmax"],
-        dangle=dangle,
-        dacc=t["dacc"],
-        add=t["add"],
-        dsumg=t["dsumg"],
-        dn=t["dn"],
-        dnx=t["dnx"],
-        dny=t["dny"],
+        dvxmin=track["dvxmin"],
+        dvxmax=track["dvxmax"],
+        dvymin=track["dvymin"],
+        dvymax=track["dvymax"],
+        dvzmin=track["dvzmin"],
+        dvzmax=track["dvzmax"],
+        dangle=track["angle"],
+        dacc=track["dacc"],
+        add=int(add),
+        # not read by any tracker; present only in the tuple's layout
+        dsumg=track.get("dsumg", 0.0),
+        dn=track.get("dn", 0.0),
+        dnx=track.get("dnx", 0.0),
+        dny=track.get("dny", 0.0),
     )
 
 
 def get_target_par(yaml_params):
-    """Get TargetPar from YAML parameters."""
-    targ = yaml_params.get("targ_rec") or yaml_params.get("targ", {})
-    plate = yaml_params.get("detect_plate") or yaml_params.get("plate", {})
-
-    t = _merge_with_defaults(targ, DEFAULT_TARG_REC)
-    p = _merge_with_defaults(plate, DEFAULT_DETECT_PLATE)
-
+    """Get TargetPar from targ_rec (particle images), or from detect_plate (calibration
+    target) if there is no targ_rec section, as the pipeline does."""
+    targ = _section(yaml_params, "targ_rec", "targ")
+    if targ:
+        require("targ_rec", targ)
+        return TargetPar(
+            gvthres=list(targ["gvthres"]),
+            discont=targ["disco"],
+            cr_sz=_option(targ, "targ_rec", "cr_sz"),
+            **{k: targ[k] for k in ("nnmin", "nnmax", "nxmin", "nxmax", "nymin", "nymax", "sumg_min")},
+        )
+    plate = require("detect_plate", _section(yaml_params, "detect_plate", "plate"))
     return TargetPar(
-        gvthres=[
-            p.get("gvth_1", 40),
-            p.get("gvth_2", 40),
-            p.get("gvth_3", 40),
-            p.get("gvth_4", 40),
-        ],
-        discont=t["discont"],
-        nnmin=t["nnmin"],
-        nnmax=t["nnmax"],
-        nxmin=t["nxmin"],
-        nxmax=t["nxmax"],
-        nymin=t["nymin"],
-        nymax=t["nymax"],
-        sumg_min=t["sumg_min"],
-        cr_sz=t["cr_sz"],
+        gvthres=[plate[f"gvth_{i}"] for i in range(1, 5)],
+        discont=plate["tol_dis"],
+        nnmin=plate["min_npix"],
+        nnmax=plate["max_npix"],
+        nxmin=plate["min_npix_x"],
+        nxmax=plate["max_npix_x"],
+        nymin=plate["min_npix_y"],
+        nymax=plate["max_npix_y"],
+        sumg_min=plate["sum_grey"],
+        cr_sz=_option(plate, "detect_plate", "size_cross"),
     )
 
 
 def get_calibration_par(yaml_params):
-    """Get CalibrationPar from YAML parameters.
-
-    Required: img_cal_name, img_ori
-
-    Raises ValueError if required params missing.
-    """
-    cal = _get_section(yaml_params, "cal_ori", "calib")
-
-    missing = _check_required(cal, DEFAULT_CAL_ORI, "cal_ori")
-    if missing:
-        raise ValueError(f"Missing required cal_ori parameters: {missing}")
-
-    opt = _merge_with_defaults(cal, DEFAULT_CAL_ORI_OPTIONAL)
-
+    """Get CalibrationPar from the cal_ori section: fixp_name, img_cal_name, img_ori."""
+    cal = require("cal_ori", _section(yaml_params, "cal_ori", "calib"))
     return CalibrationPar(
-        fixp_name=opt.get("fixp_name", ""),
+        fixp_name=cal["fixp_name"],
         img_cal_name=cal["img_cal_name"],
         img_ori=cal["img_ori"],
-        tiff_flag=1 if opt.get("tiff_flag", True) else 0,
-        pair_flag=1 if opt.get("pair_flag", False) else 0,
-        chfield=opt.get("chfield", 0),
+        tiff_flag=1 if _option(cal, "cal_ori", "tiff_flag") else 0,
+        pair_flag=1 if _option(cal, "cal_ori", "pair_flag") else 0,
+        chfield=_option(cal, "cal_ori", "chfield"),
     )
 
 
-def get_orient_par(yaml_params):
-    """Get OrientPar from YAML parameters."""
-    orient = yaml_params.get("orient") or {}
-    o = _merge_with_defaults(orient, DEFAULT_ORIENT)
+#: OrientPar flag -> the YAML key of the orient section
+_ORIENT_KEYS = {
+    "ccflag": "cc", "xhflag": "xh", "yhflag": "yh", "k1flag": "k1", "k2flag": "k2", "k3flag": "k3",
+    "p1flag": "p1", "p2flag": "p2", "scxflag": "scale", "sheflag": "shear", "interfflag": "interf",
+}
 
+
+def get_orient_par(yaml_params):
+    """Get OrientPar from the orient section (the keys the GUI writes: cc, xh, ..., interf)."""
+    orient = _section(yaml_params, "orient")
     return OrientPar(
-        useflag=o["useflag"],
-        ccflag=o["ccflag"],
-        xhflag=o["xhflag"],
-        yhflag=o["yhflag"],
-        k1flag=o["k1flag"],
-        k2flag=o["k2flag"],
-        k3flag=o["k3flag"],
-        p1flag=o["p1flag"],
-        p2flag=o["p2flag"],
-        scxflag=o["scxflag"],
-        sheflag=o["sheflag"],
-        interfflag=o["interfflag"],
+        useflag=int(orient.get("useflag", 0)),
+        **{flag: int(_option(orient, "orient", key)) for flag, key in _ORIENT_KEYS.items()},
     )
 
 
 def get_multiplanes_par(yaml_params):
-    """Get MultiPlanesPar from YAML parameters."""
-    mp = yaml_params.get("multi_planes") or {}
-    m = _merge_with_defaults(mp, DEFAULT_MULTI_PLANES)
-
-    return MultiPlanesPar(
-        num_planes=m["n_planes"],
-        filename=m["plane_name"],
-    )
+    """Get MultiPlanesPar from the multi_planes section."""
+    mp = _section(yaml_params, "multi_planes")
+    return MultiPlanesPar(num_planes=_option(mp, "multi_planes", "n_planes"),
+                          filename=_option(mp, "multi_planes", "plane_name"))
 
 
 def get_examine_par(yaml_params):
-    """Get ExaminePar from YAML parameters."""
-    exam = yaml_params.get("examine") or {}
-    e = _merge_with_defaults(exam, DEFAULT_EXAMINE)
-
-    return ExaminePar(
-        examine_flag=e["Examine_Flag"],
-        combine_flag=e["Combine_Flag"],
-    )
+    """Get ExaminePar from the examine section."""
+    exam = _section(yaml_params, "examine")
+    return ExaminePar(examine_flag=_option(exam, "examine", "Examine_Flag"),
+                      combine_flag=_option(exam, "examine", "Combine_Flag"))
 
 
 def get_pft_version_par(yaml_params):
-    """Get PftVersionPar from YAML parameters."""
-    pft = yaml_params.get("pft_version") or {}
-    p = _merge_with_defaults(pft, DEFAULT_PFT_VERSION)
-
-    return PftVersionPar(
-        existing_target_flag=p["Existing_Target"],
-    )
+    """Get PftVersionPar from the pft_version section."""
+    pft = _section(yaml_params, "pft_version")
+    return PftVersionPar(existing_target_flag=_option(pft, "pft_version", "Existing_Target"))
 
 
 def get_all_params(yaml_params):

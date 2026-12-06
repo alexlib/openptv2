@@ -96,6 +96,21 @@ def test_scenario_turbulent_flow():
     assert np.mean(dots) < 0.95
 
 
+def test_written_yaml_has_the_media_the_rig_was_built_with():
+    """``mmp_n2`` is the window layer and ``mmp_n3`` the medium; they were once written the other way
+    round, which put every true particle about 17 px off the rig's own projections."""
+    from openptv2.algorithms.parameters import ControlPar
+
+    spec = bm.ScenarioSpec(num_particles=5, num_frames=2, velocity=1.0, seed=3)
+    _, fg = bm.generate_scenario(spec)
+    rig = bm.make_standard_rig(refract=True)
+    yaml = bm.write_experiment(rig, fg, Path(tempfile.mkdtemp()), first_frame=10001)
+    mm = ControlPar.from_yaml(str(yaml)).mm
+    assert float(mm.n2[0]) == pytest.approx(float(rig.cpar.mm.n2[0]))
+    assert float(mm.n3) == pytest.approx(float(rig.cpar.mm.n3))
+    assert float(mm.n2[0]) > float(mm.n3)  # glass over water
+
+
 def test_write_dataset_readable_by_frame():
     """Written RunStore targets/correspondences must be readable by the Frame class."""
     from openptv2.storage import RunStore

@@ -302,11 +302,11 @@ You can select and run the direct 3D segment tracking algorithm (`track3d`) over
   *(Note: If the 10th line is absent, the system gracefully defaults to `0` / Standard mode).*
 
 ### 3. Via the Command-Line Batch Utility (`pyptv_batch.py`)
-When executing batch processing from the CLI, you can force the use of 3D tracking using the `--track3d` option:
+From the batch command, `--track3d` is the same as `--tracker fast_3d`; like every command-line value, it is written into the YAML before the run:
 ```bash
-uv run python -m openptv2.gui.pyptv.pyptv_batch --workdir=./test_data/test_cavity --track3d
+uv run openptv2-batch --workdir=./test_data/test_cavity --track3d
 ```
-If `--track3d` is not specified, the utility will fall back to reading the `track_mode` setting from the active parameter file.
+Without it the tracker is the YAML's `track.tracker`.
 
 ---
 

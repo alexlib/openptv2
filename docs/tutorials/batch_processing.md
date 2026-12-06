@@ -19,20 +19,22 @@ uv run openptv2-batch <experiment_directory_or_yaml> <first_frame> <last_frame> 
   * `both` (Default): Full pipeline → `res/run.zarr` (targets, correspondences, linkage, trajectories)
   * `sequence`: Detection + correspondence only → `correspondences/` + `targets/`
   * `tracking`: Tracking only → reads existing `correspondences/`/`targets/` → writes `linkage/` + `trajectories/`/`traj` via `seal`
-* `--track3d`: 3D segment tracking.
-* `--sequence-plugin <name>` / `--tracking-plugin <name>`: Alternate strategy (`default`, `two_phase`, `hybrid_deltat_3d`, …). Example for splitter:
+* `--track3d`: the same as `--tracker fast_3d`.
+* `--detection <name>` / `--correspondence <name>` / `--tracking-plugin <name>`: another method for a stage (`default`, `bubble`, `two_phase`, `fast_3d`, …); `--mode detect` or `--mode match` runs one of the first two alone. An old `--sequence-plugin` name is translated to its detection. A splitter dataset needs no plugin: its YAML has `ptv.splitter: true` and the standard detection splits each frame:
   ```bash
-  uv run openptv2-batch test_data/test_splitter 1000001 1000002 \
-    --sequence-plugin splitter_sequence --tracking-plugin splitter_tracking
+  uv run openptv2-batch test_data/test_splitter 1000001 1000002 --tracker fast_3d
   ```
   See [Plugins tutorial](plugins.md).
-* `--output <name>` (**New**): Copy result to `res/<name>` without overwriting `res/run.zarr`. Example benchmark-safe runs:
+* `--output <name>`: the store the run writes, saved in the YAML as `output.store`. A bare name goes under `res/` (`bench.zarr` → `res/bench.zarr`); a path is relative to the YAML's folder. A new store starts empty, so run both steps into it:
   ```bash
-  uv run openptv2-batch <exp> 1 50 --mode tracking --tracking-plugin default --output bench_default.zarr
-  uv run openptv2-batch <exp> 1 50 --mode tracking --tracking-plugin two_phase --output bench_two_phase.zarr
-  # res/run.zarr preserved, outputs in bench_*.zarr
+  uv run openptv2-batch <exp>/parameters_Run1.yaml 1 50 --mode both --tracking-plugin two_phase --output bench_two_phase.zarr
+  # res/run.zarr is left alone; the YAML now names res/bench_two_phase.zarr
   ```
-  Python API: `main(yaml, 1, 50, mode="tracking", tracking_plugin="two_phase", output="bench.zarr")` (`src/openptv2/batch/pyptv_batch.py:264`).
+  Python API: `main(yaml, 1, 50, mode="both", tracking_plugin="two_phase", output="bench.zarr")`.
+
+  To track several YAMLs from one store's correspondences without running the sequence step again, give each YAML `input: {store: res/run.zarr}` and run `--mode tracking --output <its own>.zarr`: each tracking run copies the correspondences and targets into its own store first, and `res/run.zarr` is only read. A tracking run whose store (or input store) lacks the correspondences of some frames stops and names them.
+
+**Command-line values are written into the YAML.** A value given on the command line that differs from the YAML — `--tracker`/`--tracking-plugin`, `--direction`, `--holistic-rounds`, `--shared-correction`, `--align-4cam`, `--sequence-plugin`, `--output`, the frame range — is written into the YAML before the run, so the file always describes the results it last produced. Each change is printed, and `run_log.jsonl` keeps the old and new values and the file's previous text. `--mode`, `--workdir` and the number of processes are only logged. To keep a YAML as it is, run with a copy of it.
 
 ---
 

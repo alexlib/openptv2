@@ -3,6 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
+from openptv2.config.parameter_models import InvalidParameters
 from openptv2.gui.parameter_manager import ParameterManager
 from openptv2.gui.parameter_models import (
     AllParams,
@@ -78,7 +79,7 @@ def test_validated_round_trips_directory():
 
 
 def test_validated_rejects_empty_cal_ori(tmp_path):
-    """Simulate the historical bad-YAML bug: empty img_cal_name should fail validated()."""
+    """Simulate the historical bad-YAML bug: empty img_cal_name stops the load, naming the key."""
     import yaml
 
     bad = {
@@ -114,10 +115,8 @@ def test_validated_rejects_empty_cal_ori(tmp_path):
     yaml_file.write_text(yaml.safe_dump(bad))
 
     pm = ParameterManager()
-    pm.from_yaml(yaml_file)  # loads without crash (warns only)
-
-    with pytest.raises(ValidationError):
-        pm.validated()
+    with pytest.raises(InvalidParameters, match="img_cal_name"):
+        pm.from_yaml(yaml_file)
 
 
 # --- ParameterManager.get_section() ---

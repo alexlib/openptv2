@@ -27,6 +27,7 @@ from typing import Sequence
 import numpy as np
 from scipy.optimize import least_squares
 
+from openptv2.config.parameter_models import default
 from openptv2.gui import ptv
 from openptv2.gui.parameter_manager import ParameterManager
 from openptv2.gui.ptv_calibration import dumbbell_ba_jac_sparsity, dumbbell_ba_residuals
@@ -164,7 +165,8 @@ def run_dumbbell_calibration(
 
     db_length = dumbbell.get("dumbbell_scale")
     db_weight = dumbbell.get("dumbbell_penalty_weight")
-    db_eps = float(dumbbell.get("dumbbell_eps") or 0.0)
+    db_eps = dumbbell.get("dumbbell_eps")  # 0 in the YAML: keep all frames
+    db_eps = float(default("dumbbell", "dumbbell_eps") if db_eps is None else db_eps)
     if db_length is None or float(db_length) <= 0:
         raise ValueError("dumbbell.dumbbell_scale must be > 0")
     if db_weight is None or float(db_weight) < 0:
@@ -194,7 +196,7 @@ def run_dumbbell_calibration(
     # exists (targets may not be on disk as ASCII at all); ASCII files remain
     # the fallback for stores without the frame's targets.
     store = None
-    store_path = find_existing_store(yaml_path.parent)
+    store_path = find_existing_store(yaml_path)  # the YAML's output.store
     if store_path is not None:
         store = RunStore(store_path, mode="r")
         print(f"Reading dumbbell targets through RunStore: {store_path}")

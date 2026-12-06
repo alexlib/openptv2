@@ -24,7 +24,7 @@ from enable.component_editor import ComponentEditor
 from skimage.color import rgb2gray
 from skimage.io import imread
 from skimage.util import img_as_ubyte
-from traits.api import Bool, Enum, File, HasTraits, Instance, Int, List, Str
+from traits.api import Bool, File, HasTraits, Instance, Int, List, Str
 from traitsui.api import (
     FileEditor,
     Handler,
@@ -871,9 +871,8 @@ class TreeMenuHandler(Handler):
         detection_gui.configure_traits()
 
     def sequence_action(self, info):
-        """sequence action - implements binding to the sequence plugin
-        selected in mainGui.plugins.sequence_alg ("default" runs the core
-        pipeline, via the same loader as any other plugin)."""
+        """Run the sequence method the YAML selects (Main parameters, Sequence tab), through
+        the same loader as a batch run."""
         mainGui = info.object
         try:
             ptv.run_sequence_plugin(mainGui)
@@ -882,13 +881,12 @@ class TreeMenuHandler(Handler):
 
             warning(
                 info.ui.control,
-                _plugin_error_message("sequence", mainGui.plugins.sequence_alg, e),
+                _plugin_error_message("sequence", ptv._selected_plugins(mainGui)[0], e),
             )
 
     def track_no_disp_action(self, info):
-        """track_no_disp_action - implements binding to the tracking plugin
-        selected in mainGui.plugins.track_alg ("default" runs the core
-        pipeline, via the same loader as any other plugin)."""
+        """Run the tracker the YAML selects (Tracking parameters), through the same loader as a
+        batch run."""
         mainGui = info.object
         try:
             ptv.run_tracking_plugin(mainGui)
@@ -898,7 +896,7 @@ class TreeMenuHandler(Handler):
 
             warning(
                 info.ui.control,
-                _plugin_error_message("tracking", mainGui.plugins.track_alg, e),
+                _plugin_error_message("tracking", ptv._selected_plugins(mainGui)[1], e),
             )
 
     def track_disp_action(self, info):
@@ -1011,9 +1009,10 @@ class TreeMenuHandler(Handler):
         ):
             frame = ptv._extract_frame_num(ptv_params["img_name"][0])
 
+        from openptv2.pipeline.ptv import run_store_root
         from openptv2.storage import find_existing_store
 
-        zarr_store = find_existing_store(mainGui.exp_path)
+        zarr_store = find_existing_store(run_store_root(mainGui))  # the active YAML's store
         if zarr_store is None:
             warning(
                 info.ui.control,
@@ -1052,9 +1051,10 @@ class TreeMenuHandler(Handler):
         seq_first = seq_params["first"]
         seq_last = seq_params["last"]
 
+        from openptv2.pipeline.ptv import run_store_root
         from openptv2.storage import find_existing_store
 
-        zarr_store = find_existing_store(mainGui.exp_path)
+        zarr_store = find_existing_store(run_store_root(mainGui))  # the active YAML's store
         if zarr_store is None:
             warning(
                 info.ui.control,
@@ -1186,16 +1186,6 @@ class TreeMenuHandler(Handler):
                 "orange",
                 3,
             )
-
-    def plugin_action(self, info):
-        """Configure plugins by using GUI"""
-        info.object.plugins.read()
-        result = info.object.plugins.configure_traits()
-
-        # Save plugin selections back to parameters if user clicked OK
-        if result:
-            info.object.plugins.save()
-            print("Plugin configuration saved to parameters")
 
     def ptv_is_to_paraview(self, info):
         """Button that runs the ptv_is.# conversion to Paraview (calls utility function)"""
@@ -1353,7 +1343,6 @@ menu_bar = MenuBar(
         ),
         name="Tracking",
     ),
-    Menu(Action(name="Select plugin", action="plugin_action"), name="Plugins"),
     Menu(
         Action(name="Detection GUI demo", action="detection_gui_action"),
         name="Detection demo",
@@ -1414,92 +1403,6 @@ tree_editor_exp = TreeEditor(
 
 
 # -------------------------------------------------------------------------
-class Plugins(HasTraits):
-    """Sequence-plugin picker only. Tracker selection now lives entirely in
-    Tracking Parameters (parameter_gui.Tracking_Params) -- one place for
-    tracker + direction + postprocess, instead of splitting it across this
-    dialog and Tracking Parameters. ``track_alg`` stays as the attribute
-    ptv.run_tracking_plugin() falls back to (and TrackHandler keeps it in
-    sync on every save), but it's no longer user-editable here."""
-
-    track_alg = Enum("default")
-    sequence_alg = Enum("default")
-
-    view = View(
-        Item(name="sequence_alg", label="Sequence:"),
-        buttons=["OK"],
-        title="Plugins",
-    )
-
-    def __init__(self, experiment=None):
-        self.experiment = experiment
-        self.read()
-
-    def read(self):
-        """Rescan available plugins from disk every time this is called
-        (built-ins + entry points + the experiment-local plugins/ dir), so a
-        plugin file dropped in while the GUI is open shows up immediately —
-        no experiment reload required. Restores the previously-saved
-        selection if it's still available, otherwise falls back to
-        "default" explicitly (not options[0] — sorted order is not
-        "default"-first)."""
-        from openptv2.plugins import discover_available_plugins
-
-        pm = getattr(self.experiment, "pm", None)
-        yaml_path = getattr(pm, "yaml_path", None) if pm is not None else None
-
-        if yaml_path is not None:
-            discovered = discover_available_plugins(Path(yaml_path).parent / "plugins")
-        else:
-            discovered = discover_available_plugins(None)
-
-        track_options = discovered["available_tracking"]
-        seq_options = discovered["available_sequence"]
-
-        saved = pm.parameters.get("plugins", {}) if pm is not None else {}
-        selected_tracking = saved.get("selected_tracking", "default")
-        selected_sequence = saved.get("selected_sequence", "default")
-        if selected_tracking not in track_options:
-            print(
-                f"Warning: previously selected tracking plugin {selected_tracking!r} "
-                "no longer available; using 'default'"
-            )
-            selected_tracking = "default"
-        if selected_sequence not in seq_options:
-            print(
-                f"Warning: previously selected sequence plugin {selected_sequence!r} "
-                "no longer available; using 'default'"
-            )
-            selected_sequence = "default"
-
-        self.add_trait("track_alg", Enum(*track_options))
-        self.add_trait("sequence_alg", Enum(*seq_options))
-        self.track_alg = selected_tracking
-        self.sequence_alg = selected_sequence
-
-        print(f"Available plugins: tracking={track_options}, sequence={seq_options}")
-        print(
-            f"Selected plugins: tracking={self.track_alg}, sequence={self.sequence_alg}"
-        )
-
-    def save(self):
-        """Persist the selection into pm.parameters and save to disk."""
-        pm = getattr(self.experiment, "pm", None)
-        if pm is None:
-            return
-        plugins_params = dict(pm.parameters.get("plugins", {}))
-        plugins_params["selected_tracking"] = self.track_alg
-        plugins_params["selected_sequence"] = self.sequence_alg
-        pm.parameters["plugins"] = plugins_params
-        if self.experiment is not None and hasattr(self.experiment, "save_active"):
-            self.experiment.save_active()
-        print(
-            f"Saved plugin selections: tracking={self.track_alg}, "
-            f"sequence={self.sequence_alg}"
-        )
-
-
-# ----------------------------------------------
 class MainGUI(HasTraits):
     """MainGUI is the main class under which the Model-View-Control
     (MVC) model is defined"""
@@ -1565,7 +1468,8 @@ class MainGUI(HasTraits):
             raise ValueError("yaml_file must be a valid YAML file")
         self.exp_path = yaml_file.parent
         self.exp1 = experiment
-        self.plugins = Plugins(experiment=self.exp1)
+        # a save over a YAML that changed on disk asks first (decision 12)
+        self.exp1.on_yaml_changed = _ask_yaml_changed
 
         # Set the active paramset to the provided YAML file
         # for idx, paramset in enumerate(self.exp1.paramsets):
@@ -2259,6 +2163,28 @@ class MainGUI(HasTraits):
         """Save current parameters to YAML"""
         self.exp1.save_active()
         print("Parameters saved")
+
+
+def _ask_yaml_changed(path: Path) -> str:
+    """The question ``Experiment.save_active`` asks when the YAML changed on
+    disk since the GUI loaded it (e.g. a batch run wrote its overrides)."""
+    from pyface.api import CANCEL, YES, confirm
+
+    answer = confirm(
+        None,
+        f"{path.name} changed on disk since the GUI loaded it (a batch run may "
+        "have written into it).\n\n"
+        "Yes: overwrite it with the GUI's values.\n"
+        "No: reload it, dropping the GUI's unsaved changes.\n"
+        "Cancel: neither (nothing is saved, no run starts).",
+        title="Parameter file changed on disk",
+        cancel=True,
+    )
+    if answer == YES:
+        return "overwrite"
+    if answer == CANCEL:
+        return "cancel"
+    return "reload"
 
 
 def printException():

@@ -24,6 +24,10 @@ import argparse
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from pydantic import BaseModel, Field
+
+from openptv2.config.parameter_models import TrackParams
+
 TRACKERS: tuple[str, ...] = ("two_phase", "trackcorr", "fast_3d")
 DEFAULT_TRACKER = "two_phase"
 DEFAULT_DIRECTION = "both"
@@ -34,10 +38,76 @@ TRACKER_LABELS: dict[str, str] = {
     "trackcorr": "Trackcorr (legacy algorithm: 2D search in the images)",
     "fast_3d": "Fast 3D (3D points only, fastest)",
 }
+# The text under the tracker picker (docs/trackers.md says more).
+TRACKER_DESCRIPTIONS: dict[str, str] = {
+    "two_phase": "Builds 3D candidates, scores each link by its 3D distance and by how well it projects onto "
+                 "the camera images, and confirms links with the next frames. Use it for real or noisy data: "
+                 "the most accurate and the fastest of the three. Set the search box; the defaults of its "
+                 "options are right for most data.",
+    "trackcorr": "The classic openptv algorithm: predicts each particle, projects the prediction into every "
+                 "camera and searches the 2D targets there. Use it to reproduce a result of the old OpenPTV; "
+                 "set the search box, the largest turn and the largest velocity change.",
+    "fast_3d": "Links the 3D points of consecutive frames only, without looking at the images. Use it for "
+               "exact data (simulations, no noise, no overlapping particles), where it keeps every point. "
+               "Set the search box; the turn and velocity change only count with 'Limit by ...'.",
+}
+# What the search box means for each tracker, shown under it (docs/trackers.md, "Settings: shared, and per tracker").
+TRACKER_LIMITS_NOTES: dict[str, str] = {
+    "two_phase": "Two-phase searches a sphere: its radius is the largest of the six displacement bounds, or "
+                 "its own 'Search radius' option if set. The largest turn and velocity change are not used (it "
+                 "confirms links with the next frames).",
+    "trackcorr": "Trackcorr uses all eight: the box around the predicted position, the largest turn and the "
+                 "largest velocity change.",
+    "fast_3d": "Fast 3D uses the six displacement bounds. The largest turn and velocity change count only with "
+               "'Limit by largest turn and velocity change' (its options, below).",
+}
 DIRECTION_LABELS: dict[str, str] = {
     "forward": "Forward only",
     "both": "Forward + backward",
 }
+
+
+
+def _default(key: str) -> float:
+    return float(TrackParams.model_fields[key].default)
+
+
+class TrackingLimits(BaseModel):
+    """How far a particle may move between frames: the search box every tracker uses (``track`` section).
+
+    The defaults are those of ``parameter_models.TrackParams``; a run needs all eight keys."""
+
+    dvxmin: float = Field(_default("dvxmin"), title="x min [mm/frame]", json_schema_extra={"row": "x"},
+                          description="Smallest displacement along x from one frame to the next (negative: "
+                                      "moving towards -x). About 3 times the typical step "
+                                      "(Suggest from my data measures it), or the largest real step: too "
+                                      "small loses fast particles, too large adds candidates.")
+    dvxmax: float = Field(_default("dvxmax"), title="x max [mm/frame]", json_schema_extra={"row": "x"},
+                          description="Largest displacement along x from one frame to the next (see min).")
+    dvymin: float = Field(_default("dvymin"), title="y min [mm/frame]", json_schema_extra={"row": "y"},
+                          description="Smallest displacement along y from one frame to the next (negative: "
+                                      "moving towards -y). About 3 times the typical step "
+                                      "(Suggest from my data measures it), or the largest real step: too "
+                                      "small loses fast particles, too large adds candidates.")
+    dvymax: float = Field(_default("dvymax"), title="y max [mm/frame]", json_schema_extra={"row": "y"},
+                          description="Largest displacement along y from one frame to the next (see min).")
+    dvzmin: float = Field(_default("dvzmin"), title="z min [mm/frame]", json_schema_extra={"row": "z"},
+                          description="Smallest displacement along z from one frame to the next (negative: "
+                                      "moving towards -z). About 3 times the typical step "
+                                      "(Suggest from my data measures it), or the largest real step: too "
+                                      "small loses fast particles, too large adds candidates.")
+    dvzmax: float = Field(_default("dvzmax"), title="z max [mm/frame]", json_schema_extra={"row": "z"},
+                          description="Largest displacement along z from one frame to the next (see min).")
+    angle: float = Field(_default("angle"), title="Largest turn [gon]", json_schema_extra={"row": "turn"},
+                         description="Largest change of direction between two steps of a track, in gon "
+                                     "(100 = right angle, 200 = reversing). Used by trackcorr, and by "
+                                     "fast_3d with its limit switch on.")
+    dacc: float = Field(_default("dacc"), title="Largest velocity change [mm/frame]",
+                        json_schema_extra={"row": "turn"},
+                        description="Largest change of the displacement between two steps of a track. "
+                                    "Used by trackcorr, and by fast_3d with its limit switch on. Too tight "
+                                    "loses true links: take it loose, from a first run.")
+
 
 # Trackers that can run the merged-blob loop. Tried with fast_3d and rejected: it made the velocity error worse
 # (0.1665 -> 0.1986) while the loop cost 100 s; trackcorr works on 2D targets (docs/plans/2026-11-21-tracker-setup.md).
@@ -259,7 +329,7 @@ def apply_tracking_setup(
     the old direction keys, so a saved YAML has one way of saying each thing."""
     track = dict(track_params)
     plugins = dict(plugins_params or {})
-    for old in ("run_backward", "backward", "bidirectional", "preset", "trackcorr_engine"):
+    for old in ("run_backward", "backward", "bidirectional", "preset", "trackcorr_engine", "track_mode"):
         track.pop(old, None)
     track["tracker"] = setup.tracker
     track["direction"] = setup.direction
@@ -272,13 +342,6 @@ def apply_tracking_setup(
         track["accel_gate"] = bool(setup.accel_gate)
     # keep the plugin selection in step with the tracker (older readers look at it)
     plugins["selected_tracking"] = setup.tracker
-    # the engine flags the kernels still read
-    if setup.tracker == "trackcorr":
-        track["track_mode"], track["flagNewParticles"] = 0, True
-    elif setup.tracker == "fast_3d":
-        track["track_mode"], track["flagNewParticles"] = 1, False
-    else:
-        track["track_mode"], track["flagNewParticles"] = 1, True
     return track, plugins
 
 

@@ -34,6 +34,8 @@ def set_candidate_limit(n):
     """Keep at most ``n`` epipolar candidates per target and camera pair: the
     best ``n`` by corr/dist (closeness to the epipolar line and similarity of
     size and brightness). ``None`` keeps all. Default 200 (``MAXCAND``).
+    A run sets it from its YAML, ``criteria.candidate_limit``; call this for
+    direct use of the algorithms.
 
     Until 2026-12 the list was cut at the 200th candidate in x order, whatever
     its quality, so the true partner could be the one dropped.

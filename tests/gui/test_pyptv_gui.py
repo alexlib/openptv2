@@ -81,7 +81,8 @@ def test_main_gui_instantiation(cavity_gui):
     assert len(cavity_gui.camera_list) == 4
     assert len(cavity_gui.orig_images) == 4
     assert cavity_gui.pass_init is False
-    assert cavity_gui.plugins is not None
+    # no plugin dialog: the methods are chosen in the parameter dialogs and read from the YAML
+    assert not hasattr(cavity_gui, "plugins")
 
 
 @pytest.mark.unit

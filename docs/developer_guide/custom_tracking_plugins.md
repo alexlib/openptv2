@@ -177,7 +177,7 @@ class Tracking:
 ### Option A: Local Experiment File
 Place your plugin in `<experiment_folder>/plugins/my_custom_tracker.py`. OpenPTV2 will automatically discover it when loading the experiment!
 
-Discovery imports each `.py` file in that folder and offers it for the stages it implements: as a tracker if it has a `Tracking` class with `do_tracking`, as a sequence step if it has a `Sequence` class with `do_sequence`. The file name doesn't matter. A file without either class (a helper module) is not offered. A file that fails to import is not offered either, and a warning names it and the error, so a typo shows up when the experiment is opened rather than when the plugin runs. Plugins installed as packages through the `openptv2.plugins` entry-point group are discovered the same way.
+Discovery imports each `.py` file in that folder and offers it for the stages it implements: as a tracker if it has a `Tracking` class with `do_tracking`, as a detection or correspondence method if it has a `Detection` or `Correspondence` class (see [plugins](../tutorials/plugins.md)); an old combined `Sequence` class is refused with a warning. The file name doesn't matter. A file without either class (a helper module) is not offered. A file that fails to import is not offered either, and a warning names it and the error, so a typo shows up when the experiment is opened rather than when the plugin runs. Plugins installed as packages through the `openptv2.plugins` entry-point group are discovered the same way.
 
 ### Option B: Built-in Registration
 Add your module path to `BUILTIN_TRACKING_PLUGINS` in `src/openptv2/plugins/loader.py`:
@@ -199,14 +199,41 @@ my_custom_tracker = "my_package.tracker_plugin"
 
 ## 6. GUI Integration & Parameter Persistence
 
-Custom plugins integrate automatically into the OpenPTV2 GUI:
-* In the **Plugins** dialog (`Parameters -> Plugins`), your custom plugin appears in the **Tracking** dropdown list.
-* In the **Tracking Parameters** dialog (`Parameters -> Tracking`), custom plugins map to the **`Custom / Plugin Algorithm`** (`custom_plugin`) strategy preset, and the **Active Selected Plugin** label displays your plugin name.
-* Selections persist automatically to `parameters.yaml`:
-  ```yaml
-  plugins:
-    selected_tracking: "my_custom_tracker"
-  ```
+A custom tracker appears in **Tracking parameters**, in the tracker picker after
+the three kept trackers, as soon as its file is in the experiment's `plugins/`
+folder (or its package is installed). The first paragraph of its `Tracking`
+docstring is shown under the picker; a `label` attribute sets the picker text.
+
+Its own options get a form for free: declare them as a pydantic `Params` model
+on the class (default, `title`, `description`, bounds; `Literal[...]` for a
+dropdown). The dialog draws it below the search box, checks the bounds on OK,
+and saves the options into the YAML section named after the plugin (or
+`params_section`), writing only what the user changed or the YAML already had.
+Every run checks that section against the declaration before the plugin starts.
+
+```python
+from pydantic import BaseModel, Field
+
+class Tracking:
+    """Nearest-neighbour linking with a Hungarian assignment."""
+
+    class Params(BaseModel):
+        radius: float = Field(2.0, gt=0, title="Search radius [mm]")
+
+    ...
+```
+
+```yaml
+plugins:
+  selected_tracking: my_custom_tracker
+track:
+  tracker: my_custom_tracker
+my_custom_tracker:
+  radius: 1.5
+```
+
+See docs/tutorials/plugins.md ("Declaring options") for the full set of
+declaration keys.
 
 ## 7. Performance: Frame-to-Frame Assignment
 

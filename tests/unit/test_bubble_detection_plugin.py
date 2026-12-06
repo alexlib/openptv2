@@ -10,7 +10,7 @@ from openptv2.algorithms.bubble_background import (
     subtract_background,
 )
 from openptv2.algorithms.bubble_detection import detect_bubbles_fast
-from openptv2.plugins.loader import BUILTIN_SEQUENCE_PLUGINS, resolve_plugin_module
+from openptv2.plugins.loader import BUILTIN_DETECTION_PLUGINS, resolve_plugin_module
 
 
 def test_estimate_background_recovers_constant_pixels():
@@ -126,15 +126,10 @@ def test_detect_bubbles_fast_separate_when_beyond_merge_radius():
     assert len(xs) == 2
 
 
-def test_bubble_sequence_plugin_registration():
-    """Verify bubble_sequence plugin is registered and resolvable."""
-    assert "bubble_sequence" in BUILTIN_SEQUENCE_PLUGINS
-    assert "bubble" in BUILTIN_SEQUENCE_PLUGINS
-    assert "bubble_detection" in BUILTIN_SEQUENCE_PLUGINS
-
-    mod = resolve_plugin_module("bubble_sequence", BUILTIN_SEQUENCE_PLUGINS)
-    assert hasattr(mod, "Sequence")
-    assert hasattr(mod.Sequence, "do_sequence")
+def test_bubble_detection_is_registered():
+    assert "bubble" in BUILTIN_DETECTION_PLUGINS
+    mod = resolve_plugin_module("bubble", BUILTIN_DETECTION_PLUGINS)
+    assert hasattr(mod.Detection, "do_detection")
 
 
 def test_bubble_sequence_batch_end_to_end(tmp_path):
@@ -154,7 +149,7 @@ def test_bubble_sequence_batch_end_to_end(tmp_path):
         seq_first=10000,
         seq_last=10001,
         mode="sequence",
-        sequence_plugin="bubble_sequence",
+        detection_plugin="bubble",
     )
 
     store = RunStore(work / "res" / "run.zarr", mode="r")

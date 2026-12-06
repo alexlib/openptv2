@@ -3,7 +3,7 @@
 Single resolution path shared by the GUI (``openptv2.gui.ptv``) and the batch
 pipeline (``openptv2.batch.pyptv_batch_plugins``). Resolution order:
 
-1. Built-in plugins shipped in this package (``BUILTIN_SEQUENCE_PLUGINS`` /
+1. Built-in plugins shipped in this package (``STAGES`` /
    ``BUILTIN_TRACKING_PLUGINS``).
 2. Third-party plugins registered via the ``openptv2.plugins`` entry-point
    group.
@@ -53,20 +53,27 @@ RETIRED_TRACKING_PLUGINS = frozenset({
     "unified", "unified_tracking", "holistic",
 })
 
-BUILTIN_SEQUENCE_PLUGINS = {
-    # "default" is the core algorithm wrapped in the plugin contract, so
-    # every caller (GUI, batch) can always go through the same code path
-    # instead of special-casing the string "default". Built-ins are tried
-    # first in resolve_plugin_module, so this can never be shadowed by an
-    # experiment-local plugins/default_sequence.py — deliberately.
-    "default": "openptv2.plugins.default_sequence",
-    "splitter_sequence": "openptv2.plugins.splitter_sequence",
-    "contour_sequence": "openptv2.plugins.contour_sequence",
-    "rembg_sequence": "openptv2.plugins.rembg_sequence",
-    "rembg_contour_sequence": "openptv2.plugins.rembg_contour_sequence",
-    "bubble_sequence": "openptv2.plugins.bubble_sequence",
-    "bubble": "openptv2.plugins.bubble_sequence",
-    "bubble_detection": "openptv2.plugins.bubble_sequence",
+# The detection and correspondence stages (docs/plans/2026-12-05-split-detection-correspondence.md).
+# Built-ins are tried first in resolve_plugin_module, so an experiment-local file can never shadow
+# them -- deliberately. The old combined "sequence" names are translated by
+# openptv2.config.parameter_models.OLD_SEQUENCE_NAMES.
+BUILTIN_DETECTION_PLUGINS = {
+    "default": "openptv2.plugins.default_detection",
+    "bubble": "openptv2.plugins.bubble_detection",
+    "contour": "openptv2.plugins.contour_detection",
+    "rembg": "openptv2.plugins.rembg_detection",
+    "rembg_contour": "openptv2.plugins.rembg_contour_detection",
+    "existing": "openptv2.plugins.existing_detection",
+}
+
+BUILTIN_CORRESPONDENCE_PLUGINS = {
+    "default": "openptv2.plugins.default_correspondence",
+}
+
+#: stage -> (the plugin class, its method, the built-ins)
+STAGES = {
+    "detection": ("Detection", "do_detection", BUILTIN_DETECTION_PLUGINS),
+    "correspondence": ("Correspondence", "do_correspondence", BUILTIN_CORRESPONDENCE_PLUGINS),
 }
 
 BUILTIN_TRACKING_PLUGINS = {
@@ -96,12 +103,7 @@ BUILTIN_TRACKING_PLUGINS = {
 }
 
 LEGACY_ALIASES = {
-    "ext_sequence_splitter": "splitter_sequence",
     "ext_tracker_splitter": "splitter_tracking",
-    "ext_sequence_contour": "contour_sequence",
-    "ext_sequence_rembg": "rembg_sequence",
-    "ext_sequence_rembg_contour": "rembg_contour_sequence",
-    "ext_sequence_bubble": "bubble_sequence",
     "fast": "priority_segment_3d",
     "fast_3d": "priority_segment_3d",
     "cython_3d": "cython_3d_tracking",
@@ -186,22 +188,94 @@ def resolve_plugin_module(
     )
 
 
-def run_sequence_plugin(name: str, exp: Any, plugins_dir: Path | None = None) -> None:
-    """Instantiate and run a sequence plugin's ``Sequence.do_sequence()``."""
+def run_stage_plugin(
+    stage: str, name: str, exp: Any, plugins_dir: Path | None = None, *, source: str = "library"
+) -> None:
+    """Instantiate and run a ``detection`` or ``correspondence`` plugin.
+
+    ``source`` names who started the run in the run log (``gui``, ``batch``, ``library``)."""
+    class_name, method_name, registry = STAGES[stage]
     if plugins_dir is None:
         plugins_dir = Path.cwd() / "plugins"
+    module = resolve_plugin_module(name, registry, plugins_dir)
+    plugin_cls = getattr(module, class_name, None)
+    if plugin_cls is None:
+        if hasattr(module, "Sequence"):
+            raise PluginError(_old_sequence_message(name))
+        raise PluginError(f"{stage.capitalize()} plugin {name!r} has no {class_name} class")
 
-    module = resolve_plugin_module(name, BUILTIN_SEQUENCE_PLUGINS, plugins_dir)
-    if not hasattr(module, "Sequence"):
-        raise PluginError(f"Sequence plugin {name!r} has no Sequence class")
+    from openptv2.pipeline import ptv as ptv_module
 
-    from openptv2.gui import ptv as ptv_module
+    with logged_stage(exp, stage, name, source) as run:
+        check_plugin_params(exp, plugin_cls, name)
+        _refuse_sequence_with_input_store(exp)
+        store = _existing_store(exp)
+        clear_stale_for_sequence(store, run)
+        if stage == "detection" and getattr(plugin_cls, "new_targets", True):
+            _clear_matching(exp, store, run)
+        elif stage == "correspondence":
+            check_inputs(exp, plugin_cls, stage)
+        plugin = _construct(plugin_cls, ptv_module, exp)
+        started, t0 = _now(), time.perf_counter()
+        getattr(plugin, method_name)()
+        _note_stage(run, stage, name, module, t0)
+        _record_plugin_run(exp, stage, name, name, module, started, t0)
+        _check_declared_outputs(exp, stage, name, plugin_cls)
 
-    plugin = module.Sequence(ptv=ptv_module, exp=exp)
-    started, t0 = _now(), time.perf_counter()
-    plugin.do_sequence()
-    _record_plugin_run(exp, "sequence", name, name, module, started, t0)
-    _check_declared_outputs(exp, "sequence", name, module.Sequence)
+
+def run_sequence(
+    exp: Any, detection: str | None = None, correspondence: str | None = None,
+    plugins_dir: Path | None = None, *, source: str = "library",
+) -> None:
+    """Detection, then correspondence: the methods given, else those the parameters select."""
+    if detection is None or correspondence is None:
+        from openptv2.config.parameter_models import stage_selection
+
+        try:
+            selected = stage_selection(_experiment_params(exp))
+        except ValueError as exc:
+            raise PluginError(f"{_yaml_name(exp)}: {exc}") from None
+        detection, correspondence = detection or selected[0], correspondence or selected[1]
+    if plugins_dir is None:
+        plugins_dir = Path.cwd() / "plugins"
+    names = {"detection": detection, "correspondence": correspondence}
+    for stage, name in names.items():  # a name that resolves to nothing runs nothing
+        resolve_plugin_module(name, STAGES[stage][2], plugins_dir)
+    with logged_stage(exp, names, source=source):  # one run in the log for both
+        for stage, name in names.items():
+            run_stage_plugin(stage, name, exp, plugins_dir, source=source)
+
+
+def _old_sequence_message(name: str) -> str:
+    from openptv2.config.parameter_models import detection_for_old_sequence
+
+    try:
+        detection_for_old_sequence(name, {})
+    except ValueError as exc:
+        return str(exc)
+    return f"{name!r} is an old combined sequence plugin; select detection {detection_for_old_sequence(name, {})!r}"
+
+
+def _clear_matching(exp: Any, store: Any, run: Any) -> None:
+    """New detections make the stored correspondences of the run's frames stale."""
+    frames = _run_frames(exp)
+    if store is None or not frames or not hasattr(store, "clear_matching"):
+        return
+    _note_cleared(run, store, store.clear_matching(frames))
+
+
+def check_inputs(exp: Any, plugin_cls: Any, stage: str) -> None:
+    """Stop a correspondence run whose store lacks targets for some of the run's frames."""
+    if "targets" not in declared_inputs(plugin_cls, stage):
+        return
+    from openptv2.pipeline.ptv import require_targets
+
+    frames, store = _run_frames(exp), _existing_store(exp)
+    if not frames or store is None or not hasattr(store, "has_targets"):
+        return
+    num_cams = int(_experiment_params(exp).get("ptv", {}).get("num_cams") or 0) or len(store.target_cameras())
+    if num_cams:
+        require_targets(store, list(frames), num_cams)
 
 
 # The three kept trackers and the module that runs each (docs/trackers.md).
@@ -224,18 +298,13 @@ def _maybe_align_store_4cam(exp: Any, setup: Any) -> None:
     """Align partial-camera (3-cam) points onto the 4-camera gauge before the tracker runs (opt-in:
     ``track.align_4cam``). The aligned positions are stored beside the measured ones, which stay as they were;
     with the option off, aligned positions left by an earlier run are removed so the run uses the measured ones."""
-    store = getattr(exp, "_store", None)
+    try:
+        store = _existing_store(exp)  # the YAML's store, not one guessed from the working folder
+    except Exception as exc:
+        _log.warning("align_4cam: cannot open the run store: %s", exc)
+        return
     if store is None:
-        zarr_path = Path("res") / "run.zarr"
-        if not zarr_path.exists():
-            return
-        try:
-            from openptv2.storage import RunStore
-
-            store = RunStore(zarr_path, mode="a")
-        except Exception as exc:
-            _log.warning("align_4cam: cannot open %s: %s", zarr_path, exc)
-            return
+        return
     if not hasattr(store, "clear_aligned_positions"):
         return
     if not getattr(setup, "align_4cam", False):
@@ -268,12 +337,15 @@ def _maybe_align_store_4cam(exp: Any, setup: Any) -> None:
         _log.warning("align_4cam failed, the run uses the measured positions: %s", exc)
 
 
-def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) -> None:
+def run_tracking_plugin(
+    name: str, exp: Any, plugins_dir: Path | None = None, *, source: str = "library"
+) -> None:
     """Run the tracker for this experiment.
 
     ``name`` is "default" (the YAML decides: ``track.tracker``, default ``two_phase``), one of
     ``two_phase`` / ``trackcorr`` / ``fast_3d``, an old tracker name (translated, with a
-    warning), or the name of a custom plugin. See ``openptv2.tracking_setup``.
+    warning), or the name of a custom plugin. See ``openptv2.tracking_setup``. ``source``: as for
+    ``run_stage_plugin``.
     """
     from openptv2.tracking_setup import resolve_tracking_setup
 
@@ -296,16 +368,134 @@ def run_tracking_plugin(name: str, exp: Any, plugins_dir: Path | None = None) ->
     if not hasattr(module, "Tracking"):
         raise PluginError(f"Tracking plugin {name!r} has no Tracking class")
 
-    _maybe_align_store_4cam(exp, setup)
+    from openptv2.pipeline import ptv as ptv_module
 
-    from openptv2.gui import ptv as ptv_module
-
-    plugin = module.Tracking(ptv=ptv_module, exp=exp)
-    started, t0 = _now(), time.perf_counter()
-    plugin.do_tracking()
     ran = name if setup.custom else setup.tracker
-    _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
-    _check_declared_outputs(exp, "tracking", ran, module.Tracking)
+    with logged_stage(exp, "tracking", ran, source) as run:
+        check_plugin_params(exp, module.Tracking, ran, tracking=True)
+        seeded = _seed_from_input_store(exp)
+        if "correspondences" in declared_inputs(module.Tracking, "tracking"):
+            check_correspondences(exp, seeded)
+        _clear_own_linkage(exp, module.Tracking, run)
+        _maybe_align_store_4cam(exp, setup)
+        plugin = _construct(module.Tracking, ptv_module, exp)
+        started, t0 = _now(), time.perf_counter()
+        plugin.do_tracking()
+        _note_stage(run, "tracking", ran, module, t0, requested=name)
+        _record_plugin_run(exp, "tracking", ran, name, module, started, t0)
+        _check_declared_outputs(exp, "tracking", ran, module.Tracking)
+
+
+def _yaml_name(exp: Any) -> str:
+    path = _yaml_of(exp)
+    return path.name if path is not None else "the YAML"
+
+
+def check_plugin_params(exp: Any, plugin_cls: Any, name: str, *, tracking: bool = False) -> None:
+    """Refuse to run a plugin whose YAML options break its declared ``Params`` (bounds, types,
+    choices), with a message naming the YAML, each key and the problem. Trackers are also checked
+    against the search box every tracker uses (``TrackingLimits``)."""
+    from openptv2.plugins.params import check_section, params_model, params_section
+
+    params = _experiment_params(exp)
+    section = params_section(plugin_cls, name)
+    found = check_section(params_model(plugin_cls, name), params.get(section), section)
+    if tracking:
+        from openptv2.tracking_setup import TrackingLimits
+
+        found = check_section(TrackingLimits, params.get("track"), "track") + found
+    if found:
+        raise PluginError(f"{_yaml_name(exp)}: " + "; ".join(dict.fromkeys(found)))
+
+
+def stage_methods(stage: str, plugins_dir: Path | str | None = None) -> dict:
+    """The ``detection`` or ``correspondence`` methods to offer, name ->
+    :class:`~openptv2.plugins.params.Method`: the standard one first, the other built-ins, then the
+    plugins installed as packages and those in the experiment's ``plugins/`` folder. A plugin that
+    fails to import is left out with a warning."""
+    from openptv2.plugins.params import method
+
+    class_name, _, registry = STAGES[stage]
+    found = {}
+    for name, module_path in registry.items():
+        try:
+            found[name] = method(name, getattr(importlib.import_module(module_path), class_name))
+        except Exception as exc:  # an optional dependency missing must not hide the others
+            _warn_unloadable(f"{name!r}", exc)
+    for name, obj in _scan_plugins(plugins_dir):
+        if stage in plugin_stages(obj) and name not in found:
+            cls = getattr(obj, class_name)
+            found[name] = method(name, cls, label=getattr(cls, "label", None) or f"{name} (plugin)")
+    return found
+
+
+def tracking_methods(plugins_dir: Path | str | None = None) -> dict:
+    """The trackers to offer, name -> :class:`~openptv2.plugins.params.Method`: the three kept
+    trackers (docs/trackers.md), then the plugins installed as packages and those in the
+    experiment's ``plugins/`` folder."""
+    from openptv2.plugins.params import method
+    from openptv2.tracking_setup import TRACKER_DESCRIPTIONS, TRACKER_LABELS
+
+    found = {
+        name: method(name, importlib.import_module(path).Tracking,
+                     label=TRACKER_LABELS[name], description=TRACKER_DESCRIPTIONS[name])
+        for name, path in TRACKER_MODULES.items()
+    }
+    for name, obj in _scan_plugins(plugins_dir):
+        if "tracking" in plugin_stages(obj) and name not in found and name != "default":
+            found[name] = method(name, obj.Tracking, label=getattr(obj.Tracking, "label", None) or f"{name} (plugin)")
+    return found
+
+
+def logged_stage(exp: Any, stage: str | dict, plugin: str = "", source: str = "library") -> Any:
+    """Log this stage (or the stages of a ``{stage: plugin}`` mapping) as a run in the experiment's run_log.jsonl, or join the run
+    already being logged (a batch run). A context manager yielding the run, or
+    None for a run that follows no YAML file (a script's in-memory experiment):
+    there is nothing to tie it to, so it isn't logged."""
+    from contextlib import nullcontext
+
+    from openptv2.pipeline.ptv import run_store_root
+    from openptv2.pipeline.run_log import current_run, logged_run
+
+    stages = dict(stage) if isinstance(stage, dict) else {stage: plugin}
+    root = Path(run_store_root(exp))
+    if not root.is_file() and current_run() is None:
+        return nullcontext(None)
+    try:
+        frames = _run_frames(exp)
+    except Exception:  # an experiment without readable frame numbers
+        frames = None
+    try:
+        from openptv2.storage.run_store import store_target
+
+        store: Path | None = store_target(root)
+    except Exception:  # an ambiguous folder: the run itself says so
+        store = None
+    return logged_run(
+        root if root.is_file() else None,
+        source=source,
+        steps=list(stages),
+        params=_experiment_params(exp),
+        folder=root.parent if root.is_file() else root,
+        frames=(frames.start, frames.stop - 1) if frames else None,
+        plugins=stages,
+        store=store,
+    )
+
+
+def _note_stage(run: Any, stage: str, plugin: str, module: Any, t0: float, requested: str | None = None) -> None:
+    """What actually ran, for the run log's closing line."""
+    if run is None:
+        return
+    note = {
+        "stage": stage,
+        "plugin": plugin,
+        "module": getattr(module, "__name__", str(module)),
+        "duration_s": round(time.perf_counter() - t0, 3),
+    }
+    if requested is not None and requested != plugin:
+        note["requested"] = requested
+    run.stages.append(note)
 
 
 def _existing_store(exp: Any) -> Any:
@@ -313,10 +503,10 @@ def _existing_store(exp: Any) -> Any:
     store = getattr(exp, "_store", None)
     if store is not None:
         return store
-    from openptv2.gui.ptv import _resolve_exp_path
+    from openptv2.pipeline.ptv import run_store_root
     from openptv2.storage import RunStore, find_existing_store
 
-    path = find_existing_store(_resolve_exp_path(exp))
+    path = find_existing_store(run_store_root(exp))
     return RunStore(path, mode="a") if path is not None else None
 
 
@@ -324,9 +514,183 @@ def _existing_store(exp: Any) -> Any:
 #: run, unless its class declares ``writes`` (checked on test_cavity_small with
 #: the default sequence and the three kept trackers).
 DEFAULT_WRITES = {
-    "sequence": ("correspondences", "targets"),
+    "detection": ("targets",),
+    "correspondence": ("correspondences",),
     "tracking": ("linkage",),
 }
+
+
+#: What a plugin of each stage reads from the run store, unless its class
+#: declares ``reads``: a tracker's correspondences must be there for every
+#: frame of the run (decision 6); ``reads = ()`` opts out.
+DEFAULT_READS = {
+    "detection": (),
+    "correspondence": ("targets",),
+    "tracking": ("correspondences",),
+}
+
+
+def declared_inputs(plugin_cls: Any, stage: str) -> tuple[str, ...]:
+    """What a plugin class reads from the run store: its ``reads`` attribute,
+    else the stage's default (``DEFAULT_READS``)."""
+    reads = getattr(plugin_cls, "reads", None)
+    return tuple(reads) if reads is not None else DEFAULT_READS[stage]
+
+
+def _note_cleared(run: Any, store: Any, cleared: list[str]) -> None:
+    if not cleared:
+        return
+    print(f"Cleared results made stale by this run in {store.store_path}: {', '.join(cleared)}")
+    if run is not None:
+        run.stages.append({"stage": "clear_stale", "store": str(store.store_path), "cleared": cleared})
+
+
+def clear_stale_for_sequence(store: Any, run: Any = None) -> list[str]:
+    """Before a sequence run: remove the store's tracking results (decision 13),
+    once per run -- a parallel run's parent clears before its workers start,
+    and the workers, joining its run, don't clear what the others wrote."""
+    if store is None or not hasattr(store, "clear_tracking_results"):
+        return []
+    key = str(Path(store.store_path).resolve())
+    if run is not None and key in run.cleared:
+        return []
+    cleared: list[str] = store.clear_tracking_results()
+    if run is not None:
+        run.cleared.add(key)
+    _note_cleared(run, store, cleared)
+    return cleared
+
+
+def _clear_own_linkage(exp: Any, plugin_cls: Any, run: Any) -> None:
+    """Before a tracking run: remove the linkage the tracker writes (decision
+    13), so the frames it doesn't reach this time keep no links of an earlier,
+    longer run. Other trackers' linkage stays."""
+    store = _existing_store(exp)
+    if store is None or not hasattr(store, "linkage_names"):
+        return
+    names = [
+        "ptv_is" if out == "linkage" else out.split(":", 1)[1]
+        for out in declared_outputs(plugin_cls, "tracking")
+        if out == "linkage" or out.startswith("linkage:")
+    ]
+    present = set(store.linkage_names())
+    cleared = []
+    for name in names:
+        if name in present:
+            store.clear_linkage(name)
+            cleared.append(f"linkage/{name}")
+    _note_cleared(run, store, cleared)
+
+
+class MissingCorrespondencesError(PluginError):
+    """A tracking run's store lacks the correspondences of frames it would track."""
+
+
+def _yaml_of(exp: Any) -> Path | None:
+    from openptv2.pipeline.ptv import run_store_root
+
+    root = Path(run_store_root(exp))
+    return root if root.is_file() else None
+
+
+def _frame_ranges(frames: list[int]) -> str:
+    parts, start = [], None
+    for i, f in enumerate(frames):
+        if start is None:
+            start = f
+        if i + 1 == len(frames) or frames[i + 1] != f + 1:
+            parts.append(str(start) if start == f else f"{start}-{f}")
+            start = None
+    return ", ".join(parts)
+
+
+def _refuse_sequence_with_input_store(exp: Any) -> None:
+    """A YAML with ``input.store`` tracks another store's sequence results; its
+    own sequence run would be replaced by them at the next tracking run."""
+    yaml_path = _yaml_of(exp)
+    if yaml_path is None:
+        return
+    from openptv2.storage.run_store import input_store
+
+    source = input_store(yaml_path)
+    if source is not None:
+        raise PluginError(
+            f"{yaml_path.name} reads its sequence results from input.store {source}; run the sequence "
+            "step with the YAML whose output.store that is, and only tracking with this one "
+            "(batch: --mode tracking)"
+        )
+
+
+def _seed_from_input_store(exp: Any) -> dict | None:
+    """For a YAML with ``input.store``: copy that store's sequence results into
+    this run's store (replacing it), so every tracking run starts from the same
+    correspondences and the input store is never written. None otherwise."""
+    yaml_path = _yaml_of(exp)
+    if yaml_path is None:
+        return None
+    from openptv2.storage.run_store import input_store, seed_store, store_target
+
+    source = input_store(yaml_path)
+    if source is None:
+        return None
+    if not source.is_dir():
+        raise MissingCorrespondencesError(
+            f"input.store {source} of {yaml_path.name} does not exist; run the sequence step with "
+            "the YAML that writes it first"
+        )
+    _check_store_frames(source, exp, f"run the sequence step with the YAML that writes {source.name} first")
+    target = store_target(yaml_path)
+    seeded = seed_store(source, target)
+    print(f"Copied the sequence results of {source} into {target}")
+    from openptv2.pipeline.run_log import current_run
+
+    run = current_run()
+    if run is not None:
+        run.stages.append({"stage": "copy_input_store", "from": str(source), "to": str(target)})
+    return seeded
+
+
+def _check_store_frames(store_path: Path, exp: Any, hint: str) -> None:
+    from openptv2.storage import RunStore
+
+    frames = _run_frames(exp)
+    if not frames:
+        return
+    store = RunStore(store_path, mode="r")
+    missing = [f for f in frames if not store.has_correspondences(f)]
+    if missing:
+        raise MissingCorrespondencesError(
+            f"store {store_path} has no correspondences for frames {_frame_ranges(missing)}; {hint}"
+        )
+
+
+def check_correspondences(exp: Any, seeded: dict | None = None) -> None:
+    """Stop a tracking run whose store has no correspondences for some of the
+    run's frames (decision 6): tracking an empty store would only log nothing."""
+    try:
+        frames = _run_frames(exp)
+    except Exception:  # an experiment without readable frame numbers: the tracker says
+        return
+    if not frames:
+        return
+    store = _existing_store(exp)
+    yaml_path = _yaml_of(exp)
+    name = yaml_path.name if yaml_path is not None else "this experiment"
+    hint = f"run the sequence step with {name} first"
+    if store is None:
+        from openptv2.pipeline.ptv import run_store_root
+        from openptv2.storage.run_store import store_target
+
+        raise MissingCorrespondencesError(
+            f"store {store_target(run_store_root(exp))} does not exist; {hint}"
+        )
+    if not hasattr(store, "has_correspondences"):
+        return
+    missing = [f for f in frames if not store.has_correspondences(f)]
+    if missing:
+        raise MissingCorrespondencesError(
+            f"store {store.store_path} has no correspondences for frames {_frame_ranges(missing)}; {hint}"
+        )
 
 
 def declared_outputs(plugin_cls: Any, stage: str) -> tuple[str, ...]:
@@ -454,14 +818,45 @@ def _record_plugin_run(
         if yaml_path is not None and Path(yaml_path).is_file():
             import hashlib
 
-            record["yaml"] = str(yaml_path)
+            from openptv2.pipeline.run_log import yaml_from_store
+
+            record["yaml"] = str(Path(yaml_path).resolve())
             record["yaml_sha256"] = hashlib.sha256(Path(yaml_path).read_bytes()).hexdigest()
+            store_path = getattr(store, "store_path", None)
+            if store_path is not None:
+                record["yaml_from_store"] = yaml_from_store(yaml_path, store_path)
+            seeded = store.meta.get("seeded_from") if stage == "tracking" else None
+            if seeded:
+                record["input_store"] = seeded.get("store")
         frames = _run_frames(exp)
         if frames:
             record["frames"] = [frames.start, frames.stop - 1]
+        from openptv2.pipeline.run_log import current_run
+
+        run = current_run()
+        if run is not None:  # the run log's id, and the same input hashes
+            record["run_id"] = run.run_id
+            record["inputs"] = run.inputs
         record_run(record)
     except Exception as exc:
         _log.warning("could not record the %s run of plugin %r in the run store: %s", stage, plugin, exc)
+
+
+def _construct(plugin_cls: Any, engine: Any, exp: Any) -> Any:
+    """Build a plugin with the run engine and the experiment. ADR-002 names the
+    engine argument ``pipeline``, older plugins ``ptv``, and some take other
+    settings first (``Cython3DTracker(v_max=..., ptv=..., exp=...)``): pass the
+    engine by the name the constructor uses, else both arguments by position."""
+    import inspect
+
+    try:
+        params = inspect.signature(plugin_cls).parameters
+    except (TypeError, ValueError):  # no signature to read: the contract's order
+        return plugin_cls(engine, exp)
+    for name in ("pipeline", "ptv"):
+        if name in params:
+            return plugin_cls(**{name: engine, "exp": exp})
+    return plugin_cls(engine, exp)
 
 
 def _entry_points() -> list[Any]:
@@ -472,17 +867,21 @@ def _entry_points() -> list[Any]:
 
 
 def plugin_stages(obj: Any) -> set[str]:
-    """The stages a plugin module implements, by the plugin contract
-    (``openptv2.plugins.base``): a ``Sequence`` class with ``do_sequence``,
-    a ``Tracking`` class with ``do_tracking``."""
+    """The stages a plugin module implements, by the plugin contract (``openptv2.plugins.base``):
+    ``Detection.do_detection``, ``Correspondence.do_correspondence``, ``Tracking.do_tracking``."""
     stages = set()
-    seq = getattr(obj, "Sequence", None)
-    if isinstance(seq, type) and callable(getattr(seq, "do_sequence", None)):
-        stages.add("sequence")
-    trk = getattr(obj, "Tracking", None)
-    if isinstance(trk, type) and callable(getattr(trk, "do_tracking", None)):
-        stages.add("tracking")
+    for stage, class_name in (("detection", "Detection"), ("correspondence", "Correspondence"),
+                              ("tracking", "Tracking")):
+        cls = getattr(obj, class_name, None)
+        if isinstance(cls, type) and callable(getattr(cls, f"do_{stage}", None)):
+            stages.add(stage)
     return stages
+
+
+def is_old_sequence(obj: Any) -> bool:
+    """A plugin of the old combined contract (a ``Sequence`` class and none of the new stages)."""
+    cls = getattr(obj, "Sequence", None)
+    return isinstance(cls, type) and not plugin_stages(obj) & {"detection", "correspondence"}
 
 
 def _inspect_local(file_path: Path) -> ModuleType:
@@ -539,18 +938,6 @@ def _scan_plugins(plugins_dir: Path | str | None) -> list[tuple[str, Any]]:
     return found
 
 
-def custom_tracking_plugins(plugins_dir: Path | str | None = None) -> dict[str, str]:
-    """The tracking plugins beyond the kept trackers (entry points and the
-    experiment-local ``plugins/`` folder), name -> the first line of their
-    ``Tracking`` class docstring ("" if none), sorted by name."""
-    found = {}
-    for name, obj in _scan_plugins(plugins_dir):
-        if "tracking" in plugin_stages(obj) and name not in TRACKER_MODULES and name != "default":
-            doc = (obj.Tracking.__doc__ or "").strip()
-            found[name] = doc.splitlines()[0].strip() if doc else ""
-    return dict(sorted(found.items()))
-
-
 def discover_available_plugins(plugins_dir: Path | str | None = None) -> dict:
     """Return the ``plugins:`` YAML section shape: built-ins, plugins installed
     as packages (entry points), and the plugins in an experiment-local
@@ -558,23 +945,22 @@ def discover_available_plugins(plugins_dir: Path | str | None = None) -> dict:
 
     Each entry point and local file is imported and offered for the stages it
     implements (:func:`plugin_stages`), whatever its name; a file that is no
-    plugin (a helper module) is left out, and one that fails to import is left
-    out with a warning naming it and the error.
+    plugin (a helper module) is left out, one that fails to import is left out
+    with a warning, and so is an old combined ``Sequence`` plugin.
     """
-    available_sequence = set(BUILTIN_SEQUENCE_PLUGINS)
+    import warnings
+
+    available = {stage: set(registry) for stage, (_, _, registry) in STAGES.items()}
     # "default" = the YAML's `track.tracker`; then the three kept trackers; then custom plugins.
-    available_tracking = {"default", *TRACKER_MODULES}
+    available["tracking"] = {"default", *TRACKER_MODULES}
 
     for name, obj in _scan_plugins(plugins_dir):
-        stages = plugin_stages(obj)
-        if "sequence" in stages:
-            available_sequence.add(name)
-        if "tracking" in stages:
-            available_tracking.add(name)
+        if is_old_sequence(obj):
+            warnings.warn(_old_sequence_message(name), RuntimeWarning, stacklevel=2)
+        for stage in plugin_stages(obj):
+            available[stage].add(name)
 
     return {
-        "available_tracking": sorted(available_tracking),
-        "available_sequence": sorted(available_sequence),
-        "selected_tracking": "default",
-        "selected_sequence": "default",
+        **{f"available_{stage}": sorted(names) for stage, names in available.items()},
+        **{f"selected_{stage}": "default" for stage in available},
     }

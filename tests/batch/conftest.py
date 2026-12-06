@@ -53,13 +53,29 @@ from tests._support import find_test_data_root
 TEST_DATA_ROOT = find_test_data_root(Path(__file__))
 
 
+# Run outputs and litter that a session copy leaves behind.
+_RUN_OUTPUTS = ("res", "run.zarr", "run_log.jsonl", "tmp*.txt")
+
+
+def _session_copy(tmp_path_factory, name: str) -> Path:
+    """A writable copy of a checked-in dataset, shared by the session: a batch
+    run writes its command-line values into the YAML (docs/plans/
+    2026-12-04-yaml-source-of-truth.md, decision 6), which must never touch
+    the committed files."""
+    import shutil
+
+    src = TEST_DATA_ROOT / name
+    if not src.exists():
+        pytest.skip(f"Test data directory {src} not found")
+    dst = tmp_path_factory.mktemp("data") / name
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*_RUN_OUTPUTS))
+    return dst
+
+
 @pytest.fixture(scope="session")
-def test_data_dir():
-    """Fixture to set up test data directory"""
-    test_dir = TEST_DATA_ROOT / "test_cavity"
-    if not test_dir.exists():
-        pytest.skip(f"Test data directory {test_dir} not found")
-    return test_dir
+def test_data_dir(tmp_path_factory):
+    """The cavity dataset (a session-wide writable copy)."""
+    return _session_copy(tmp_path_factory, "test_cavity")
 
 
 @pytest.fixture(scope="session")
@@ -88,12 +104,9 @@ def cavity_workdir(test_data_dir, tmp_path):
 
 
 @pytest.fixture(scope="session")
-def small_dir():
-    """Path to the test_cavity_small dataset."""
-    d = TEST_DATA_ROOT / "test_cavity_small"
-    if not d.exists():
-        pytest.skip(f"test_cavity_small not found at {d}")
-    return d
+def small_dir(tmp_path_factory):
+    """The test_cavity_small dataset (a session-wide writable copy)."""
+    return _session_copy(tmp_path_factory, "test_cavity_small")
 
 
 @pytest.fixture(scope="session")

@@ -8,62 +8,19 @@ and experiment configuration for PyPTV.
 import shutil
 from pathlib import Path
 
-try:
-    from traits.api import HasTraits, Instance, List, Str
-except ModuleNotFoundError:
-    # Traits is optional for the headless runtime. Batch/YAML workflows only need
-    # these classes as lightweight containers, so provide a tiny fallback when
-    # the GUI stack is not installed.
-    class _TraitField:
-        def __init__(self, *, default=None, factory=None):
-            self.default = default
-            self.factory = factory
-            self.name = ""
-
-        def __set_name__(self, owner, name):
-            self.name = name
-
-        def __get__(self, instance, owner):
-            if instance is None:
-                return self
-            if self.name not in instance.__dict__:
-                if self.factory is not None:
-                    instance.__dict__[self.name] = self.factory()
-                else:
-                    instance.__dict__[self.name] = self.default
-            return instance.__dict__[self.name]
-
-        def __set__(self, instance, value):
-            instance.__dict__[self.name] = value
-
-    class HasTraits:
-        def __init__(self, **traits):
-            for name, value in traits.items():
-                setattr(self, name, value)
-
-    def Instance(_klass):
-        return _TraitField()
-
-    def List(_item_trait=None):
-        return _TraitField(factory=list)
-
-    def Str(default=""):
-        return _TraitField(default=default)
-
-
 from .parameter_manager import ParameterManager
 
 
-class Paramset(HasTraits):
+class Paramset:
     """A parameter set identified by name and YAML file path.
 
     This is intentionally thin — no copy of parameters lives here.
     The authoritative parameters for any run live in its YAML file;
     the active run's parameters live in Experiment.pm.
-    """
 
-    name = Str()
-    yaml_path = Path()
+    Toolkit-free: the GUI's traits version (``openptv2.gui.experiment``)
+    subclasses it and declares the same fields as traits.
+    """
 
     def __init__(self, name: str, yaml_path: Path, **traits):
         super().__init__(**traits)
@@ -71,18 +28,32 @@ class Paramset(HasTraits):
         self.yaml_path = yaml_path
 
 
-class Experiment(HasTraits):
+class YamlChangedOnDiskError(RuntimeError):
+    """The YAML changed on disk since it was loaded, and there is no one to ask
+    whether to overwrite it (``Experiment.on_yaml_changed``)."""
+
+
+class Experiment:
     """
     The Experiment class manages parameter sets and experiment configuration.
 
     This is the main model class that owns all experiment data and parameters.
     It delegates parameter management to ParameterManager while handling
     the organization of multiple parameter sets.
+
+    Toolkit-free (no traits): batch and the library use it as it is; the GUI's
+    traits version (``openptv2.gui.experiment``) subclasses it, declares
+    ``active_params``, ``paramsets`` and ``pm`` as traits, and sets
+    ``_paramset_cls`` so that the parameter sets it creates are traits too.
     """
 
-    active_params = Instance(Paramset)
-    paramsets = List(Instance(Paramset))
-    pm = Instance(ParameterManager)
+    _paramset_cls: type = Paramset
+
+    #: Asked when the active YAML changed on disk since it was loaded and is
+    #: about to be saved: ``on_yaml_changed(path)`` returns ``"overwrite"``,
+    #: ``"reload"`` (drop the unsaved values, take the file's) or ``"cancel"``.
+    #: The GUI sets it to a dialog; None (a script): the save is refused.
+    on_yaml_changed = None
 
     def __init__(self, pm: ParameterManager = None, **traits):
         super().__init__(**traits)
@@ -92,7 +63,7 @@ class Experiment(HasTraits):
         # If pm has a loaded YAML path, add it as a paramset and set active
         yaml_path = getattr(self.pm, "yaml_path", None)
         if yaml_path is not None:
-            paramset = Paramset(name=yaml_path.stem, yaml_path=yaml_path)
+            paramset = self._paramset_cls(name=yaml_path.stem, yaml_path=yaml_path)
             self.paramsets.append(paramset)
             self.active_params = paramset
         else:
@@ -112,15 +83,38 @@ class Experiment(HasTraits):
                 f"Failed to load parameters from {self.active_params.yaml_path}: {e}"
             )
 
-    def save_active(self):
-        """Save experiment.pm to the active paramset's YAML file (or override path)."""
+    def save_active(self) -> bool:
+        """Save experiment.pm to the active paramset's YAML file (or override path).
+
+        If that file changed on disk since it was loaded (a batch run wrote its
+        overrides into it), it is not silently overwritten
+        (docs/plans/2026-12-04-yaml-source-of-truth.md, decision 12):
+        ``on_yaml_changed`` decides, and without it YamlChangedOnDiskError is
+        raised. Returns True when memory and file now agree by this save, False
+        when nothing was saved (reloaded instead, or cancelled).
+        """
         path = self._override_save_path or (
             self.active_params.yaml_path if self.active_params else None
         )
         if path is None:
-            return
+            return False
+        if self.pm.yaml_path_is(path) and self.pm.changed_on_disk():
+            if self.on_yaml_changed is None:
+                raise YamlChangedOnDiskError(
+                    f"{Path(path).name} changed on disk since it was loaded; reload it, "
+                    "or save to another file, instead of overwriting that change"
+                )
+            choice = self.on_yaml_changed(Path(path))
+            if choice == "reload":
+                self.pm.from_yaml(path)
+                print(f"Parameters reloaded from {path}")
+                return False
+            if choice != "overwrite":
+                print(f"Not saved: {path} changed on disk")
+                return False
         self.pm.to_yaml(path)
         print(f"Parameters saved to {path}")
+        return True
 
     def getParamsetIdx(self, paramset):
         """Get the index of a parameter set"""
@@ -144,7 +138,7 @@ class Experiment(HasTraits):
         #         print(f"Warning: Neither YAML file {yaml_path} nor legacy directory {legacy_dir} exists")
 
         # Create a simplified Paramset with just name and YAML path
-        paramset = Paramset(name=name, yaml_path=yaml_path)
+        paramset = self._paramset_cls(name=name, yaml_path=yaml_path)
         self.paramsets.append(paramset)
         return paramset
 

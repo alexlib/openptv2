@@ -1,4 +1,4 @@
-"""Bubble detection sequence plugin for faint glare-points and bubbles (e.g. HFSB).
+"""Bubble detection plugin for faint glare-points and bubbles (e.g. HFSB).
 
 Replaces standard global-threshold connected-components target recognition with
 locally-adaptive z-score contrast scoring (against sliding-window local mean/std)
@@ -10,7 +10,7 @@ reflections rather than solid Gaussian blobs.
 
 Configured via the optional `bubble_detection:` block in parameters_*.yaml:
     plugins:
-      selected_sequence: bubble_sequence
+      selected_detection: bubble
     bubble_detection:
       win: 25           # local background window in pixels (default 25)
       z_thresh: 7.0     # local-sigma cutoff above background (default 7.0)
@@ -41,6 +41,8 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from pydantic import BaseModel, Field
+from pydantic.json_schema import JsonDict
 
 from openptv2.algorithms.bubble_background import (
     estimate_background,
@@ -48,23 +50,52 @@ from openptv2.algorithms.bubble_background import (
 )
 from openptv2.algorithms.bubble_detection import detect_bubbles_fast
 from openptv2.algorithms.tracking_frame_buf import Target, TargetArray
-from openptv2.correspondences import MatchedCoords, correspondences
 from openptv2.image_processing import preprocess_image
-from openptv2.orientation import point_positions
+
+_FIND: JsonDict = {"group": "Detection"}
+_SIZE: JsonDict = {"group": "Detection", "row": "size"}
 
 
-class Sequence:
-    """Sequence plugin that uses local z-score bubble detection and glare-merging.
+class BubbleParams(BaseModel):
+    """The ``bubble_detection:`` section (the ``background:`` section stays YAML-only)."""
+
+    win: int = Field(25, ge=3, title="Background window [px]", json_schema_extra=_FIND,
+                     description="Side of the window the local background mean and spread are taken over.")
+    z_thresh: float = Field(7.0, gt=0, title="Contrast threshold [local sigma]", json_schema_extra=_FIND,
+                            description="A pixel is part of a bubble when it is this many local standard "
+                                        "deviations above the local background.")
+    merge_radius: int = Field(4, ge=0, title="Glare merge radius [px]", json_schema_extra=_FIND,
+                              description="Glare spots closer than this are merged into one bubble.")
+    nnmin: int = Field(1, ge=1, title="Smallest blob [px]", json_schema_extra=_SIZE,
+                       description="Blobs with fewer pixels are dropped.")
+    nnmax: int = Field(5000, ge=1, title="Largest blob [px]", json_schema_extra=_SIZE,
+                       description="Blobs with more pixels are dropped.")
+    lowpass_dim: int = Field(1, ge=1, title="Low-pass box [px] (1 = off)", json_schema_extra=_FIND,
+                             description="Box filter before detection; 3 suppresses single-pixel sensor noise "
+                                         "and steadies the centres of small bubbles.")
+    filter_hp: int = Field(0, ge=0, title="High-pass mode", json_schema_extra=_FIND,
+                           description="High-pass mode of the image preprocessing (0 = default).")
+
+
+class Detection:
+    """Detection plugin that uses local z-score bubble detection and glare-merging.
 
     Connection to the ptv module is given via ``self.ptv`` and connection to
     the active experiment via ``self.exp``, both injected by the loader.
     """
 
+    label = "Bubbles: local-contrast detection, glare spots merged"
+    description = ("For faint bubbles and glare points (helium-filled soap bubbles at large distance): finds "
+                   "pixels well above their local background and merges the glare spots "
+                   "of each bubble.")
+    params_section = "bubble_detection"
+    Params = BubbleParams
+
     def __init__(self, ptv: Any = None, exp: Any = None) -> None:
         self.ptv = ptv
         self.exp = exp
 
-    def do_sequence(self) -> None:
+    def do_detection(self) -> None:
         if self.exp is None or self.ptv is None:
             raise ValueError("No experiment or ptv module provided")
 
@@ -121,12 +152,9 @@ class Sequence:
         first_frame = spar.get_first()
         last_frame = spar.get_last()
         img_base_names = [spar.get_img_base_name(i) for i in range(num_cams)]
-        short_file_bases = self.exp.target_filenames
-        self.ptv._ensure_target_output_writable(short_file_bases)
-        store = self.ptv._open_run_store(self.exp)
 
         print(
-            f"BubbleSequence: frames {first_frame}..{last_frame} across {num_cams} camera(s) "
+            f"BubbleDetection: frames {first_frame}..{last_frame} across {num_cams} camera(s) "
             f"(win={win}, z_thresh={z_thresh:g}, merge_radius={merge_radius})"
         )
 
@@ -136,95 +164,27 @@ class Sequence:
             bg_std_factor, bg_polarity, bg_recompute,
         )
 
-        for frame in range(first_frame, last_frame + 1):
-            frame_images = self.ptv.read_frame_images(
-                pm, img_base_names, num_cams, frame
-            )
+        def find(stage: Any, _frame: int, frame_images: list) -> list:
             if backgrounds is not None:
                 frame_images = [
-                    np.clip(
-                        subtract_background(img, backgrounds[i_cam], bg_polarity),
-                        0.0, 255.0,
-                    ).astype(np.uint8)
+                    np.clip(subtract_background(img, backgrounds[i_cam], bg_polarity), 0.0, 255.0).astype(np.uint8)
                     for i_cam, img in enumerate(frame_images)
                 ]
-            detections = []
-            corrected = []
-            for i_cam in range(num_cams):
-                img = frame_images[i_cam]
+            found = []
+            for img in frame_images:
                 hp = np.asarray(
-                    preprocess_image(
-                        img, filter_hp=filter_hp, cpar=cpar, lowpass_dim=lowpass_dim
-                    )
+                    preprocess_image(img, filter_hp=filter_hp, cpar=cpar, lowpass_dim=lowpass_dim)
                 ).astype(np.float64)
-
                 xs, ys, npix = detect_bubbles_fast(
-                    hp,
-                    win=win,
-                    z_thresh=z_thresh,
-                    merge_radius=merge_radius,
-                    nnmin=nnmin,
-                    nnmax=nnmax,
-                )
-                n_det = len(xs)
-                targs = TargetArray(n_det)
-                for i in range(n_det):
-                    targs[i] = Target(
-                        pnr=i,
-                        x=float(xs[i]),
-                        y=float(ys[i]),
-                        n=int(npix[i]),
-                        nx=1,
-                        ny=1,
-                        sumg=int(npix[i]),
-                        tnr=-1,
-                    )
+                    hp, win=win, z_thresh=z_thresh, merge_radius=merge_radius, nnmin=nnmin, nnmax=nnmax)
+                targs = TargetArray(len(xs))
+                for i in range(len(xs)):
+                    targs[i] = Target(pnr=i, x=float(xs[i]), y=float(ys[i]), n=int(npix[i]), nx=1, ny=1,
+                                      sumg=int(npix[i]), tnr=-1)
+                found.append(targs)
+            return found
 
-                if n_det > 0:
-                    targs.sort_y()
-
-                detections.append(targs)
-                matched_coords = MatchedCoords(targs, cpar, cals[i_cam])
-                corrected.append(matched_coords)
-
-            sorted_pos, sorted_corresp, _ = correspondences(
-                detections, corrected, cals, vpar, cpar
-            )
-
-            for i_cam in range(num_cams):
-                self.ptv.write_targets(
-                    detections[i_cam],
-                    short_file_bases[i_cam],
-                    frame,
-                    store=store,
-                    cam_idx=i_cam,
-                )
-
-            print(
-                f"Frame {frame} had {[s.shape[1] for s in sorted_pos]} correspondences."
-            )
-
-            sorted_pos = np.concatenate(sorted_pos, axis=1)
-            sorted_corresp = np.concatenate(sorted_corresp, axis=1)
-
-            flat = np.array(
-                [
-                    corr.get_by_pnrs(corresp)
-                    for corr, corresp in zip(corrected, sorted_corresp)
-                ]
-            )
-            pos, _ = point_positions(flat.transpose(1, 0, 2), cpar, cals, vpar)
-
-            if len(cals) < 4:
-                print_corresp = -1 * np.ones((4, sorted_corresp.shape[1]))
-                print_corresp[: len(cals), :] = sorted_corresp
-            else:
-                print_corresp = sorted_corresp
-
-            if store is not None:
-                store.write_correspondences(
-                    frame=frame, pos_3d=pos, cam_target_ids=print_corresp.T
-                )
+        self.ptv.detect_frames(self.exp, find)
 
     def _background_images(
         self, pm: Any, img_base_names: Any, num_cams: Any, first_frame: Any, last_frame: Any,
@@ -244,7 +204,7 @@ class Sequence:
             return None
         span = last_frame - first_frame
         if span < 2:
-            print("BubbleSequence: bg_subtract needs >=3 frames, disabled")
+            print("BubbleDetection: bg_subtract needs >=3 frames, disabled")
             return None
         n_take = max(3, min(int(bg_frames), span + 1))
         step = max(1, int(bg_stride))
@@ -269,7 +229,7 @@ class Sequence:
                         np.load(cache), dtype=np.float32))
                     continue
                 except (OSError, ValueError) as exc:
-                    print(f"BubbleSequence: unreadable bg cache {cache} ({exc}), recomputing")
+                    print(f"BubbleDetection: unreadable bg cache {cache} ({exc}), recomputing")
             stack = []
             for frame in frames:
                 imgs = self.ptv.read_frame_images(
@@ -279,7 +239,7 @@ class Sequence:
                 np.stack(stack), method=method,
                 std_factor=std_factor, polarity=polarity)
             np.save(cache, bg)
-            print(f"BubbleSequence: cam{i_cam + 1} background from "
+            print(f"BubbleDetection: cam{i_cam + 1} background from "
                   f"{info['K']} frames ({method}), "
                   f"unstable {100 * info['frac_unstable']:.2f}% -> {cache}")
             backgrounds.append(bg)
