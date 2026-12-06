@@ -377,6 +377,25 @@ tracer columns are four frames not used for the fit (consistent matches, 1 px to
    but a later one, which the target now disagrees with by about three times the tracer scatter
    (0.34 px).
 
+**lv_multi wp5 (12 training frames, 4 test frames; 76-93 target pairs per camera, 104 distinct points,
+77 triangulated from three or more cameras)** behaves differently where the rig does:
+
+| cameras | target 2D residual (median / rms px) | target 3D error (rms / median um) | tracer matches 0.5 px | 1 px |
+|---|---|---|---|---|
+| current calibration | 0.50 / 0.66 | 234 / 161 | baseline (934) | baseline (2494) |
+| tracers only, principal point | 0.58 / 0.76 | 221 / 170 | +51 % | +8 % |
+| tracers only, + lens | 0.46 / 0.65 | 208 / 159 | +50 % | -6 % |
+| target only, principal point | 0.49 / 0.67 | 251 / 155 | -14 % | -4 % |
+| target only, + lens | 0.38 / 0.54 | 157 / 126 | +11 % | -1 % |
+| tracers + target (20 %), principal point | 0.52 / 0.72 | 227 / 165 | +43 % | +7 % |
+| tracers + target (20 %), + lens | 0.41 / 0.57 | 184 / 140 | +47 % | -6 % |
+
+Its current calibration already agrees with the target (0.50 px, 234 um), the target alone does not
+destroy the tracer matches (the target is nearer the tracers than in wp2), the tracer-only correction
+again leaves the held-out target points where they were (221 against 234 um), and again the lens terms
+lose matches at 1 px where the principal point gains (the model choice of `vsc.select`, confirmed by
+the target). A joint fit costs it little (+43 % against +51 %, 227 um).
+
 Also found: `autocalibration._cam_view` splits the calibration image into four views whenever
 `ptv.splitter` is true, ignoring `cal_ori.cal_splitter: false` (wp2 has single-view calibration
 images); detecting the targets of wp2 fails with a reshape error unless `splitter` is set to false in a
