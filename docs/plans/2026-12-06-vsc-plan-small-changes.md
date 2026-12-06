@@ -431,10 +431,11 @@ again leaves the held-out target points where they were (221 against 234 um), an
 lose matches at 1 px where the principal point gains (the model choice of `vsc.select`, confirmed by
 the target). A joint fit costs it little (+43 % against +51 %, 227 um).
 
-Also found: `autocalibration._cam_view` splits the calibration image into four views whenever
-`ptv.splitter` is true, ignoring `cal_ori.cal_splitter: false` (wp2 has single-view calibration
-images); detecting the targets of wp2 fails with a reshape error unless `splitter` is set to false in a
-copy of the YAML. Not changed here.
+Also found: `autocalibration._cam_view` split the calibration image into four views whenever
+`ptv.splitter` was true, although wp2 has single-view calibration images; detecting the targets of wp2
+failed with a reshape error unless `splitter` was set to false in a copy of the YAML. Fixed on the
+branch `fix/cam-view-single-view-cal` (off main): an image that already has the camera's size is used
+as it is, only a larger multiplexed frame is split (the rule `selfcal` already used).
 
 ### A curved window in the truth benchmark (2026-12-06)
 
