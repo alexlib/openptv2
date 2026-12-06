@@ -69,6 +69,69 @@ Revised order: map the static field against the target coverage, then step 5 wit
 anchored, then step 4. Step 3 waits for a recording that shows motion (step 1 is the check to run on any
 new recording).
 
+### Step 1b. The other datasets in test_data (2026-12-06)
+
+Same tool on every dataset that has, or can be given, detections of four cameras. Datasets with
+no run store were detected and matched in scratch copies (the synthetic sets ship legacy
+`*_targets` text files, imported into a store by a throwaway script); `test_data` itself was not
+changed. Residual = one camera's blob against the point triangulated from the other three,
+robust (median, 90th percentile), in px.
+
+| dataset | frames | 4-camera points | median residual | 90th pct | after constant shift | after smooth field (deg 3) |
+|---|---|---|---|---|---|---|
+| wp2 (real) | 1072 | 748 109 | 0.34 | 0.68 | 0.33 | 0.25 |
+| lv_multi wp5 (real) | 20 | 12 850 | 0.40 | 0.77 | 0.37 | 0.28 |
+| test_cavity (real) | 2 | 759 | 1.15 | 2.96 | 1.14 | 1.03 |
+| test_splitter (real) | 5 | 6 185 | 1.50 | 2.73 | 1.49 | 1.46 |
+| synthetic_turbulent_1k, media order fixed | 20 | 19 001 | 0.33 | 0.36 | **0.02** | 0.005 |
+| synthetic_turbulent_1k, as shipped | 20 | 7 282 | 4.66 | 8.92 | 4.65 | 4.64 |
+
+No dataset shows a camera moving beyond the noise (the synthetic ones have none by construction,
+and the tool reports 0.0005 px of frame-to-frame scatter on them; the real sets with only 2-5
+frames cannot say much about time). What they do show:
+
+1. **Real rigs differ a lot in how consistent their cameras are.** wp1, wp2 and lv_multi agree to
+   0.3-0.4 px (median) and a smooth field explains about a quarter of it. test_cavity and
+   test_splitter are at 1.1-1.5 px and a smooth field explains almost none of it: the cause there is
+   not a static smooth error that a field correction would take away (few frames, so noise and wrong
+   matches cannot be separated yet).
+2. **The synthetic turbulent sets (the cross-tracker benchmark data) are consistent to a constant
+   shift per camera, not to a motion or a field**: with the media order fixed, one image shift per
+   camera (0.15 to 0.43 px, the same in all three variants, as they share a calibration) removes 93 %
+   of the residual, which then drops to 0.02 px. So the generator and the loader differ by a
+   constant image offset per camera; not yet traced to its cause.
+3. **The synthetic sets ship with glass and water refraction indices in the wrong order for the
+   loader.** `benchmarking/experiment.py` writes `mmp_n2: 1.33` (water) and `mmp_n3: 1.46` (glass),
+   the loader (and every real fixture: test_cavity 1.46/1.33, test_rembg 1.49/1.33,
+   tracking_synthetic 1.46/1.33) reads `mmp_n2` as the window and `mmp_n3` as the medium. Effect,
+   measured with the true particle identities (5 frames, 4 832 particles):
+
+   | | reprojection | 3D error vs truth | scale |
+   |---|---|---|---|
+   | as shipped | 17.6 px | 2.59 mm (after shift+rotation 1.25 mm) | -1.4 % |
+   | media order swapped | 0.21 px | 0.029 mm | 0.0 % |
+
+   Matching is hit too: four-camera points per frame in synthetic_turbulent_1k 364 as shipped, 950
+   with the order fixed (fine: 170 vs 589; the 220-particle synthetic_turbulent: 8 vs 184). It is
+   the same effect as in the study (docs/vsc-disparity-and-3d.md), reached by a wrong model instead
+   of a drift: the kept matches agree to 0.3 px while the true particles disagree by 17 px, so
+   **the residual tool sees only what the matching lets through**, and a mismatch beyond the band
+   shows up as lost matches, not as a large residual. Affected: `synthetic`, `synthetic_turbulent`,
+   `_1k`, `_fine` (all written by that generator). Not changed here (tests and benchmark baselines
+   may depend on it); decision with the user.
+4. `pyptv_track` (1 target per camera, two cameras) and `test_rembg_small` (1-4 four-camera points
+   per frame) are too sparse to say anything; `burgers`, `track`, `tracking_synthetic*`,
+   `complex_dense_turbulent`, `test_rembg` and `single_cam` were not measured (single camera, 12
+   particles, or only a generator).
+5. The `openptv2-convert-legacy` entry point in `pyproject.toml` names a module
+   (`openptv2.storage.legacy`) that does not exist, so the legacy text files cannot be converted with
+   the shipped command.
+
+Consequence for the plan: the check "does a camera move" is cheap and done; the useful next
+measurement on real data is the **fraction of true particles that are lost** to the inconsistency
+(matched yield against band width), because that is what hurts tracking and it is not visible in the
+residuals of the kept matches. That is step 4 (band sweep), which should go first.
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen
