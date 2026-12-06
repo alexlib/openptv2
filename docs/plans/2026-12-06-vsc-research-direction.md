@@ -138,9 +138,93 @@ storage, GPU), which does not transfer to PTV. What does:
 Not useful for us: spherical voxels, MART, sparse voxel storage, GPU, and their seeding-density result
 (0.075-0.1 particles per pixel is tomography; PTV works at 0.006 here).
 
+## Ideas from Treibitz et al. 2012, "Flat Refractive Geometry" (IEEE TPAMI 34(1); read 2026-12-07)
+
+A camera behind a flat window looking into a medium is not a single-viewpoint camera. The viewpoints form
+a caustic of extent O(d), d being the distance of the lens centre from the window (closed form: R =
+(1 - 1/n^2)(r_i/f)^3 d, Z = -n[1 + (1 - 1/n^2)(r_i/f)^2]^1.5 d). Their model has one physical parameter
+beyond the pinhole, d; calibrated from objects of known length at known range (a single frame can do),
+validated against a ruler: the physical model errs by 1-2 %, a perspective model with radial polynomial
+by 10-15 %, biased. What matters for us:
+
+1. **The refraction distortion is not transversal**: it depends on the object distance as well as the
+   image radius. A radial lens polynomial (our `k1, k2, p1, p2`) is a function of image position only,
+   so it can match a depth-dependent error at the depths of the data and be wrong at every other depth.
+   This is the function-class reason why the lens terms win on matches and raise the strain error
+   (velocity study): they bend the depth structure.
+2. **Effective focal length is about n f**: a wrong fluid index is a magnification error that a polynomial
+   cannot recognise; n, f and d are degenerate to first order and are separated only by objects at the
+   edge of the field of view or at several ranges ("the calibration is the intersection of the solution
+   sets"). Tracers fill a range of depths; a calibration block is a second, farther range.
+3. **Errors in 3D from errors in pixels**: delta z = eps (eps + r_persp)(z - Z_eff)... (their eq. 37): 1 px
+   of 400 gives 2.5 mm at 1 m. A refractive mismatch is small in pixels and large in depth.
+4. **SVP is acceptable at constant range and small angles** (field of view under about 30 degrees), bad
+   at unknown ranges and wide angles; a sensor tilted 2 degrees against the window gives large errors.
+5. Their calibration is validated against known lengths. The same independent check as step 7.
+
+openptv2's multimedia model already traces Snell's law through a flat window (so it is non-SVP and
+depth-aware), which the polynomial packages (Soloff in proPTV/MyPTV) are not. The point of the paper for
+VSC: **a correction should be made in the physical parameters (index, window distance and thickness,
+tilt), not in image-plane polynomials**, and it needs two depth ranges to be identifiable.
+
+### What we measured with it (2026-12-07; scratch scripts, wp2 geometry, benchmark with truth)
+
+*Physical errors are invisible in the disparity.* Truth differs from the model in one physical
+parameter; 3D error of the same blobs triangulated with the model:
+
+| wrong parameter | disparity | 3D error | after shift+rotation | note |
+|---|---|---|---|---|
+| fluid index +0.4 % / +1.4 % / +2.1 % | 0.004 / 0.015 / 0.022 px | 192 / 758 / 1129 um | 43 / 169 / 252 um | non-linear part 40 / 158 / 235 um |
+| glass thickness +0.5 / +1.0 mm | 0.009 / 0.017 px | 252 / 504 um | 2 / 5 um | a shift only: harmless for velocities |
+| glass index +0.02 | 0.002 px | 98 um | 0 | |
+| window tilt 2 / 5 mrad | 0.002 / 0.004 px | 7 / 17 um | | |
+
+The fluid index is the dangerous one: a 2 % error is a 0.02 px disparity and a 235 um non-linear
+deformation, as large as the 0.5 px smooth distortion that gave 2.7 % strain error.
+
+*Tracers carry some information on the index, in simulation.* `selfcal.joint_self_calibrate(...,
+free_multimedia=("n3",))` with a flat prior (sigma 0.2), 2500 tracers, 0.15 px noise: truth +2 % gives
++1.2 % fitted, +4 % gives +2.6 % (about 60 % recovered); the non-linear 3D error falls 221 -> 95 um and
+434 -> 153 um, where with n fixed it does not move (221 -> 221), and the disparity is 0.009 px in
+every case, so only the 3D check sees it.
+
+*On the real recordings the unanchored estimate is reproducible and wrong.* The same fit on wp2, wp1 and
+lv_multi moves the YAML's 1.41 to 1.326, 1.295 and 1.282 (-6 to -9 %), stable between independent halves
+of the frames (wp2 1.320 / 1.309, wp1 1.287 / 1.285, lv_multi 1.284 / 1.289) and between held cameras.
+Effect alone: velocities -1.8 to -2.5 % in scale and 5-7 % anisotropic (a stretch of the depth
+direction), 2-5 mm of 3D movement. **The known calibration block contradicts it**: the starting
+calibration puts the block's points 0.36 mm (wp2) and 0.23 mm (lv_multi) from their known positions,
+every unanchored joint fit (index fixed or free) moves them 2-9 mm in depth. The joint fit with the
+points free drifts along the weak depth mode and stability across halves does not protect against that.
+
+*Anchored with the block, the physical parameters stay where they were.* The joint fit with 70 % of the
+block's points as `KnownBody` anchors (30 % held out, three random splits; all four fits use the same
+tracer points):
+
+| | held-out block 3D error, rms / median um | tracer matches 0.5 / 1 px | fitted index |
+|---|---|---|---|
+| wp2, starting calibration | 386 / 330 | | 1.410 |
+| wp2, anchored, index fixed | 280 / 192 | +59 % / +10 % | 1.410 |
+| wp2, anchored, index free | 280 / 189 | +59 % / +10 % | **1.409** |
+| wp2, anchored, index and glass thickness free | 282 / 193 | +60 % / +10 % | 1.410 |
+| lv_multi, starting calibration | 234 / 162 | | 1.410 |
+| lv_multi, anchored, index fixed | 182 / 148 | +43 % / -7 % | 1.410 |
+| lv_multi, anchored, index free | 180 / 146 | +45 % / -5 % | **1.401** |
+
+So (a) the anchored joint fit keeps the whole tracer gain and improves the independent target
+(-28 % and -23 % rms); (b) with the block as a second range the index stays at its nominal value on both
+recordings, i.e. the "index about 1.3" was the unanchored weak mode, not the fluid; (c) the 3D
+accuracy is now limited at 0.2-0.3 mm in the block region, to be explained (detection noise of the
+dots, the pairing made with the current calibration, the block itself).
+
+Open question (kept for the user): the YAMLs say n3 = 1.41 for wp1, wp2, lv_multi and test_splitter, the
+same numbers as the test_splitter fixture; if the fluid is water the index is 1.33. The anchored fit
+cannot tell (it returns 1.41), but it also did not find a significant n tension; a value that is off
+by 6 % would be seen by the block at the target depth only if the cameras were calibrated in air.
+
 ## Sources read
 
 Wieneke 2018 (FT), Wieneke patent US8120755 (FT), Michaelis et al. ISPIV 2021 (FT), Novara et al.
 ISPIV 2019 (FT), Schanz et al. ISPIV 2019 (FT), Barta, Liberzon & Shnapp 2025 (FT), Zhang et al. 2026
-(FT), Ling et al. 2026 (FT); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
+(FT), Ling et al. 2026 (FT), Treibitz et al. 2012 (FT); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
 MyPTV, OpenLPT (read, not run). Links in [../vsc-disparity-and-3d.md](../vsc-disparity-and-3d.md).
