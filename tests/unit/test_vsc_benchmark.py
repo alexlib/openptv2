@@ -127,3 +127,41 @@ def test_the_vibrating_camera_is_found_from_the_tracers(tmp_path, amplitude, exp
         b.match(s, s.rig.cals, tmp_path / "r.zarr", pos)
         att = attribute_motion(RunStore(str(tmp_path / "r.zarr"), mode="r"), list(pos), s.rig.cals, s.rig.cpar, s.vpar)
     assert att.moving() == expected
+
+
+def test_a_wider_band_finds_more_particles_and_more_ghosts():
+    from openptv2.vsc import bandsweep
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=500, frames=1)
+    original = s.vpar.eps0
+    rows = bandsweep.sweep(s, {"none": (0.0,)}, bands_px=(0.25, 1.0, 4.0))
+    assert s.vpar.eps0 == original  # the sweep leaves the parameters as it found them
+    narrow, medium, wide = rows
+    assert narrow.recall < 0.5 < medium.recall
+    assert wide.ghost_share > medium.ghost_share
+
+
+def test_heldout_evaluation_helps_frames_it_was_not_fitted_on(tmp_path):
+    from openptv2.storage import RunStore
+    from openptv2.vsc import heldout
+
+    assert heldout.split_frames(list(range(100)), 10, 5) == (list(range(0, 100, 10)),
+                                                             [f for f in range(100) if f % 10][::18][:5])
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=500, frames=8)
+    case = b.make_case(s, "drift", 0.3)
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        pos = b.record(s, case.truth, tmp_path / "r.zarr")
+        b.match(s, case.model, tmp_path / "r.zarr", pos)
+        setting = heldout.Setting(RunStore(str(tmp_path / "r.zarr"), mode="r"), s.rig.cpar, s.vpar, case.model, {})
+        frames = sorted(pos)
+        train, test = heldout.split_frames(frames, 4, 3)
+        variants = heldout.correct_variants(setting, train, {"exterior": "exterior"})
+        text = heldout.yield_table(setting, variants, test, bands_px=(1.0,)) + heldout.change_table(setting, variants, test)
+    assert not set(train) & set(test)
+    assert "as calibrated" in text and "exterior" in text
+    before, after = (b.geometry(case.truth, variants[k], s) for k in ("as calibrated", "exterior"))
+    assert after.disparity_px < 0.5 * before.disparity_px
+    assert after.err3d_um < 1.3 * before.err3d_um  # the volume stays where the calibration put it

@@ -1,6 +1,6 @@
 # Plan: detect and correct small camera and window motion from the tracers
 
-Status: step 1 done 2026-12-06 (results below), branch `feat/volume-self-calibration`. Follows the research note
+Status: steps 1, 4 and 5 (fixed points, held-out) done 2026-12-06 (results below), branch `feat/volume-self-calibration`. Follows the research note
 [2026-12-06-vsc-research-direction.md](2026-12-06-vsc-research-direction.md) (goal, assumptions,
 what we learned). Each step is a commit; each is judged by tracking quality and the 3D change, never
 by disparity alone.
@@ -131,6 +131,82 @@ Consequence for the plan: the check "does a camera move" is cheap and done; the 
 measurement on real data is the **fraction of true particles that are lost** to the inconsistency
 (matched yield against band width), because that is what hurts tracking and it is not visible in the
 residuals of the kept matches. That is step 4 (band sweep), which should go first.
+
+### Step 4 results: the band against ghosts (2026-12-06)
+
+Tool: `uv run python -m openptv2.vsc.bandsweep --experiment <parameters.yaml> --box ...`. wp2
+geometry, 1500 particles, 3 frames, 0.15 px detection noise, band `eps0` given in pixels. Right
+matches, as a share of the particles seen by all cameras (recall), and the share of four-camera
+matches that are wrong (ghosts):
+
+| calibration error | band 0.5 px | band 1 px | band 2 px | band 4 px |
+|---|---|---|---|---|
+| exact | 89 % / 0.5 % | 99.5 % / 0.9 % | 99.5 % / 2.4 % | 99.5 % / 7.0 % |
+| camera drift 0.1 px | 78 % / 0.6 % | 99.2 % / 1.1 % | 99.2 % / 2.5 % | 99.2 % / 7.3 % |
+| camera drift 0.25 px | 29 % / 2.2 % | 97 % / 2.0 % | 98 % / 3.9 % | 98 % / 8.5 % |
+| camera drift 0.5 px | 0 % | 53 % / 7.3 % | 91 % / 9.5 % | 91 % / 14.8 % |
+| camera drift 1.0 px | 0 % | 0 % | 63 % / 23.6 % | 63 % / 37.7 % |
+| smooth distortion 0.25 px | 31 % / 1.8 % | 93 % / 2.2 % | 97 % / 4.3 % | 97 % / 9.1 % |
+| smooth distortion 0.5 px | 2 % | 39 % / 8.2 % | 91 % / 8.2 % | 92 % / 14.0 % |
+
+(cells are recall / ghost share). With detection noise of 0.15 px a perfect calibration already
+needs a band of about 1 px; each 0.25 px of calibration error costs about a factor 2 in ghosts at
+the band that recovers the particles, and an error of 0.5 px or more cannot be repaired by a wider
+band (recall stops at 91 %, ghosts reach 10-15 %). **A calibration that agrees to 0.1 px lets the
+band stay at 1 px with about 1 % ghosts; at 0.5 px the same particles cost 10 %.**
+
+Real wp2 (6 frames, no truth): the YAML's own band is 1 px (694 four-camera matches per frame);
+2 px adds 22 % more (846) with 0.5 % suspicious (reprojection RMS > 1 px), 4 px adds 37 % with 10 %
+suspicious. So a part of the real particles is lost at the default band, as in the benchmark.
+
+### Step 5 results: correction with fixed points, on frames it was not fitted on (2026-12-06)
+
+Tool: `uv run python -m openptv2.vsc.heldout <parameters.yaml> --train 40 --test 6 --track 500:60`.
+Cameras are fitted to the points of 40 frames spread over the recording (fixed points, robust loss, no
+calibration target available here), then other frames are matched again and the tracker is run on a
+stretch of frames not used for the fit. 3D positions move by tens of micrometres; shift, rotation
+and scale of the volume do not change measurably.
+
+| | as calibrated | exterior only | + principal point | + interior and lens |
+|---|---|---|---|---|
+| wp2, 4-camera matches/frame at band 0.5 px | 314 | 348 | 402 | **490** |
+| wp2, at 1 px (the YAML's band) | 687 | 700 | 728 | **764** |
+| wp2, at 2 px | 844 | 848 | 853 | 852 |
+| wp2, median leave-one-camera-out px (1 px band) | 0.343 | 0.318 | 0.296 | **0.263** |
+| wp2, 3D change of the same blobs, total um | | 41 | 37 | 71 |
+| wp1, matches at 0.5 px / 1 px | 331 / 719 | 360 / 723 | 414 / 747 | 499 / 781 |
+| lv_multi wp5 (only 12 training frames), at 1 px | 624 | 644 | **666** | 580 |
+| lv_multi wp5, at 2 px | 892 | 901 | 902 | **767** |
+
+Tracking on 60 frames of wp2 never used for fitting (band 1 px, two_phase, YAML tracking settings):
+
+| | as calibrated | exterior only | + principal point | + interior and lens |
+|---|---|---|---|---|
+| points per frame | 1114 | 1117 | 1130 | **1161** |
+| long tracks (>= 20 frames) | 1068 | 1056 | 1112 | **1140** |
+| mean length of tracks >= 5 frames | 23.1 | 23.5 | 24.2 | **25.1** |
+| share of points in tracks >= 10 frames | 77.8 % | 78.1 % | 79.2 % | **80.0 %** |
+| points in tracks of 1-2 frames, per frame | 137 | 138 | 135 | 136 |
+
+(wp1 with a different split, 40 frames tracked: long tracks 782, 790, 810, **867**; the tracks are cut
+by the window, so lengths are lower bounds.) What this says:
+
+1. **The correction helps real data on frames it never saw**: +56 % four-camera matches at a half
+   band, +11 % at the YAML's band, +7-11 % long tracks, and the short-lived (ghost-prone) points do
+   not grow. wp1 and wp2, which share a calibration, agree closely.
+2. **It leaves the volume where the calibration put it**: the 3D points move by 40-70 um (about
+   1/1000 of the volume); shift, rotation and scale of the whole set are below 10 um and 3e-4. Whether
+   the volume was right to begin with is not tested here: that needs an independent length (step 7).
+3. **More parameters are only better with enough data.** With 40 training frames (28 000 points) the
+   lens terms win everywhere; with 12 frames (7800 points, lv_multi) they lose matches at wide bands,
+   while the principal point only gains. The next check is the number of training frames at which the
+   lens terms start to win, and a held-out test that decides the model automatically.
+4. The correction removes about a third of the leave-one-camera-out residual (0.34 to 0.26 px). The
+   rest is detection noise plus whatever a smooth camera model cannot represent.
+
+Not yet done: a correction that uses the calibration target points in the same fit (so regions the
+target covered stay tied to it), the 3D check against an independent length, and the choice of the
+model from the data.
 
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
