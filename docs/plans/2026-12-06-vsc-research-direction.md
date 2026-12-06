@@ -219,8 +219,8 @@ dots, the pairing made with the current calibration, the block itself).
 
 Open question (kept for the user): the YAMLs say n3 = 1.41 for wp1, wp2, lv_multi and test_splitter, the
 same numbers as the test_splitter fixture; if the fluid is water the index is 1.33. The anchored fit
-cannot tell (it returns 1.41), but it also did not find a significant n tension; a value that is off
-by 6 % would be seen by the block at the target depth only if the cameras were calibrated in air.
+cannot tell (it returns 1.41). Not tested: whether the anchored fit would detect a wrong index at all
+(the simulation above was unanchored); that needs the same benchmark with a far-range anchor body.
 
 ## Sources read
 
