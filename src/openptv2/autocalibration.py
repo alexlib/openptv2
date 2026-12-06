@@ -946,11 +946,20 @@ def _cam_view(base: Path, cam: int, raw: Any) -> Any:
     camera's points in the top-left quadrant -- the overlay then looks wrong
     even when the calibration is right. Detection already splits (see
     detect_targets.py); this makes the overlay agree with it.
+
+    A calibration image that already has one camera's size (one file per
+    view, as in a splitter recording whose calibration was made per camera)
+    is that camera's view as it is: cutting it again would hand the detector
+    a quarter of it (a reshape error, or the wrong dots), whatever
+    ``cal_ori.cal_splitter`` says. Only a larger, multiplexed frame is split.
     """
     yaml_path = _find_yaml(base)
     y = yaml.safe_load(yaml_path.read_text()) if yaml_path else {}
     ptv = y.get("ptv") or {}
     if not ptv.get("splitter"):
+        return raw
+    imx, imy = ptv.get("imx"), ptv.get("imy")
+    if imx and imy and tuple(raw.shape[:2]) == (int(imy), int(imx)):
         return raw
     from openptv2.pipeline.ptv import image_split
 
