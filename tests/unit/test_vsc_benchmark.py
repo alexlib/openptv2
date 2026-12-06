@@ -199,3 +199,22 @@ def test_a_drifted_camera_gets_a_correction(tmp_path):
     assert choice.name != select.NONE
     assert np.mean(choice.scores[choice.name]) > 0.05  # clearly more consistent matches than as calibrated
     assert "chosen" in choice.text()
+
+
+def test_a_change_of_the_positions_has_the_velocity_error_it_should():
+    """A shift of the volume leaves velocities alone, a scale error scales them all and no gradient, a
+    rotation turns the vectors, a non-linear deformation changes the gradients."""
+    from openptv2.vsc import velocity
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=600, frames=3, step_mm=0.5)
+    rows = dict(velocity.analytic(s, 0.0, velocity.particle_pairs(s)))
+    shift, scale = rows["shift 1 mm"], rows["scale +1 %"]
+    assert abs(shift.isotropic) < 1e-9 and shift.anisotropic < 1e-9 and shift.strain < 1e-9
+    assert scale.isotropic == pytest.approx(0.01, abs=1e-6) and scale.anisotropic < 1e-6
+    assert scale.strain < 1e-6  # velocities and positions scale together: the gradients do not change
+    rotation = rows["rotation 0.5 degree"]
+    assert rotation.anisotropic == pytest.approx(np.sqrt(2) * np.radians(0.5), rel=0.02)
+    assert abs(rotation.isotropic) < 1e-4  # cos(0.5 degree) - 1 is -4e-5 on two axes
+    wave = rows["non-linear, 0.3 mm over one box"]
+    assert wave.strain > 0.01 and wave.residual > 0.001

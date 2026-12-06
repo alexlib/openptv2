@@ -265,6 +265,71 @@ shift / rotation / scale / linear / non-linear split of the 3D error. Also gradi
 which parts of "small disparity, large 3D error" must be controlled for fluid mechanics (scale and
 non-linear deformation) and which may be ignored (shift).
 
+### Results: what the 3D error does to the velocity (2026-12-06)
+
+Tool: `uv run python -m openptv2.vsc.velocity --experiment <parameters.yaml> --box ...` (wp2 rig,
+1500 particles moving through a known smooth flow, RMS step 0.5 mm per frame, true particle identities
+so no tracking error is mixed in). The systematic velocity error is the linear map `v_meas = a + G v_true`,
+as a mean flow of zero makes a mean "bias" meaningless (a scale error cancels in the mean): an offset,
+the isotropic gain, the rest of the gain (stretch, shear, rotation) and a residual no linear map
+explains; strain rate, vorticity and divergence are local (24 neighbours). All in % of the largest
+true velocity (strain and vorticity: relative error of the local quantity).
+
+**Pure changes of the 3D positions (no noise), as predicted:**
+
+| change | offset | gain, isotropic | gain, rest | residual | strain | vorticity |
+|---|---|---|---|---|---|---|
+| shift 1 mm | 0 | 0 | 0 | 0 | 0 | 0 |
+| rotation 0.5 degree | 0 | 0 | 1.23 % (= sqrt 2 times the angle) | 0 | 1.0 % | 0.8 % |
+| scale +1 % | 0 | **+1.00 %** | 0 | 0 | **0** | 0 |
+| stretch x +1 % | 0 | +0.33 % | 0.82 % | 0 | 0.7 % | 0.7 % |
+| shear xy 1 % | 0 | 0 | 1.00 % | 0 | 0.7 % | 0.7 % |
+| non-linear, 0.3 mm over one box | 0.05 % | +0.38 % | **4.6 %** | 0.85 % | **4.5 %** | **3.0 %** |
+
+A shift of the volume never reaches the velocity. A scale error scales every velocity by the same
+fraction but leaves strain and vorticity untouched (positions and velocities scale together).
+Everything that deforms the volume reaches the velocity and its gradients, and a non-linear
+deformation of 0.3 mm (300 um over one wave across the box) already gives 4.5 % strain error.
+
+**Wrong cameras (velocity measured without noise):**
+
+| error | 3D error um (non-linear part) | disparity | gain iso / rest | strain | vorticity |
+|---|---|---|---|---|---|
+| camera drift 0.5 px | 134 (4) | 0.5 px | +0.03 / 0.04 % | 0.1 % | 0.0 % |
+| camera drift 1 px | 269 (9) | 1 px | +0.06 / 0.08 % | 0.1 % | 0.1 % |
+| wedged window 0.5 px | 175 (53) | 0.5 px | +0.18 / 0.40 % | 0.5 % | 0.4 % |
+| smooth distortion 0.3 px | 206 (132) | 0.3 px | -0.03 / 0.60 % | 1.6 % | 0.8 % |
+| smooth distortion 0.5 px | 343 (219) | 0.5 px | -0.05 / 1.00 % | 2.7 % | 1.3 % |
+
+1. **The size of the 3D error is not what matters; its non-linear part is.** A camera drift of 1 px
+   moves the volume by 270 um, almost all of it a shift, and changes velocities by 0.1 %. A smooth
+   distortion of 0.3 px moves it by 206 um, 132 of them non-linear, and gives 1.6 % strain error.
+   So "small disparity, large 3D error" is harmless for velocity when the error is a shift, and
+   harmful when it is a deformation.
+2. **The free joint fit (today's selfcal) is the harmful one**: for the smooth distortion it ends with
+   a 10 mm 3D error and a 1.4 % scale error, so every velocity is 1.9 % low (isotropic gain -1.94 %,
+   rest 2.1 %, strain 2.7 %); for a wedged window the gain goes from 0.4 % to 0.9 %.
+3. **Fixed points keeps the scale** (gain isotropic -0.13 %) **but does not help the gradients**, and
+   for a smooth distortion makes them worse: with the lens terms the disparity falls from 0.30 to
+   0.14 px and the non-linear part of the 3D error rises from 132 to 173 um, strain 1.6 to 2.3 %
+   (0.5 px: 2.7 to 3.6 %). With the exterior parameters only, or with the principal point, the
+   disparity falls less (0.21, 0.18 px) and the strain error stays at 1.7 % and 1.6 %. For a wedge or a
+   camera drift the lens terms do no harm (strain 0.4-0.5 % and 0.1 %).
+4. **Noise sets the scale of all of this**: the position noise of the true cameras (48 um per axis, 0.15
+   px) gives a random velocity error of 7.8 % of the largest velocity at 0.5 mm per frame, and 16 % on
+   the local strain. The systematic effects above (0.1 to 4.5 %) are an order smaller for the velocity,
+   and comparable only for gradients averaged over many particles. At a larger step the noise falls
+   in proportion (1/step) and the systematic part does not.
+
+What it means for the plan: (a) the frame (shift, rotation) does not need an independent check for the
+velocity, the scale and the non-linear part do; (b) a correction must be reported with the change of
+the non-linear part of the 3D points, not only the disparity and the matches: for the real
+recordings the lens terms move the points by 41-74 um, almost all non-linear; by the line above this is
+about 1 % strain error for a wave across the box, below the noise, but not negligible for gradient
+statistics; (c) `vsc.select` chooses by matches only and would take the lens terms for a smooth
+distortion even though the exterior parameters give the better gradients: a second criterion is
+needed (see below).
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen
