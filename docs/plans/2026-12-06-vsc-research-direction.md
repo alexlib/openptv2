@@ -93,9 +93,54 @@ favours, in this order:
 - Not yet in the benchmark: time-dependent camera or window motion, partial target coverage. Both are
   needed for the questions above.
 
+## Ideas from Ling et al. 2026 (Phys. Fluids 38, 095150; read 2026-12-06)
+
+"A three-dimensional tomographic PIV approach for cross-interface imaging in confined space based on
+reverse ray-tracing": Tomo-PIV through a quartz cylinder (optical engine, 46/66 mm, n = 1.46). Their
+contribution is a reconstruction kernel (spherical voxels, Snell's law inside the projection, sparse
+storage, GPU), which does not transfer to PTV. What does:
+
+1. **A curved window is a gap we already name** (docs/synthetic-rig.md: "Not modelled: curved or
+   non-planar windows"). Their numbers show what ignoring it costs, and that it is anisotropic: through
+   the cylinder the velocity error of the uncorrected model is a bias of 15 % and 24 % in the two
+   components across the curvature, and 2 % along the axis (random error 15-24 % against 19 % along the
+   axis, which is ghosts). A smooth per-camera lens polynomial (our `k1, k2, p1, p2`) is radial, a
+   cylinder is a 1D lens, so it will not absorb it. Not worth building a model first: add a
+   **cylindrical-window error kind to the truth benchmark** and see what the three camera models of
+   `vsc.select` can and cannot absorb; only then decide on a physical model.
+2. **Pixel to ray is explicit, 3D to pixel is not.** Tracing back from the pixel through the surfaces
+   (Snell at each normal) needs no iteration; the forward projection through a curved surface does
+   (a root-finding, or a lookup table as our planar `mmlut`). Triangulation and the epipolar band only
+   need the explicit direction, tracking and reprojection need the forward one. Relevant if 1 is built.
+3. **Physical model plus few parameters, again** (as Zhang 2026): their physical model costs 1-5 % of
+   reconstruction correlation against a free polynomial and 70 % less time, and is recalibrated for a
+   changed window or index by changing its inputs. In `vsc.select` this suggests a candidate whose
+   parameters are physical (window tilt, thickness, index) instead of lens terms; `frame._PARAMS` has
+   none of them yet. The benchmark's "wedged window" error is exactly that case.
+4. **Velocity error split into bias and random part**, normalised by the largest velocity
+   (RMS^2 = bias^2 + sigma^2, per component). We judge corrections by yield and tracks; for the
+   fluid-mechanics goal the useful number is what each part of the 3D error does to the velocity. A
+   shift of the volume should leave velocities alone, a scale error scales them by the same fraction,
+   a smooth deformation biases them by its gradient. The truth benchmark already has moving particles
+   with a known flow (`step_mm`, `flow`), so this can be measured: **velocity bias and random error
+   against the shift / rotation / scale / linear / non-linear parts of `frame_error`**.
+5. **Their calibration test is ours**: attitude angles perturbed by up to 0.05 degrees (0.8 px on the
+   image) leave the bias within 2.5 % with the physical model (random error 17 % and 13 %, with 10 %
+   image noise). Their acceptance for the calibration was a mean reprojection error below 0.4 px,
+   which is what our real recordings show (0.34 to 0.43 px leave-one-out).
+6. **Their own experiment has no reference either**: "self-consistency reflects physical plausibility
+   rather than accuracy against an external reference". Their checks are reprojection of the
+   reconstruction onto the raw images (the uncorrected model shows a compressed, narrower measurement
+   volume) and the same speed found in two zones. For step 7 this adds a cheap check: **the known
+   container as a ruler** (a wall must come out where the vessel is; the extent of the point cloud
+   against the known cell size and against the region seen by all cameras).
+
+Not useful for us: spherical voxels, MART, sparse voxel storage, GPU, and their seeding-density result
+(0.075-0.1 particles per pixel is tomography; PTV works at 0.006 here).
+
 ## Sources read
 
 Wieneke 2018 (FT), Wieneke patent US8120755 (FT), Michaelis et al. ISPIV 2021 (FT), Novara et al.
 ISPIV 2019 (FT), Schanz et al. ISPIV 2019 (FT), Barta, Liberzon & Shnapp 2025 (FT), Zhang et al. 2026
-(FT); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
+(FT), Ling et al. 2026 (FT); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
 MyPTV, OpenLPT (read, not run). Links in [../vsc-disparity-and-3d.md](../vsc-disparity-and-3d.md).
