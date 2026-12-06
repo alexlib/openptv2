@@ -249,3 +249,21 @@ def test_anchor_points_tie_the_cameras_to_where_they_are_known(tmp_path):
                                                      anchor_share=0.5).cals
         alone = correct.fit_to_anchors(case.model, s.rig.cpar, anchors, free=free)
     assert residual(alone) < residual(anchored) < residual(particles_only)
+
+
+def test_a_curved_window_is_the_flat_one_at_zero_curvature_and_grows_with_it():
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=200, frames=1)
+    pts = b.volume_points(s, 200, seed=4)
+    base = s.rig
+    flat_px = base.project(pts)
+    curved = b.CurvedRig(**{k: getattr(base, k) for k in b.TruthRig.__dataclass_fields__}, centre=tuple(s.box.mean(axis=1)))
+    assert np.allclose(curved.project(pts), flat_px, equal_nan=True)
+    sizes = []
+    for curvature in (2e-3, 8e-3):
+        curved.curvature = curvature
+        diff = curved.project(pts) - flat_px
+        sizes.append(float(np.sqrt(np.nanmean(np.sum(diff**2, axis=2)))))
+    assert 0.0 < sizes[0] < sizes[1]  # a stronger curvature is a larger error
+    case = b.make_case(s, "cylinder", 0.5)
+    assert b.geometry(case.truth, case.model, s).disparity_px == pytest.approx(0.5, rel=0.05)

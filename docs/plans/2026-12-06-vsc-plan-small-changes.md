@@ -401,6 +401,38 @@ Also found: `autocalibration._cam_view` splits the calibration image into four v
 images); detecting the targets of wp2 fails with a reshape error unless `splitter` is set to false in a
 copy of the YAML. Not changed here.
 
+### A curved window in the truth benchmark (2026-12-06)
+
+Idea from Ling et al. 2026 (a cylindrical window is anisotropic and a free lens polynomial is
+radial). `vsc.benchmark.CurvedRig` / error kind `"cylinder"`: the truth rig's window is a cylinder
+(axis along world z, or y where the window is perpendicular to z, which it is in wp2 and the cavity
+rig) of the given curvature, tangent to each camera's flat window at the point nearest the middle of
+the volume; the calibration is the flat model. The forward projection is a Gauss-Newton solve of the
+ray through the two cylinders (Snell at each normal). wp2 rig, 1500 particles moving through the known
+flow, velocity measured without noise; every camera model is fitted by fixed points to blobs of the
+curved truth:
+
+| window radius | disparity before / after the best correction | 3D error um (non-linear part), before / after | scale | velocity gain iso / rest | strain |
+|---|---|---|---|---|---|
+| 1846 mm | 0.30 px / **0.033** (lens terms) | 422 (157) / 423 (161) | -0.54 % | +0.69 % / 1.0 % -> +0.65 / 0.98 % | 0.9 -> 1.0 % |
+| 1105 mm | 0.50 px / **0.146** | 704 (261) / 710 (267) | -0.90 % | +1.16 / 1.7 % -> +1.13 / 1.7 % | 1.5 -> 1.7 % |
+| 549 mm | 1.00 px / 0.91-0.94 | 1414 (520) / 1402-1496 | -1.8 % | +2.3 / 3.4 % -> +2.3 / 3.4 % | 2.9 -> 3.1 % |
+
+1. **This is "small disparity, large 3D error" with a physical cause.** For a window bowed by a radius
+   of 1.8 m (0.3 px of disparity), the lens terms bring the disparity to 0.033 px, far below the
+   centroid noise, and the 3D error stays at 423 um, a scale error of 0.5 %, velocities 0.65 % too large
+   and strain 1.0 % off. Nothing in the disparity, the matches or the held-out residuals shows it. The
+   three models (exterior, + principal point, + lens) give the same 3D error and the same velocity error.
+2. A stronger curvature (R about 550 mm) is not absorbed at all (disparity 1.0 to 0.9 px), and
+   `vsc.select` then picks the exterior parameters only, the others being no better.
+3. The error is a scale error plus an anisotropic part (the rest-gain is larger than the isotropic gain)
+   and a non-linear part: exactly the parts the velocity study found harmful (scale and non-linear).
+   It is also what the target-anchored fit would see only where the target is.
+4. So a curved or bowed window cannot be diagnosed from the tracers; it needs an independent length
+   (step 7: a scale bar or the held-out target points, which in wp2 lie away from the tracers) or its
+   physical model. The radii are small curvatures (0.5-2 m); a round vessel (R of 50-200 mm) would
+   be seen at once as several pixels of disparity.
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen

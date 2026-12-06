@@ -67,6 +67,93 @@ class WarpedRig(TruthRig):
         return np.asarray(px + self.warp_px * shift / np.sqrt(1.5))  # three waves: RMS about warp_px per axis
 
 
+def _cylinder_hit(origin: np.ndarray, u: np.ndarray, axis_point: np.ndarray, axis: np.ndarray, radius: float) -> tuple:
+    """Where rays (origin, u) first meet a cylinder of ``radius`` about the line (axis_point, axis), seen from
+    outside, and the outward unit normal there. NaN where a ray misses."""
+    q = origin - axis_point
+    qp = q - np.sum(q * axis, axis=1, keepdims=True) * axis
+    up = u - np.sum(u * axis, axis=1, keepdims=True) * axis
+    a = np.sum(up * up, axis=1)
+    b = np.sum(qp * up, axis=1)
+    c = np.sum(qp * qp, axis=1) - radius**2
+    disc = b * b - a * c
+    t = (-b - np.sqrt(np.where(disc >= 0, disc, np.nan))) / a
+    hit = origin + t[:, None] * u
+    h = hit - axis_point
+    normal = h - np.sum(h * axis, axis=1, keepdims=True) * axis
+    return hit, normal / np.linalg.norm(normal, axis=1, keepdims=True)
+
+
+@dataclass
+class CurvedRig(TruthRig):
+    """A truth rig whose window is a cylinder (axis along world z, or y where the window is perpendicular to z) instead of a plane: curvature
+    ``curvature`` [1/mm] of the water-side surface, the glass thickness the same everywhere. Each camera's
+    cylinder touches its flat window at the point nearest ``centre`` (the middle of the measured volume), so the
+    flat model is right there and wrong by the sag away from it, mostly across the curvature, little along the
+    axis (a one-dimensional lens)."""
+
+    curvature: float = 0.0
+    centre: tuple = (0.0, 0.0, 0.0)
+
+    def _surfaces(self, c: int) -> tuple:
+        cal = self.cals[c]
+        gvec = np.asarray(cal.get_glass_vec(), float)
+        s_front = float(np.linalg.norm(gvec))
+        ghat = gvec / s_front
+        # the cylinder axis: world z, unless the window is nearly perpendicular to it (the cavity rig), then world y
+        z = np.array([0.0, 0.0, 1.0]) if abs(ghat[2]) < 0.7 else np.array([0.0, 1.0, 0.0])
+        axis = z - (z @ ghat) * ghat
+        axis /= np.linalg.norm(axis)
+        radius = 1.0 / self.curvature
+        tangent = np.asarray(self.centre, float) + (s_front - ghat @ np.asarray(self.centre, float)) * ghat
+        return tangent - radius * ghat, axis, radius  # a point on the axis, its direction, the water-side radius
+
+    def project_cam(self, c: int, pts: np.ndarray) -> np.ndarray:
+        if not self.curvature:
+            return super().project_cam(c, pts)
+        from openptv2.algorithms.imgcoord import img_coord_batch
+        from openptv2.synthetic_rig import _refract, _unit
+
+        cal = self.cals[c]
+        pts = np.asarray(pts, float).reshape(-1, 3)
+        cam = np.broadcast_to(np.asarray(cal.get_pos(), float), pts.shape)
+        a_point, axis, r_in = self._surfaces(c)
+        r_out = r_in + self.glass_thickness
+
+        def miss(u: np.ndarray) -> np.ndarray:
+            pa, na = _cylinder_hit(cam, u, a_point, axis, r_out)
+            ug = _refract(u, na, self.n_air / self.n_glass)
+            pb, nb = _cylinder_hit(pa, ug, a_point, axis, r_in)
+            uw = _refract(ug, nb, self.n_glass / self.n_water)
+            d = pts - pb
+            return np.asarray(d - np.sum(d * uw, axis=1, keepdims=True) * uw)
+
+        u0 = _unit(pts - cam)
+        a = np.where(np.abs(u0[:, :1]) < 0.9, np.array([[1.0, 0, 0]]), np.array([[0, 1.0, 0]]))
+        e1 = _unit(np.cross(u0, a))
+        e2 = np.cross(u0, e1)
+        x = np.zeros((len(pts), 2))
+        h = 1e-7
+
+        def direction(x: np.ndarray) -> np.ndarray:
+            return np.asarray(_unit(u0 + x[:, :1] * e1 + x[:, 1:] * e2))
+
+        for _ in range(14):  # Gauss-Newton on the perpendicular miss, as synthetic_rig.air_direction
+            r = miss(direction(x))
+            j0 = (miss(direction(x + np.array([h, 0]))) - r) / h
+            j1 = (miss(direction(x + np.array([0, h]))) - r) / h
+            a11, a12, a22 = np.sum(j0 * j0, 1), np.sum(j0 * j1, 1), np.sum(j1 * j1, 1)
+            b1, b2 = -np.sum(j0 * r, 1), -np.sum(j1 * r, 1)
+            det = a11 * a22 - a12**2
+            step = np.stack([(a22 * b1 - a12 * b2) / det, (a11 * b2 - a12 * b1) / det], axis=1)
+            x = x + np.where(np.isfinite(step), step, 0.0)
+        u = direction(x)
+        eff = cam + u * np.linalg.norm(pts - cam, axis=1, keepdims=True)
+        m = np.asarray(img_coord_batch(np.ascontiguousarray(eff), cal, self._vacuum()), float)
+        cp = self.cpar
+        return np.column_stack([m[:, 0] / cp.pix_x + cp.imx / 2, cp.imy / 2 - m[:, 1] / cp.pix_y])
+
+
 @dataclass
 class Setup:
     """The rig, the measured volume and the recording to imitate."""
@@ -167,6 +254,11 @@ def _case_at(setup: Setup, kind: str, scale: float, seed: int) -> tuple[TruthRig
         base = setup.rig
         warped = WarpedRig(**{k: getattr(base, k) for k in TruthRig.__dataclass_fields__}, warp_px=scale, warp_seed=seed)
         return warped, nominal
+    if kind == "cylinder":
+        base = setup.rig
+        curved = CurvedRig(**{k: getattr(base, k) for k in TruthRig.__dataclass_fields__}, curvature=scale * 1e-3,
+                           centre=tuple(setup.box.mean(axis=1)))
+        return curved, nominal
     raise ValueError(f"unknown error kind {kind!r}")
 
 
