@@ -237,6 +237,12 @@ best (0.305 px against 0.323 px). On the truth benchmark (wp2 rig) the choice is
 an exact calibration, exterior for camera drifts (0.25 and 0.5 px: the three models tie), and the
 lens terms for a smooth distortion (+22 / +27 / +30 % and +77 / +100 / +116 % for the three models).
 
+Tracking check for lv_multi (fitted on 8 frames, tracked frames 13-20 which the fit never saw; only 8
+frames, so tracks are short): points per frame 1301 as calibrated, 1314 exterior, **1324 with the
+principal point**, 1240 with the lens terms (-5 %); points in tracks of 1-2 frames 482, 482, 471, 465.
+The model `vsc.select` chose (principal point) is the one that gains on tracks, and the lens terms it
+rejected lose points, as it predicted.
+
 What is still open: the choice trusts consistent matches at three bands as the criterion; whether the
 model that wins this criterion also wins on tracking was checked for wp2 (lens terms) but not for
 lv_multi (too few frames to track); the target points are not used in the fit.
