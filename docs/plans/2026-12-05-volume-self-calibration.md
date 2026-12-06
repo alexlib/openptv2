@@ -1,6 +1,6 @@
 # Volume self-calibration (VSC): survey and plan
 
-Status: approved 2026-12-05, branch `feat/volume-self-calibration` (from `main`; rebase after
+Status: superseded in direction by [2026-12-06-vsc-research-direction.md](2026-12-06-vsc-research-direction.md) (read that first). Approved 2026-12-05, branch `feat/volume-self-calibration` (from `main`; rebase after
 PR #74 merges). Decided: correction A first and B only on evidence; command-line tool first; OTF
 after the camera part; the benchmark imitates the real recording wp2. No dumbbell or plate recording
 named yet, so step 3 can show consistency, not scale, until there is one.
