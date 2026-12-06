@@ -267,3 +267,47 @@ def test_a_curved_window_is_the_flat_one_at_zero_curvature_and_grows_with_it():
     assert 0.0 < sizes[0] < sizes[1]  # a stronger curvature is a larger error
     case = b.make_case(s, "cylinder", 0.5)
     assert b.geometry(case.truth, case.model, s).disparity_px == pytest.approx(0.5, rel=0.05)
+
+
+def test_a_model_that_would_change_the_velocities_too_much_is_refused(tmp_path):
+    """The choice is not only about matches: a correction whose displacement of the points has a gradient larger than
+    the tolerance (it would scale, stretch or bend every velocity by that fraction) is not taken."""
+    from openptv2.storage import RunStore
+    from openptv2.vsc import select
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=500, frames=8)
+    case = b.make_case(s, "warp", 0.8)
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        pos = b.record(s, case.truth, tmp_path / "r.zarr")
+        b.match(s, case.model, tmp_path / "r.zarr", pos)
+        s.vpar.eps0 = 1.0 * s.rig.cpar.pix_x
+        store = RunStore(str(tmp_path / "r.zarr"), mode="r")
+
+        def choose(tolerance):
+            return select.choose_model(store, sorted(pos), case.model, s.rig.cpar, s.vpar, folds=2, match_frames=2,
+                                       bands_px=(0.5, 1.0, 2.0), max_velocity_change=tolerance)
+
+        free = choose(None)
+        sizes = sorted(e.size for e in free.effect.values())
+        middle = 0.5 * (sizes[0] + sizes[1])  # allows only the smallest change
+        some = choose(middle)
+        none = choose(0.0)
+    assert free.name != select.NONE and not any(free.refused(n) for n in free.effect)  # off: nothing refused
+    assert some.name == select.NONE or some.effect[some.name].size <= middle
+    assert [n for n in some.effect if some.effect[n].size > middle] and "Refused" in some.reason
+    assert none.name == select.NONE and "No model is allowed" in none.reason
+    assert "(refused)" in none.text()
+
+
+def test_the_velocity_effect_of_the_same_cameras_is_nothing():
+    from openptv2.vsc import select
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=300, frames=1)
+    pts = b.volume_points(s, 300, seed=2)
+    blobs = s.rig.project(pts)
+    blobs = blobs[np.isfinite(blobs).all(axis=(1, 2))]
+    e = select.velocity_effect(blobs, s.rig.cals, s.rig.cals, s.rig.cpar, s.vpar)
+    assert e.size < 1e-9

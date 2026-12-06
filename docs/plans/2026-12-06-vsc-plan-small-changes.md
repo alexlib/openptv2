@@ -225,7 +225,7 @@ The residual is still printed.
 
 | recording | frames | chosen | consistent matches vs as calibrated (0.5 / 1 / 2 px) |
 |---|---|---|---|
-| wp2 | 40 | exterior + interior + lens | +59 % / +11 % / +1 % |
+| wp2 | 40 | exterior + interior + lens (by matches alone; since 2026-12-07 refused by the velocity criterion below, principal point chosen) | +59 % / +11 % / +1 % |
 | wp2 | 4, 8, 16 | exterior + interior + lens | +58-60 % / +9-11 % / +1-2 % |
 | wp1 | 40 | exterior + interior + lens | (same as wp2) |
 | lv_multi wp5 | 20 | **exterior + principal point** | +55 % / +7 % / +2 % (lens terms: +54 % / -7 % / -12 %) |
@@ -242,6 +242,35 @@ frames, so tracks are short): points per frame 1301 as calibrated, 1314 exterior
 principal point**, 1240 with the lens terms (-5 %); points in tracks of 1-2 frames 482, 482, 471, 465.
 The model `vsc.select` chose (principal point) is the one that gains on tracks, and the lens terms it
 rejected lose points, as it predicted.
+
+**Second criterion: the velocity change a correction induces (2026-12-07).** The velocity study showed
+the match score alone can take the lens terms for a smooth distortion although they raise the strain
+error. `vsc.select.velocity_effect` measures, from the held-out blobs triangulated with the old and the
+new cameras (no truth, noise cancels), the gradient of the displacement the correction gives the points:
+a velocity `v` becomes `(I + grad D) v`, so this gradient *is* the change every velocity undergoes.
+It is reported as a uniform scale, an anisotropic part (stretch, shear, rotation) and the spread of the
+local gradient about its mean (what differs from place to place and so moves strain and vorticity).
+A model whose largest part exceeds `max_velocity_change` (default 0.5 %; `--max-velocity-change`,
+negative or `None` switches it off) is refused.
+
+On the truth benchmark (wp2 rig, 15 cases) the induced change of 0.5 % or more went with a *worse* true
+velocity error in 3 of 4 cases (lens terms on a 0.3 and a 0.5 px smooth distortion: 0.54 and 0.81 %,
+strain error 1.6 to 2.3 % and 2.7 to 3.6 %; the exterior model on the 0.3 px one: 0.75 %), one flagged
+case was not worse (0.53 %), and one worse case was missed (the exterior model on a 0.5 px cylinder,
+0.38 %); below 0.1 % (camera drift, wedged window) a correction never did harm.
+
+| recording | exterior | + principal point | + interior and lens |
+|---|---|---|---|
+| wp2 (scale / rest / varying, %) | +0.07 / 0.26 / 0.03 | +0.01 / 0.22 / 0.22 | +0.02 / 0.19 / **0.69** (refused) |
+| lv_multi wp5 | -0.14 / 0.43 / 0.06 | +0.09 / 0.39 / 0.36 | +0.05 / 0.15 / **0.57** (refused) |
+
+The spatially varying part separates the models: about 0.05 %, 0.2-0.35 % and 0.6-0.7 %. **This
+changes the choice for wp2**: the lens terms (+59 % matches at a 0.5 px band, +11 % at 1 px) are refused
+and the principal-point model is chosen (+30 % / +5 %); lv_multi keeps the principal point (its lens
+terms were refused on matches already). Whoever prefers matches to the velocity guarantee raises the
+tolerance (`--max-velocity-change 0.01` takes the lens terms back). The criterion is a policy, not a
+proof: it cannot tell a change towards the truth from one away from it, only that a change that large
+is not safe to make without an independent length to say so (the target points, step 7).
 
 What is still open: the choice trusts consistent matches at three bands as the criterion; whether the
 model that wins this criterion also wins on tracking was checked for wp2 (lens terms) but not for

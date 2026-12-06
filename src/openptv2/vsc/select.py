@@ -15,8 +15,17 @@ points the starting calibration already matched: the first version of this modul
 chose the lens terms for lv_multi where they lose 14 % of the matches). The leave-one-camera-out
 residual of the held-out points is reported alongside.
 
-The model chosen is the simplest whose score is within one standard error of the best (paired over
-the folds), and "as calibrated" unless the best gains at least ``min_gain``.
+Matches are not the whole goal: the lens terms win on matches and can bias strain and vorticity (the
+velocity study, docs/plans/2026-12-06-vsc-plan-small-changes.md). A model is therefore refused when the
+correction it makes would change the velocities by more than ``max_velocity_change`` (default 0.5 %,
+:func:`velocity_effect`: the gradient of the displacement the correction gives the points, which is the
+change it induces in every velocity, a uniform scale or stretch, and a part that differs from place to
+place and so changes strain and vorticity). On the truth benchmark, a change of 0.5 % or more went with a
+worse velocity error in 3 of 4 cases, a smaller one never did. The tolerance is a policy: raise it to
+take the matches, ``None`` switches the test off.
+
+The model chosen, among those allowed, is the simplest whose score is within one standard error of the
+best (paired over the folds), and "as calibrated" unless the best gains at least ``min_gain``.
 
     uv run python -m openptv2.vsc.select <parameters.yaml> [--frames 40] [--folds 4]
 """
@@ -35,6 +44,7 @@ import numpy as np
 from openptv2.vsc.frame import MODELS
 
 NONE = "as calibrated"
+MAX_VELOCITY_CHANGE = 0.005  # a correction may change velocities by at most 0.5 % (see ``velocity_effect``)
 BANDS_PX = (0.5, 1.0, 2.0)
 # simplest first; the number of free parameters orders them
 CANDIDATES = {
@@ -42,6 +52,48 @@ CANDIDATES = {
     "exterior + principal point": MODELS["exterior + principal point"],
     "exterior + interior + lens": MODELS["exterior + interior + lens (openptv2 selfcal)"],
 }
+
+
+@dataclass
+class VelocityEffect:
+    """What a correction does to every velocity measured afterwards, from the displacement it gives the points.
+
+    A correction moves the point at ``x`` by ``D(x)``; a velocity ``v`` becomes ``(I + grad D) v``. So the
+    gradient of ``D`` is the change the correction induces in the velocities and, through their variation in
+    space, in the strain and the vorticity. It is computed from the same blobs triangulated with the old and
+    with the new cameras: no truth and no noise (the noise cancels). All in fractions of the velocity."""
+
+    scale: float  # mean of trace(grad D) / 3: every velocity scaled by this fraction
+    anisotropic: float  # the rest of the mean gradient: stretch, shear, rotation (Frobenius norm)
+    varying: float  # RMS spread of the local gradient about its mean: a change that differs from place to place
+
+    @property
+    def size(self) -> float:
+        return max(abs(self.scale), self.anisotropic, self.varying)
+
+
+def velocity_effect(blobs: np.ndarray, old: list, new: list, cpar: Any, vpar: Any, k: int = 24,
+                    max_points: int = 3000) -> VelocityEffect:
+    """The :class:`VelocityEffect` of replacing the cameras ``old`` by ``new`` on the (N, C, 2) ``blobs``."""
+    from scipy.spatial import cKDTree
+
+    from openptv2.vsc.frame import _triangulate
+    from openptv2.vsc.velocity import local_gradients
+
+    if len(blobs) > max_points:
+        blobs = blobs[np.random.default_rng(0).permutation(len(blobs))[:max_points]]
+    x_old, x_new = _triangulate(blobs, old, cpar, vpar), _triangulate(blobs, new, cpar, vpar)
+    ok = np.isfinite(x_old).all(axis=1) & np.isfinite(x_new).all(axis=1)
+    x_old, x_new = x_old[ok], x_new[ok]
+    if len(x_old) < 8:
+        raise ValueError("need at least 8 points to measure the change of the velocities")
+    k = min(k, len(x_old) - 1)
+    neighbours = cKDTree(x_old).query(x_old, k=k + 1)[1]
+    grad = local_gradients(x_old, x_new - x_old, neighbours)  # (N, 3, 3): d D_i / d x_j
+    mean = grad.mean(axis=0)
+    scale = float(np.trace(mean) / 3)
+    return VelocityEffect(scale, float(np.linalg.norm(mean - scale * np.eye(3))),
+                          float(np.sqrt(np.mean(np.sum((grad - mean) ** 2, axis=(1, 2))))))
 
 
 @dataclass
@@ -56,20 +108,27 @@ class Choice:
     reason: str = ""
     free: dict[str, int] = field(default_factory=dict)
     bands: tuple = BANDS_PX
+    effect: dict[str, VelocityEffect] = field(default_factory=dict)  # model -> change of the velocities it induces
+    max_change: float | None = None  # the tolerance used
+
+    def refused(self, name: str) -> bool:
+        return self.max_change is not None and name in self.effect and self.effect[name].size > self.max_change
 
     def text(self) -> str:
         head = " | ".join(f"matches at {b:g} px" for b in self.bands)
         rows = [f"{self.n_points} points of {self.n_frames} frames, {self.folds} folds of frames.", "",
-                f"| model | free parameters | {head} | score | held-out residual px |",
-                "|---|---|" + "---|" * len(self.bands) + "---|---|"]
+                f"| model | free parameters | {head} | score | held-out residual px | velocity change: scale / rest / varying % |",
+                "|---|---|" + "---|" * len(self.bands) + "---|---|---|"]
         base = self.matches[NONE]
         for name in self.scores:
             cells = " | ".join(f"{int(m)} ({100 * (m / b - 1):+.0f} %)" if name != NONE else f"{int(m)}"
                                for m, b in zip(self.matches[name], base))
             se = float(np.std(self.scores[name], ddof=1) / np.sqrt(self.folds)) if self.folds > 1 else float("nan")
-            mark = " **chosen**" if name == self.name else ""
+            mark = " **chosen**" if name == self.name else (" (refused)" if self.refused(name) else "")
+            ef = self.effect.get(name)
+            change = f"{100 * ef.scale:+.2f} / {100 * ef.anisotropic:.2f} / {100 * ef.varying:.2f}" if ef else "-"
             rows.append(f"| {name}{mark} | {self.free.get(name, 0)} | {cells} | "
-                        f"{100 * np.mean(self.scores[name]):+.1f} ± {100 * se:.1f} % | {np.mean(self.residual[name]):.4f} |")
+                        f"{100 * np.mean(self.scores[name]):+.1f} ± {100 * se:.1f} % | {np.mean(self.residual[name]):.4f} | {change} |")
         return "\n".join(rows + ["", self.reason])
 
 
@@ -109,7 +168,8 @@ def consistent_matches(store: Any, frames: list, cals: list, cpar: Any, vpar: An
 
 def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, models: dict | None = None,
                  folds: int = 4, cap_px: float = 1.0, min_gain: float = 0.02, max_points: int = 6000,
-                 match_frames: int = 2, bands_px: tuple = BANDS_PX) -> Choice:
+                 match_frames: int = 2, bands_px: tuple = BANDS_PX,
+                 max_velocity_change: float | None = MAX_VELOCITY_CHANGE) -> Choice:
     """Cross-validate the camera models over the frames of ``store``; see the module text.
     ``match_frames``: frames of each held-out block that are matched again (the matching is the slow part)."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
@@ -128,6 +188,7 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
     names = [NONE, *models]
     counts = {n: np.zeros((folds, len(bands_px))) for n in names}
     residual = {n: np.zeros(folds) for n in names}
+    effects = {n: np.zeros((folds, 3)) for n in models}
     for k in range(folds):
         train, test = centre[fold_of != k], centre[fold_of == k]
         held = [f for i, f in enumerate(used) if i % folds == k][:match_frames]
@@ -137,24 +198,35 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
         for name in names:
             residual[name][k] = robust_rms(loco_vectors(test, fitted[name], cpar, vpar), cap_px)
             counts[name][k] = consistent_matches(store, held, fitted[name], cpar, vpar, bands_px)
+            if name != NONE:
+                e = velocity_effect(test, cals, fitted[name], cpar, vpar)
+                effects[name][k] = (e.scale, e.anisotropic, e.varying)
     scores = {n: np.mean(np.log((counts[n] + 1.0) / (counts[NONE] + 1.0)), axis=1) for n in names}
     free_counts = {name: len(free) for name, free in models.items()}
-    common: dict[str, Any] = dict(residual=residual, matches={n: counts[n].sum(axis=0) for n in names},
-                                  n_points=len(centre), n_frames=len(used), folds=folds, free=free_counts, bands=bands_px)
-    best = max(models, key=lambda n: scores[n].mean())
+    effect = {n: VelocityEffect(*effects[n].mean(axis=0)) for n in models}
+    common: dict[str, Any] = dict(residual=residual, matches={n: counts[n].sum(axis=0) for n in names}, n_points=len(centre),
+                                  n_frames=len(used), folds=folds, free=free_counts, bands=bands_px, effect=effect,
+                                  max_change=max_velocity_change)
+    allowed = [n for n in models if max_velocity_change is None or effect[n].size <= max_velocity_change]
+    refused = [n for n in models if n not in allowed]
+    note = "" if not refused else " Refused for changing the velocities by more than {:.1f} %: {}.".format(
+        100 * (max_velocity_change or 0), ", ".join(f"{n} ({100 * effect[n].size:.2f} %)" for n in refused))
+    if not allowed:
+        return Choice(NONE, scores, reason="No model is allowed." + note, **common)
+    best = max(allowed, key=lambda n: scores[n].mean())
     gain = float(np.exp(scores[best].mean()) - 1.0)
     if gain < min_gain:
-        return Choice(NONE, scores, reason=f"The best model ({best}) gains {100 * gain:.1f} % < {100 * min_gain:.0f} %: "
-                                           "no correction.", **common)
+        return Choice(NONE, scores, reason=f"The best allowed model ({best}) gains {100 * gain:.1f} % < "
+                                           f"{100 * min_gain:.0f} %: no correction." + note, **common)
     chosen = best
-    for name in sorted(models, key=lambda n: free_counts[n]):  # simplest first
+    for name in sorted(allowed, key=lambda n: free_counts[n]):  # simplest first
         diff = scores[best] - scores[name]
         se = float(np.std(diff, ddof=1) / np.sqrt(folds)) if folds > 1 else 0.0
         if diff.mean() <= se:
             chosen = name
             break
-    return Choice(chosen, scores, reason=f"Best: {best} ({100 * gain:.1f} % more consistent matches than as calibrated); "
-                                         f"the simplest model within one standard error of it is {chosen}.", **common)
+    return Choice(chosen, scores, reason=f"Best allowed: {best} ({100 * gain:.1f} % more consistent matches than as calibrated); "
+                                         f"the simplest model within one standard error of it is {chosen}." + note, **common)
 
 
 def corrected(choice: Choice, store: Any, frames: list, cals: list, cpar: Any, vpar: Any,
@@ -179,13 +251,17 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("yaml_file")
     parser.add_argument("--frames", type=int, default=40, help="frames to use, spread over the recording")
     parser.add_argument("--folds", type=int, default=4)
+    parser.add_argument("--max-velocity-change", type=float, default=MAX_VELOCITY_CHANGE,
+                        help="refuse a model whose correction changes velocities by more than this fraction (default 0.005; "
+                             "a negative value switches the test off)")
     parser.add_argument("--out")
     args = parser.parse_args(argv)
     warnings.simplefilter("ignore")
     s = load(args.yaml_file)
     frames = stored_frames(s.store, len(s.cals))
     use, _ = split_frames(frames, args.frames, 1)
-    choice = choose_model(s.store, use, s.cals, s.cpar, s.vpar, folds=args.folds)
+    tolerance = None if args.max_velocity_change < 0 else args.max_velocity_change
+    choice = choose_model(s.store, use, s.cals, s.cpar, s.vpar, folds=args.folds, max_velocity_change=tolerance)
     print(choice.text())
     if args.out:
         Path(args.out).write_text(choice.text() + "\n", encoding="utf-8")
