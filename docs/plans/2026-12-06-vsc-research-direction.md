@@ -217,10 +217,29 @@ recordings, i.e. the "index about 1.3" was the unanchored weak mode, not the flu
 accuracy is now limited at 0.2-0.3 mm in the block region, to be explained (detection noise of the
 dots, the pairing made with the current calibration, the block itself).
 
-Open question (kept for the user): the YAMLs say n3 = 1.41 for wp1, wp2, lv_multi and test_splitter, the
-same numbers as the test_splitter fixture; if the fluid is water the index is 1.33. The anchored fit
-cannot tell (it returns 1.41). Not tested: whether the anchored fit would detect a wrong index at all
-(the simulation above was unanchored); that needs the same benchmark with a far-range anchor body.
+**The fluid (the user, 2026-12-07):** water and glycerol in an unknown ratio, chosen so that a silicone pipe
+inside the fluid is almost transparent (index matched; no large reflections are seen). So the YAMLs'
+n3 = 1.41 is a physical choice (a mix of about 55-60 % glycerol by mass, roughly, between water 1.333 and
+glycerol 1.474), not a copied default, and I withdraw the earlier suspicion that it was copied from the
+test_splitter fixture. Consequences:
+
+1. **The index is a real, uncertain parameter**: the ratio is unknown (so n3 is known to perhaps 0.01 =
+   0.7 %), it changes with temperature (a few 1e-4 per kelvin) and with water taken up from the air or
+   evaporated. The benchmark gives about 0.8 % of depth stretch per 1 % of index error (an upper bound: the
+   plate calibration in the fluid absorbs part of it). A refractometer reading of the fluid at the working
+   temperature (0.001 or better) would remove it as an uncertainty, at no computing cost.
+2. **A physical bound rejects the tracer-only estimate by itself**: it returned 1.282 and 1.295 on lv_multi and
+   wp1, below water (1.333); no water-glycerol mix has that index. The prior of a fit should be a bound
+   (1.333 to 1.474) around the measured value, not sigma 0.2 around the YAML.
+3. **A matched pipe is not a measurable source of error, but "no reflections" is a weak test**: reflection
+   goes with the square of the index step (0.01 gives a reflectance of about 1e-5, invisible), bending with
+   the step itself. By the slab formula the lateral displacement of a ray crossing a wall of thickness t at
+   angle theta is about t theta (delta n / n): 3 mm, 0.3 rad and delta n = 0.01 give about 6 um (an estimate,
+   not a measurement); only a step of a few hundredths would matter, which the ratio and temperature
+   drift of a mix could reach over a long run. The cylindrical-window case measured above is the
+   window (acrylic 1.49 against fluid 1.41), not the pipe.
+4. The anchored fit returns 1.409 (wp2) and 1.401 (lv_multi): consistent with the intended index, but the
+   simulation of the anchored fit detecting a *wrong* index has not been done.
 
 ## Sources read
 
