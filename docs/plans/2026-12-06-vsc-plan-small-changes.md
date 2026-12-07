@@ -576,6 +576,37 @@ frame). The block veto (5 %) and the match score stay. Result of `vsc.run` with 
 | tracer points move | 67 um, 7.1 standard errors | 35 um, 3.1 standard errors |
 | velocities change (scale / rest / varying) | +0.01 / 0.35 / 0.60 % | +0.08 / 0.27 / 0.25 % |
 
+### The 0.2-0.3 mm floor at the calibration block is detection noise, not calibration error (2026-12-08)
+
+The held-out block points stay 0.2-0.3 mm from their known positions after the correction. Three candidate
+causes were separated on the real blocks (each camera fitted to all its block points with exterior, interior
+and lens terms; `scratch/vsc_scripts/floor.py`, 92 / 104 points, 46 / 77 seen by three cameras or more):
+
+| | wp2 | lv_multi wp5 |
+|---|---|---|
+| residual of the dots about a smooth camera model (median / rms) | 0.37 / 0.47 px | 0.35 / 0.51 px (the tracers agree to 0.34 px) |
+| one pixel in object space | 184 um | 173 um |
+| 3D error that pure detection noise of that size predicts (rms) | 240 um | 212 um |
+| measured offsets of the points seen by >= 3 cameras (rms; x / y / z) | 173 um (53 / 50 / 157) | 148 um (52 / 49 / 129) |
+| share of the residual explained by one 3D offset per point (chance for noise alone) | 72 % (47 %) | 72 % (42 %) |
+| neighbour correlation of those offsets (random pairs) | +0.20 (+0.02) | +0.47 (+0.06) |
+| plane means explain the z offset (chance) | 15 % (7 %) | 11 % (4 %) |
+| z offset against z | +2.1 um/mm (+0.21 %), 1.5 standard errors | +2.3 um/mm (+0.23 %) |
+| residual against dot size / distance from the image centre | no trend | no trend |
+
+1. **The floor is the detection noise of the dots, amplified by the triangulation geometry**: 0.35 px per
+   camera (the same as the tracers, so it is the centroid detector, not the block) is about 65 um laterally
+   and, with the cameras on one side at small angles, 130-157 um in depth. The measured offsets are 70-72 %
+   of what that noise predicts (the fit absorbs some).
+2. **No excess to explain**: the plane means explain 11-15 % of the z offsets (chance 4-7 %), the offsets
+   are not smooth in space (neighbour correlation 0.2-0.5, a smooth model error would give 1), the residual
+   does not depend on dot size or position. There is no evidence of errors in the block's coordinates or of
+   plane-level depth errors; the depth-scale slope of +0.2 % is within two standard errors.
+3. So the calibration is at the **noise floor of the centroid detection**, in both the block and the
+   tracers. Further gains in 3D accuracy do not come from a better camera model but from better dot and
+   particle centroids, or from averaging more points (the bootstrap says the correction itself is
+   determined to 9-12 um, far below the 150-240 um of a single point).
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen
