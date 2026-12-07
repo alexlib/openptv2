@@ -277,8 +277,11 @@ through the known flow, positions triangulated with the fitted cameras.
    scales depth (effective focal length n f) and bends velocities. They are alike in being weak from one
    plane and degenerate with each other and with the focal length to first order (Treibitz 2012).
 
-Recommendation: n3 a measured input (refractometer, working temperature), with a bound; an optional fit
-only with a depth-spanning target, with its residual profile reported; never from tracers alone.
+**Decision (the user, 2026-12-07): n3 remains a measured input and is never fitted; calibration is always
+made with a target that spans depth.** No optional n3 fit is added to the calibration or to VSC. The
+index comes from a refractometer reading at the working temperature (a recalibration, or a new reading,
+when the fluid or its temperature changes). The simulations above stay as the reason: a free n is
+degenerate with focal length and distance from one plane and not determined by the real blocks.
 
 ## Sources read
 
