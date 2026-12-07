@@ -500,6 +500,45 @@ With the block anchored and the lens terms refused, wp2 trades the unanchored st
 (lens terms) for +28 % (principal point); the lens terms would take the held-out block a little further
 (-13 %) but change the velocities by 0.6 %. `--max-velocity-change 0.01` takes them back.
 
+### Ghosts, bootstrapping and consensus voting; how well is the correction determined (2026-12-08)
+
+The user's idea: tracers are always questionable because of ghosts; bootstrap the VSC and let the fits vote
+on which tracer points are real, to trust the calibration more. Tested on the truth benchmark (wp2 rig,
+1500 particles, 12 frames, every wrong quadruplet known; `vsc.correct` with the principal-point model):
+
+| case (matching band) | ghosts in the matches | AUC ghost vs real: start / one corrected fit / bootstrap out-of-bag residual / vote | ghosts left keeping 95 % of the real ones: start -> corrected |
+|---|---|---|---|
+| warp 0.3 px (1 px) | 3.1 % | 0.52 / (0.70) / 0.70 / 0.51 | 2.9 -> 2.5 % |
+| warp 0.3 px (3 px) | 7.2 % | 0.81 / 0.88 / 0.88 / 0.78 | 2.9 -> 2.4 % |
+| camera drift 0.5 px (2 px) | 9.4 % | 0.51 / 0.945 / 0.945 / 0.68 | 7.4 -> 1.7 % |
+
+1. **Ghosts do not damage the correction.** Fitted to all matches (3-9 % ghosts) or to the real matches only
+   the cameras came out the same: 3D error 199 / 200, 198 / 199, 133 / 134 um (disparity 0.176 / 0.175,
+   0.174 / 0.173, 0.015 / 0.005). The robust loss and the inlier test absorb them. The correction is not what
+   ghosts threaten.
+2. **A corrected camera set separates ghosts from real matches far better than the starting set** when the
+   start is wrong (AUC 0.51 -> 0.945, ghosts 7.4 -> 1.7 % at the same recall): a ghost's reprojection
+   residual is uniform up to the band, a real match's is noise, and the start's error hides the difference.
+   This is the band study again: a consistent calibration lets the band, and so the ghosts, shrink.
+3. **Bootstrapping and voting add nothing to that**: one corrected fit and the bootstrap out-of-bag median give
+   the same AUC to three digits, and the consensus vote is worse (0.68-0.78). Not built into the matching.
+4. What a bootstrap is good for is **trust in the correction**: `vsc.trust.bootstrap_correction` refits the
+   chosen model to random halves of the frames (and of the block points) and reports the correction's size
+   against its standard error (for half-samples the scatter equals the standard error of the fit to all the
+   frames), and the same for the velocity change it induces. `vsc.run --bootstrap 12` prints it. Real
+   recordings: wp2 43 um, standard error 10 um, 4.4 standard errors, velocity change rest-of-gradient
+   +0.36 +- 0.02 %, varying +0.17 +- 0.01 %; lv_multi 36 um, 12 um, 3.1 standard errors. Benchmark: a bowed
+   image 13 standard errors; nothing to correct 0.7; a camera drift about 1 (a drift is nearly a pure shift
+   in 3D, which the fixed-points correction leaves alone). Fewer than 8 check blobs: "not computed".
+
+The block's weight in the fits is now an option, `--anchor-share` (default 0.2): on wp2 with the chosen
+model 5 % of the weight gave +32 % matches on unseen frames and a held-out block 10 % better, 50 % gave +23 %
+and 9 %: it hardly matters there.
+
+Open, for the goal of long smooth trajectories: points that lie on tracks of many frames are almost never
+ghosts, so they are a cleaner tracer set than the quadruplets; correct, re-match with the narrower band, track,
+refit on the tracked points, and see whether the trajectories get longer (the DLR approach of Schanz et al.).
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen

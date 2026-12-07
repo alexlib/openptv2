@@ -51,6 +51,22 @@ def check_on_unseen_frames(s: Any, cals: list, new: list, test: list) -> list:
     return lines
 
 
+def how_well_determined(s: Any, choice: Any, train: list, test: list, anchors: Any, args: Any) -> list:
+    """The bootstrap of ``vsc.trust`` for the chosen model, on blobs of the frames kept for the check."""
+    from openptv2.calibration_consistency import collect_clean_points, inlier_mask
+    from openptv2.vsc.trust import bootstrap_correction
+
+    clean = collect_clean_points(s.store, test, len(s.cals))
+    keep, _ = inlier_mask(clean["centre"], clean["pos"], s.cals, s.cpar)
+    blobs = clean["centre"][keep]
+    try:
+        t = bootstrap_correction(s.store, train, s.cals, s.cpar, s.vpar, select.CANDIDATES[choice.name], blobs, anchors=anchors,
+                                 anchor_share=args.anchor_share, n=args.bootstrap)
+    except ValueError as e:  # too few frames or points to resample
+        return [f"Not computed: {e}."]
+    return t.text().split("\n")
+
+
 def write_cameras(base: Path, new: list, out: Path) -> list:
     """``camN.tif.ori`` / ``.addpar`` of the corrected cameras in ``out``, named as in the experiment."""
     from openptv2.autocalibration import cam_files
@@ -77,7 +93,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-velocity-change", type=float, default=select.MAX_VELOCITY_CHANGE,
                         help="refuse a model that changes velocities by more than this fraction (negative: off)")
     parser.add_argument("--no-anchors", action="store_true", help="do not use the calibration block")
+    parser.add_argument("--bootstrap", type=int, default=12, help="fits to random halves of the data to see how well the "
+                        "correction is determined (0: skip)")
+    parser.add_argument("--anchor-share", type=float, default=select.ANCHOR_SHARE,
+                        help="the share of each camera's weight that the calibration block carries against the particles "
+                             "(default 0.2; towards 1 the cameras follow the block, towards 0 the particles)")
     args = parser.parse_args(argv)
+    if not 0.0 <= args.anchor_share < 1.0:
+        parser.error("--anchor-share is a fraction between 0 and 1 (0.2 means 20 %)")
     warnings.simplefilter("ignore")
     yaml_path = Path(args.yaml_file).resolve()
     s = load(yaml_path)
@@ -87,7 +110,7 @@ def main(argv: list[str] | None = None) -> None:
     anchors: Anchors | None = None if args.no_anchors else find_anchors(yaml_path.parent, s.cals, s.cpar)
     tolerance = None if args.max_velocity_change < 0 else args.max_velocity_change
     choice = select.choose_model(s.store, train, s.cals, s.cpar, s.vpar, folds=args.folds, max_velocity_change=tolerance,
-                                 anchors=anchors)
+                                 anchors=anchors, anchor_share=args.anchor_share)
     parts = [f"# Camera correction of {yaml_path.name}", "",
              f"{len(train)} frames for the fit, {len(test)} further frames for the check. Fluid index n3 = {float(s.cpar.mm.n3)} "
              "(from the YAML, not fitted).", ""]
@@ -95,14 +118,17 @@ def main(argv: list[str] | None = None) -> None:
         parts += ["**No calibration block was found: the correction is anchored to nothing.** It makes the cameras agree with "
                   "each other; where the volume lies is whatever the starting calibration said.", ""]
     else:
-        parts += [f"The calibration block gives {len(anchors)} anchor points (seen by two cameras or more); the model choice "
-                  "leaves a fold of them out each time and scores the cameras on them.", ""]
+        parts += [f"The calibration block gives {len(anchors)} anchor points (seen by two cameras or more) and carries "
+                  f"{100 * args.anchor_share:.0f} % of each camera's weight in the fits; the model choice leaves a fold of "
+                  "them out each time and scores the cameras on them.", ""]
     parts += [choice.text(), ""]
     if choice.name == select.NONE:
         parts += ["No correction is written: the starting cameras stay."]
     else:
-        new = select.corrected(choice, s.store, train, s.cals, s.cpar, s.vpar, anchors=anchors)
+        new = select.corrected(choice, s.store, train, s.cals, s.cpar, s.vpar, anchors=anchors, anchor_share=args.anchor_share)
         parts += [f"## Check on {len(test)} frames the fit never saw", "", *check_on_unseen_frames(s, s.cals, new, test), ""]
+        if args.bootstrap >= 4:
+            parts += ["## How well is the correction determined", "", *how_well_determined(s, choice, train, test, anchors, args), ""]
         files = write_cameras(yaml_path.parent, new, out)
         parts += ["## Written", "", *[f"- {f}" for f in files], "",
                   "Point `cal_ori.img_ori` of a copy of the YAML at these files to use them."]

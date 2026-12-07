@@ -366,3 +366,43 @@ def test_the_model_choice_uses_the_anchors_and_reports_the_held_out_block(tmp_pa
     assert choice.name != select.NONE and not choice.blocked(choice.name)
     assert choice.block_mean(choice.name) <= choice.block_mean(select.NONE)  # the left-out block points are no worse
     assert "held-out block 3D error" in choice.text()
+
+
+def _trust(tmp_path, kind, size, n=10):
+    from openptv2.calibration_consistency import collect_clean_points, inlier_mask
+    from openptv2.storage import RunStore
+    from openptv2.vsc.frame import MODELS
+    from openptv2.vsc.trust import bootstrap_correction
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=500, frames=10)
+        case = b.Case("none", 0.0, s.rig, list(s.rig.cals)) if kind == "none" else b.make_case(s, kind, size)
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        pos = b.record(s, case.truth, tmp_path / "r.zarr")
+        s.vpar.eps0 = 1.0 * s.rig.cpar.pix_x
+        b.match(s, case.model, tmp_path / "r.zarr", pos)
+        store, frames = RunStore(str(tmp_path / "r.zarr"), mode="r"), sorted(pos)
+        clean = collect_clean_points(store, frames[-2:], 4)
+        keep, _ = inlier_mask(clean["centre"], clean["pos"], case.model, s.rig.cpar)
+        return bootstrap_correction(store, frames[:-2], case.model, s.rig.cpar, s.vpar, MODELS["exterior + principal point"],
+                                    clean["centre"][keep], n=n)
+
+
+def test_the_bootstrap_says_when_the_tracers_determine_the_correction(tmp_path):
+    """A correction of a real error is many standard errors; of nothing, about one (it fits noise)."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    nothing = _trust(tmp_path / "a", "none", 0.0)
+    real = _trust(tmp_path / "b", "warp", 0.4)
+    assert nothing.sigmas < 2.0
+    assert real.sigmas > 5.0
+    assert real.n == 10 and "standard errors" in real.text() and "well determined" in real.text()
+    assert "NOT determined" in nothing.text()
+
+
+def test_the_bootstrap_refuses_when_there_are_too_few_blobs():
+    from openptv2.vsc.trust import bootstrap_correction
+
+    with pytest.raises(ValueError, match="too few"):
+        bootstrap_correction(None, [1, 2, 3, 4], [], None, None, (), np.zeros((3, 4, 2)))
