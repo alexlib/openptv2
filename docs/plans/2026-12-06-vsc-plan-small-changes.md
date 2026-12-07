@@ -563,6 +563,19 @@ settings):
    told from tracks; the benchmark shows lens terms raising the strain error for smooth distortions. The
    tolerance (`--max-velocity-change`, default 0.5 %) is the policy that decides.
 
+**Decision (the user, 2026-12-08): the velocity-change tolerance is 1 %** (`select.MAX_VELOCITY_CHANGE`,
+`--max-velocity-change`, was 0.5 %): without a ground truth a tighter guard refuses models for a risk that
+cannot be confirmed, and 1 % is below the per-particle noise (8 % of the largest velocity at 0.5 mm per
+frame). The block veto (5 %) and the match score stay. Result of `vsc.run` with the new default:
+
+| | wp2 | lv_multi wp5 |
+|---|---|---|
+| model chosen | exterior + interior + lens | exterior + principal point (the lens terms lose 6-10 % of the matches at wider bands) |
+| unseen frames, consistent matches 0.5 / 1 / 2 px | +58 % / +10 % / +2 % | +43 % / +7 % / +3 % |
+| held-out block 3D error | 350 -> 304 um (-13 %) | 229 -> 224 um (-2 %) |
+| tracer points move | 67 um, 7.1 standard errors | 35 um, 3.1 standard errors |
+| velocities change (scale / rest / varying) | +0.01 / 0.35 / 0.60 % | +0.08 / 0.27 / 0.25 % |
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen

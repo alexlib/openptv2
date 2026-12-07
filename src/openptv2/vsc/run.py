@@ -5,7 +5,7 @@ One command for the correction that the study (docs/plans/2026-12-06-vsc-plan-sm
 1. the calibration block's dots are found in the calibration images and paired with their known positions
    (the anchors; without them the correction is consistency only and says so);
 2. the camera model is chosen by cross-validation over frames and over block points (``vsc.select``): the most
-   consistent four-camera matches, among the models that neither change the velocities by more than 0.5 % nor leave
+   consistent four-camera matches, among the models that neither change the velocities by more than 1 % nor leave
    the left-out block points further from their known positions than the starting cameras;
 3. the cameras are fitted to all the particles and all the anchors with that model (points held fixed, so the
    volume stays where the calibration put it), and the result is checked on frames the fit never saw;

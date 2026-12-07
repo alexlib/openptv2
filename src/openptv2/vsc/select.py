@@ -17,10 +17,12 @@ residual of the held-out points is reported alongside.
 
 Matches are not the whole goal: the lens terms win on matches and can bias strain and vorticity (the
 velocity study, docs/plans/2026-12-06-vsc-plan-small-changes.md). A model is therefore refused when the
-correction it makes would change the velocities by more than ``max_velocity_change`` (default 0.5 %,
+correction it makes would change the velocities by more than ``max_velocity_change`` (default 1 %,
 :func:`velocity_effect`: the gradient of the displacement the correction gives the points, which is the
 change it induces in every velocity, a uniform scale or stretch, and a part that differs from place to
-place and so changes strain and vorticity). On the truth benchmark, a change of 0.5 % or more went with a
+place and so changes strain and vorticity). The default was 0.5 % until 2026-12-08, when the user took 1 %
+(without a ground truth a tighter guard refuses models for a risk that cannot be confirmed; 1 % is below the
+per-particle noise). On the truth benchmark, a change of 0.5 % or more went with a
 worse velocity error in 3 of 4 cases, a smaller one never did. The tolerance is a policy: raise it to
 take the matches, ``None`` switches the test off.
 
@@ -51,7 +53,7 @@ from openptv2.vsc.frame import MODELS
 NONE = "as calibrated"
 ANCHOR_SHARE = 0.2  # the block carries 20 % of each camera's weight in a fit (wp2, lv_multi: tracers +59 %, held-out block -23..-28 %)
 MAX_BLOCK_WORSENING = 0.05  # the held-out block may get at most 5 % worse than with the starting cameras
-MAX_VELOCITY_CHANGE = 0.005  # a correction may change velocities by at most 0.5 % (see ``velocity_effect``)
+MAX_VELOCITY_CHANGE = 0.01  # a correction may change velocities by at most 1 % (see ``velocity_effect``)
 BANDS_PX = (0.5, 1.0, 2.0)
 # simplest first; the number of free parameters orders them
 CANDIDATES = {
@@ -306,7 +308,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--frames", type=int, default=40, help="frames to use, spread over the recording")
     parser.add_argument("--folds", type=int, default=4)
     parser.add_argument("--max-velocity-change", type=float, default=MAX_VELOCITY_CHANGE,
-                        help="refuse a model whose correction changes velocities by more than this fraction (default 0.005; "
+                        help="refuse a model whose correction changes velocities by more than this fraction (default 0.01; "
                              "a negative value switches the test off)")
     parser.add_argument("--out")
     args = parser.parse_args(argv)
