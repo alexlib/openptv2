@@ -241,6 +241,45 @@ test_splitter fixture. Consequences:
 4. The anchored fit returns 1.409 (wp2) and 1.401 (lv_multi): consistent with the intended index, but the
    simulation of the anchored fit detecting a *wrong* index has not been done.
 
+### Do we need the index? Calibrating with a wrong n, and n as an optional fit (2026-12-07)
+
+Simulation on the wp2 rig: the truth index is 2 % above the model's; a plate calibration in the fluid
+(each camera fitted to the target points, exterior and focal length free, 0.1 px noise) is followed by
+triangulating tracers in the measurement volume (z -20..20); the velocity is measured on particles moving
+through the known flow, positions triangulated with the fitted cameras.
+
+| calibration target | n used | tracer 3D error / after shift+rotation (um) | velocity gain iso / rest, strain |
+|---|---|---|---|
+| 3D target filling the volume (z -20..20) | model, 2 % wrong | 73 / 60 | -0.20 / 0.58 %, 0.6 % |
+| | fitted from the target (found 1.4382, exactly the truth) | 4 / 2 | 0.00 / 0.01 %, 0.0 % |
+| block away from the volume (z -60..-25, 35 mm deep) | model, 2 % wrong | 220 / 72 | -0.28 / 0.60 %, 0.6 % |
+| | fitted from the block (exactly the truth) | 14 / 5 | -0.01 / 0.04 %, 0.0 % |
+| one plane at z = 0 | model, 2 % wrong | 228 / 227 | -0.65 / 1.60 %, 1.9 % |
+| | "fitted" from the plane (flat residual, an arbitrary +3 %) | 357 / 357 | +1.04 / 2.54 %, 2.9 % |
+| | true n (oracle) | 8 / 6 | 0.01 / 0.05 %, 0.1 % |
+
+1. A calibration made *in the fluid* absorbs most of a wrong n into the camera parameters (2 % error:
+   0.07-0.22 mm, velocity gain 0.2-0.3 %), if the target has depth; with one plane it cannot (0.23 mm,
+   gain 0.65 %, strain 1.9 %). Not recalibrating after the fluid changed (temperature, ratio) is the
+   expensive case: 2 % gave 1.1 mm and a 5-7 % depth stretch (measured above for 6-9 %).
+2. **n is identifiable from a depth-spanning target** (the residual has a parabola, 0.139 px at the truth, 0.184
+   and 0.188 at -2 % and +2 %) and fitting it removes the error (73 -> 4 um, 220 -> 14 um); from **one plane it
+   is degenerate** with focal length and distance (the residual is flat to the third digit) and a free n
+   makes the result worse (357 against 228 um).
+3. **On the real blocks the profile is almost flat**: with the exterior and the focal length free, wp2's
+   residual is 0.553, 0.545, 0.547, 0.557, 0.564, 0.574, 0.598, 0.645 px at n = 1.333, 1.36, 1.38, 1.40,
+   1.41 (YAML), 1.42, 1.44, 1.47; lv_multi's 0.646, 0.624, 0.623, 0.636, 0.648, 0.663, 0.701, 0.777; with
+   the lens terms free as well, 0.419-0.438 and 0.497-0.515 (no minimum). A 0.5 px floor of other errors
+   (dot detection, lens, the pairing) hides a 0.02-0.03 px signal: the real block does not determine n to
+   better than about +-0.04.
+4. **The glass vector is a different case**: its distance and thickness errors are almost pure shifts (1 mm
+   of thickness: 504 um, 5 um non-linear, harmless for velocity) and its tilt is small; n is the one that
+   scales depth (effective focal length n f) and bends velocities. They are alike in being weak from one
+   plane and degenerate with each other and with the focal length to first order (Treibitz 2012).
+
+Recommendation: n3 a measured input (refractometer, working temperature), with a bound; an optional fit
+only with a depth-spanning target, with its residual profile reported; never from tracers alone.
+
 ## Sources read
 
 Wieneke 2018 (FT), Wieneke patent US8120755 (FT), Michaelis et al. ISPIV 2021 (FT), Novara et al.
