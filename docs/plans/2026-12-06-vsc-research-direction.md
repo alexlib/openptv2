@@ -283,9 +283,54 @@ index comes from a refractometer reading at the working temperature (a recalibra
 when the fluid or its temperature changes). The simulations above stay as the reason: a free n is
 degenerate with focal length and distance from one plane and not determined by the real blocks.
 
+## Three more papers on refractive calibration (read 2026-12-08): no breakthrough for PTV
+
+Seegraeber et al. 2024 (arXiv 2405.18018, an open-source underwater calibration tool, flat and dome ports);
+Zhang et al. 2026 (Meas. Sci. Technol. 37 486001, refraction-aware calibration and rectification for
+underwater stereo); Xu et al. (OCEANS 2026, dome port with decentering, backward ray tracing). All three are
+underwater vision with one or two cameras at 0.4-1 m; none addresses volumetric PTV. What they say and what
+it means for us:
+
+1. **Do not fit what is known.** Seegraeber: "commonly known parts of the housing parameters (thickness, radius,
+   the three indices) are not optimized but considered constants; experiments show this improves stability".
+   Zhang: intrinsics and stereo extrinsics are calibrated *in air*, the indices measured, and only the window
+   (air-layer thickness, normal) is estimated underwater, because "the sensitivities of the image radius to f
+   and to the air-layer thickness d0 become approximately linearly dependent under small angles", which makes
+   the Hessian nearly singular (the f / d / n degeneracy of Treibitz et al. again). This is the user's n3
+   decision, from three independent groups.
+2. **Object-space objectives and physical constraints next to reprojection** (Zhang: ray-to-ray distance in mm,
+   known checkerboard lengths, planarity, Huber kernel, a Pareto front and a weighted Chebyshev pick; Xu: the 3D
+   error against known points through backward ray tracing; Seegraeber: a "virtual camera" error that avoids
+   the iterative forward projection). We already have all of it in other forms: the block as known points
+   (`vsc.anchors`), the ray-convergence miss distance (`cross_camera_rcm`), the dumbbell length
+   (`vsc.dumbbell`, `selfcal.Dumbbell`); the virtual-camera error would only make the fits faster.
+3. **Validation with a ball bar**: Zhang report 0.96 mm average absolute length error on a 100.24 mm bar
+   (about 1 %) at 400-600 mm with a 120 mm baseline. The synthetic dumbbell of `vsc.dumbbell` resolves 0.1 %
+   along the viewing axis with 100 poses of 20 mm in a PTV volume, ten times finer.
+4. **Depth-range-constrained epipolar geometry** (Zhang): in a refractive system the epipolar line is a curve
+   that depends on depth, so they remap the images to minimise the worst vertical error over the working depth
+   range. The matcher of openptv2 uses the chord between the projections of the ray at Zmin and Zmax
+   (`epi_mm`). **Measured here** (3000 random pixels, every camera pair, the library's own ray tracing and flat
+   projection, 21 depths between the volume's Zmin and Zmax): the true curve is at most **0.093 px (wp2) and
+   0.079 px (lv_multi)** from the chord, median 0.02 / 0.015 px, against a matching noise of 0.35 px and a band
+   of 1 px. A curved epipolar search would gain nothing; not built.
+5. Their real calibrations report 0.21-0.25 px RMSE for checkerboard corners in air under good lighting, the same
+   level as the independent part of our dot scatter (about 0.25 px): the detection noise of our dots and
+   tracers (0.35 px) is not far from the best these groups obtain.
+6. Window tilt: Zhang's real housings show glass normals 9-32 mrad off the optical axis and an air-layer
+   thickness 20 % off its design value. In our geometry (thin window, small angles) a window tilt of 5 mrad
+   is 0.004 px and 17 um, a thickness error of 1 mm a pure 0.5 mm shift (harmless for velocities): the
+   physical window parameters are not where our errors are.
+
+Verdict: these papers confirm the choices already made (n3 measured and fixed, known parameters not fitted,
+object-space and length checks, physical models) and the one new geometric idea for matching is below
+the noise. No new branch was opened. What could still change the numbers lies on the experiment side
+(the lighting of the block, a camera angle that is larger, a refractometer reading, a dumbbell in the
+volume) and in detection noise, not in the calibration model.
+
 ## Sources read
 
 Wieneke 2018 (FT), Wieneke patent US8120755 (FT), Michaelis et al. ISPIV 2021 (FT), Novara et al.
 ISPIV 2019 (FT), Schanz et al. ISPIV 2019 (FT), Barta, Liberzon & Shnapp 2025 (FT), Zhang et al. 2026
-(FT), Ling et al. 2026 (FT), Treibitz et al. 2012 (FT); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
+(FT), Ling et al. 2026 (FT), Treibitz et al. 2012 (FT), Seegraeber et al. 2024 (FT), Zhang et al. 2026 MST 486001 (FT), Xu et al. 2026 (FT); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
 MyPTV, OpenLPT (read, not run). Links in [../vsc-disparity-and-3d.md](../vsc-disparity-and-3d.md).
