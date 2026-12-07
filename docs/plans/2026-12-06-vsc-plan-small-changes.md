@@ -646,6 +646,50 @@ or coaxial light, or the same dot imaged under several light directions and aver
 change; (3) the block lies 30-80 mm from the tracers, so what it anchors is extrapolated into the volume: a
 known length (a dumbbell) moving through the flow volume would be a check where the tracers are.
 
+### A dumbbell as an independent length check in the volume: synthetic model and test case (2026-12-08)
+
+`vsc.dumbbell` (`make_poses`, `analyse`, `sensitivity`; `uv run python -m openptv2.vsc.dumbbell`): two points a
+known distance L apart, moved through the measured volume in random positions and orientations, observed by
+the truth rig with the setup's centroid noise (0.15 px) and detection probability, triangulated with the cameras
+under test. The relative length error against the pose's orientation is a straight line in u_z^2 (u_z: the
+component along the viewing axis): intercept = the scale across the viewing axis, intercept + slope = the scale
+along it. Same data format as `selfcal.Dumbbell`, so a real recording read with `selfcal.dumbbell_from_store`
+goes through `analyse` unchanged. wp2 rig, 20 mm dumbbell, 300 poses, cameras of the model:
+
+| error of the cameras | scale across the viewing axis | along it | single pose | detected |
+|---|---|---|---|---|
+| none (exact) | +0.02 +- 0.03 % | -0.03 +- 0.05 % | 0.3 % | no (0.6 sigma) |
+| camera drift 0.5 px | +0.02 +- 0.03 % | -0.03 +- 0.05 % | 0.3 % | no (0.6 sigma) |
+| wedged window 0.5 px | +0.08 +- 0.05 % | +0.38 +- 0.09 % | 0.6 % | yes (4.3 sigma) |
+| smooth distortion 0.3 px | +0.10 +- 0.05 % | -0.20 +- 0.08 % | 0.5 % | borderline (2.5 sigma) |
+| bowed window 0.3 px | +0.44 +- 0.04 % | +1.05 +- 0.07 % | 0.5 % | yes (16 sigma) |
+| bowed window 0.9 px | +1.28 +- 0.08 % | +3.26 +- 0.14 % | 1.1 % | yes (24 sigma) |
+| fluid index +1 % | +0.02 +- 0.03 % | -1.07 +- 0.05 % | 0.5 % | yes (20 sigma) |
+| fluid index +2 % | +0.01 +- 0.03 % | -2.09 +- 0.05 % | 0.7 % | yes (40 sigma) |
+
+1. **It sees what disparity cannot** (the bowed window and the index error are 0.02-0.3 px of disparity) and
+   **says nothing about what does not matter** (a camera drift is a shift: no length, no velocity changes).
+2. **A wrong index is a pure depth stretch** (about -1 % along the axis per +1 % of index in this
+   configuration where the cameras were not recalibrated; nothing across), a bowed window a scale error in
+   both directions, larger along the axis. The length error averaged over orientations of the bowed window,
+   about +0.6 %, equals the velocity gain measured for the same case (+0.69 %), so the dumbbell reproduces the
+   velocity bias directly.
+3. **Design** (standard error of the scale along / across the viewing axis, exact cameras, 0.15 px noise):
+
+   | dumbbell | 30 poses | 100 poses | 300 poses | 1000 poses |
+   |---|---|---|---|---|
+   | 5 mm | 0.68 / 0.48 % | 0.38 / 0.22 % | 0.20 / 0.13 % | 0.12 / 0.07 % |
+   | 10 mm | 0.34 / 0.24 % | 0.19 / 0.11 % | 0.10 / 0.06 % | 0.06 / 0.04 % |
+   | 20 mm | 0.17 / 0.12 % | 0.10 / 0.06 % | 0.05 / 0.03 % | 0.03 / 0.02 % |
+   | 40 mm | 0.09 / 0.06 % | 0.05 / 0.03 % | 0.03 / 0.02 % | 0.01 / 0.01 % |
+
+   A 20 mm dumbbell with 100 poses sees a 0.3 % depth-scale error at 3 sigma; with 1 px of centroid noise
+   (a poorly lit image) the same 100 poses give 0.76 % / 0.48 %. The dumbbell must fit in the volume (the
+   wp2 box is 72 x 76 x 40 mm) and be imaged as sharply as the tracers.
+4. Tests: `tests/unit/test_vsc_dumbbell.py` (the one-sided rig of `test_data/test_splitter`: exact cameras and a
+   drift not seen, an index error of +2 % seen as a -2 % depth stretch, a bowed window as a scale error,
+   precision improves with poses and length, and a `selfcal.Dumbbell` goes through the same analysis).
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen
