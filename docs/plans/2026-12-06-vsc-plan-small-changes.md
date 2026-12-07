@@ -631,6 +631,21 @@ micrometres in object space and the cameras agree on it, which fits either (a) t
 positions differing from the file by that much, or (b) a refraction effect common to the cameras that depends on
 depth (the non-transversal distortion of Treibitz et al.); the data cannot tell them apart.
 
+**What the user knows about the block (2026-12-08):** the dot positions within a plane are good; finding the
+centroid under improper lighting is difficult, and some dots are imaged off their nominal position because of the
+light angles and other imperfections; the block is solid and CNC-machined, so the plane depths are better known,
+but could easily be wrong by about 100 um. This fits the structure found above: a dot lit from one side
+shifts its apparent centre in a way that is smooth over neighbouring dots and, with the cameras on one side
+sharing the lighting, looks like the same 3D shift in every camera (the cameras agreeing on a per-point offset,
+72 % against 42-47 % for noise); and plane depths uncertain by about 0.1 mm are the size of the per-plane z
+offsets measured (12-126 um). So the block's apparent accuracy is about 0.1-0.15 mm, and the held-out block error
+cannot resolve changes below that; the corrections themselves (35-67 um, 3-7 standard errors) are determined
+by the tracers, not the block. Consequences: (1) the block is a good *frame* anchor (scale, depth to about 0.1 mm)
+and a poor *fine* reference; (2) the way to a better anchor is the lighting of the block images (diffuse, ring
+or coaxial light, or the same dot imaged under several light directions and averaged), an experiment-side
+change; (3) the block lies 30-80 mm from the tracers, so what it anchors is extrapolated into the volume: a
+known length (a dumbbell) moving through the flow volume would be a check where the tracers are.
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen
