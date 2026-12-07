@@ -535,9 +535,33 @@ The block's weight in the fits is now an option, `--anchor-share` (default 0.2):
 model 5 % of the weight gave +32 % matches on unseen frames and a held-out block 10 % better, 50 % gave +23 %
 and 9 %: it hardly matters there.
 
-Open, for the goal of long smooth trajectories: points that lie on tracks of many frames are almost never
-ghosts, so they are a cleaner tracer set than the quadruplets; correct, re-match with the narrower band, track,
-refit on the tracked points, and see whether the trajectories get longer (the DLR approach of Schanz et al.).
+**Refitting on the points of long tracks (2026-12-08, real data, read only).** Idea (the DLR approach of Schanz
+et al.): points on tracks of many frames are almost never ghosts, so correct, re-match, track, keep the tracked
+points, refit, and see whether trajectories get longer. Protocol: the standard correction (principal-point model,
+block anchors at 20 %) is fitted on 40 spread frames; with it a 60-frame refit window is matched and tracked; the
+cameras are fitted again from the original ones either on the points of tracks of 10 frames or more (89 % of
+the matches are) or on all matches of that window (same number of frames, same model); each set of cameras
+then matches and tracks a separate 60-frame test window no fit used (two-phase tracker, the YAML's
+settings):
+
+| cameras fitted on | wp2: points/frame, long tracks (>= 20 frames), mean length | wp1: points/frame, long tracks, mean length |
+|---|---|---|
+| starting cameras | 1114, 1068, 23.1 | 1137, 1060, 21.5 |
+| standard correction (40 spread frames) | 1123, 1094, 23.9 | 1146, 1064, 22.1 |
+| all matches of the refit window | 1126, 1099, 24.2 | 1150, 1078, 22.2 |
+| points on tracks >= 10 frames of the refit window | 1127, 1095, 24.2 | 1149, 1074, 22.2 |
+| spread frames + tracked points | 1126, 1096, 24.0 | 1149, 1070, 22.2 |
+| lens terms, spread frames (refused by the velocity criterion) | 1164, 1142, 24.8 | |
+
+1. **Restricting the fit to tracked points does nothing**: 1095 against 1099 (all matches) and 1094 (standard)
+   long tracks on wp2, 1074 against 1078 and 1064 on wp1. Ghosts were never the limit of the correction
+   (see above) and 89 % of the matches are on tracks anyway. Not built.
+2. **The cost of the velocity criterion is visible in tracks**: the principal-point model gains +2.4 % long tracks
+   on wp2 (+0.4 to +1.7 % on wp1); the lens terms, which the criterion refuses (they change the velocities by
+   0.61 % in the part that varies in space, against 0.16 % for the principal point), gain +6.9 % long tracks and
+   +4.5 % points per frame. Whether those extra tracks are right or an artefact of bending the images cannot be
+   told from tracks; the benchmark shows lens terms raising the strain error for smooth distortions. The
+   tolerance (`--max-velocity-change`, default 0.5 %) is the policy that decides.
 
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
