@@ -1,0 +1,116 @@
+"""Correct the cameras of a recording from its own particles, anchored to its calibration block.
+
+One command for the correction that the study (docs/plans/2026-12-06-vsc-plan-small-changes.md) ended with:
+
+1. the calibration block's dots are found in the calibration images and paired with their known positions
+   (the anchors; without them the correction is consistency only and says so);
+2. the camera model is chosen by cross-validation over frames and over block points (``vsc.select``): the most
+   consistent four-camera matches, among the models that neither change the velocities by more than 0.5 % nor leave
+   the left-out block points further from their known positions than the starting cameras;
+3. the cameras are fitted to all the particles and all the anchors with that model (points held fixed, so the
+   volume stays where the calibration put it), and the result is checked on frames the fit never saw;
+4. corrected ``camN.tif.ori`` / ``.addpar`` files and a report are written to ``--out``; the experiment's own
+   calibration files are never touched. The fluid's refractive index is not fitted: it stays what the YAML says.
+
+    uv run python -m openptv2.vsc.run <parameters.yaml> --out <folder> [--frames 40] [--folds 4]
+"""
+
+from __future__ import annotations
+
+import argparse
+import warnings
+from pathlib import Path
+from typing import Any
+
+from openptv2.vsc import select
+from openptv2.vsc.anchors import Anchors, find_anchors
+
+
+def check_on_unseen_frames(s: Any, cals: list, new: list, test: list) -> list:
+    """Lines of the report about what the new cameras do on ``test`` frames that no fit used."""
+    from openptv2.calibration_consistency import collect_clean_points, inlier_mask
+    from openptv2.vsc.frame import _triangulate, frame_error
+
+    bands = select.BANDS_PX
+    before = select.consistent_matches(s.store, test, cals, s.cpar, s.vpar, bands)
+    after = select.consistent_matches(s.store, test, new, s.cpar, s.vpar, bands)
+    clean = collect_clean_points(s.store, test, len(cals))
+    keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, s.cpar)
+    blobs = clean["centre"][keep]
+    lines = ["| band px | " + " | ".join(f"{b:g}" for b in bands) + " |", "|---|" + "---|" * len(bands),
+             "| consistent matches, starting cameras | " + " | ".join(f"{int(x)}" for x in before) + " |",
+             "| consistent matches, corrected cameras | " + " | ".join(f"{int(a)} ({100 * (a / max(b, 1) - 1):+.0f} %)" for a, b in zip(after, before, strict=True)) + " |"]
+    if len(blobs) >= 8:
+        effect = select.velocity_effect(blobs, cals, new, s.cpar, s.vpar)
+        old_x, new_x = _triangulate(blobs, cals, s.cpar, s.vpar), _triangulate(blobs, new, s.cpar, s.vpar)
+        e = frame_error(new_x, old_x)
+        lines += ["", f"The tracer points move by {e.total:.0f} um (after a shift and rotation {e.after_rigid:.0f}, after a "
+                      f"uniform scale {e.after_similarity:.0f}, after a linear map {e.after_affine:.0f}; scale {e.scale - 1:+.5f}).",
+                  f"The velocities change by {100 * effect.scale:+.2f} % in scale, {100 * effect.anisotropic:.2f} % in the rest of the "
+                  f"mean gradient, {100 * effect.varying:.2f} % from place to place."]
+    return lines
+
+
+def write_cameras(base: Path, new: list, out: Path) -> list:
+    """``camN.tif.ori`` / ``.addpar`` of the corrected cameras in ``out``, named as in the experiment."""
+    from openptv2.autocalibration import cam_files
+
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for c, cal in enumerate(new):
+        _img, ori, addpar = cam_files(base, c)
+        cal.write(str(out / ori.name).encode(), str(out / addpar.name).encode())
+        written += [out / ori.name, out / addpar.name]
+    return written
+
+
+def main(argv: list[str] | None = None) -> None:
+    from openptv2.recorrespond import stored_frames
+    from openptv2.vsc.heldout import load, split_frames
+
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.add_argument("yaml_file")
+    parser.add_argument("--out", required=True, help="folder for the corrected camera files and the report")
+    parser.add_argument("--frames", type=int, default=40, help="frames used for the fit, spread over the recording")
+    parser.add_argument("--test", type=int, default=4, help="further frames kept for the check")
+    parser.add_argument("--folds", type=int, default=4)
+    parser.add_argument("--max-velocity-change", type=float, default=select.MAX_VELOCITY_CHANGE,
+                        help="refuse a model that changes velocities by more than this fraction (negative: off)")
+    parser.add_argument("--no-anchors", action="store_true", help="do not use the calibration block")
+    args = parser.parse_args(argv)
+    warnings.simplefilter("ignore")
+    yaml_path = Path(args.yaml_file).resolve()
+    s = load(yaml_path)
+    out = Path(args.out)
+    frames = stored_frames(s.store, len(s.cals))
+    train, test = split_frames(frames, args.frames, args.test)
+    anchors: Anchors | None = None if args.no_anchors else find_anchors(yaml_path.parent, s.cals, s.cpar)
+    tolerance = None if args.max_velocity_change < 0 else args.max_velocity_change
+    choice = select.choose_model(s.store, train, s.cals, s.cpar, s.vpar, folds=args.folds, max_velocity_change=tolerance,
+                                 anchors=anchors)
+    parts = [f"# Camera correction of {yaml_path.name}", "",
+             f"{len(train)} frames for the fit, {len(test)} further frames for the check. Fluid index n3 = {float(s.cpar.mm.n3)} "
+             "(from the YAML, not fitted).", ""]
+    if anchors is None:
+        parts += ["**No calibration block was found: the correction is anchored to nothing.** It makes the cameras agree with "
+                  "each other; where the volume lies is whatever the starting calibration said.", ""]
+    else:
+        parts += [f"The calibration block gives {len(anchors)} anchor points (seen by two cameras or more); the model choice "
+                  "leaves a fold of them out each time and scores the cameras on them.", ""]
+    parts += [choice.text(), ""]
+    if choice.name == select.NONE:
+        parts += ["No correction is written: the starting cameras stay."]
+    else:
+        new = select.corrected(choice, s.store, train, s.cals, s.cpar, s.vpar, anchors=anchors)
+        parts += [f"## Check on {len(test)} frames the fit never saw", "", *check_on_unseen_frames(s, s.cals, new, test), ""]
+        files = write_cameras(yaml_path.parent, new, out)
+        parts += ["## Written", "", *[f"- {f}" for f in files], "",
+                  "Point `cal_ori.img_ori` of a copy of the YAML at these files to use them."]
+    text = "\n".join(parts)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "vsc_report.md").write_text(text + "\n", encoding="utf-8")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

@@ -469,6 +469,37 @@ curved truth:
    physical model. The radii are small curvatures (0.5-2 m); a round vessel (R of 50-200 mm) would
    be seen at once as several pixels of disparity.
 
+## The standard correction: one command (2026-12-07)
+
+`uv run python -m openptv2.vsc.run <parameters.yaml> --out <folder> [--frames 40] [--test 4] [--folds 4]`
+(`vsc/run.py`, `vsc/anchors.py`, `vsc/select.py`). The fluid index is not fitted (decision: n3 stays a
+measured input). Steps: (1) the calibration block's dots are found in the calibration images and paired
+with their known positions (`selfcal.known_body_from_calibration`): the **anchors**; (2) `choose_model`
+cross-validates over frames *and* block points: the cameras are fitted with the particles of three
+quarters of the frames and three quarters of the block (points held fixed, the block carrying 20 % of each
+camera's weight), scored on the left-out frames (consistent matches at 0.5 / 1 / 2 px) and the left-out
+block points (their 3D error against the known positions); a model is refused if it would change the
+velocities by more than 0.5 % or leave the left-out block more than 5 % worse than the starting cameras;
+(3) the chosen model is fitted to everything and checked on `--test` frames no fit used; (4) corrected
+`camN.tif.ori` / `.addpar` and `vsc_report.md` go to `--out`, never over the experiment's files; with no
+block found it says the correction is anchored to nothing; with no model allowed it writes nothing.
+
+Real recordings (read only, 23 s for wp2):
+
+| | wp2 | lv_multi wp5 |
+|---|---|---|
+| anchor points | 70 | 95 |
+| model chosen | exterior + principal point | exterior + principal point |
+| refused | exterior (velocity change 0.61 %), + lens (0.60 %) | + lens (velocity change 0.70 %, matches -6 % / -10 %) |
+| held-out block 3D error, start -> chosen | 350 -> 313 um (-11 %) | 229 -> 224 um (-2 %) |
+| unseen frames, consistent matches at 0.5 / 1 / 2 px | +28 % / +3 % / +1 % | +43 % / +7 % / +3 % |
+| tracer points move | 45 um (scale +0.00007) | 35 um (scale -0.00034) |
+| velocities change (scale / rest / varying) | +0.01 / 0.38 / 0.17 % | +0.08 / 0.27 / 0.25 % |
+
+With the block anchored and the lens terms refused, wp2 trades the unanchored study's +59 % at 0.5 px
+(lens terms) for +28 % (principal point); the lens terms would take the held-out block a little further
+(-13 %) but change the velocities by 0.6 %. `--max-velocity-change 0.01` takes them back.
+
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
 Extend `vsc.benchmark`: camera vibration (per-frame image shift or small rotation with a chosen

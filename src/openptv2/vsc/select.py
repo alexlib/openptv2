@@ -24,6 +24,11 @@ place and so changes strain and vorticity). On the truth benchmark, a change of 
 worse velocity error in 3 of 4 cases, a smaller one never did. The tolerance is a policy: raise it to
 take the matches, ``None`` switches the test off.
 
+With a calibration block as ``anchors`` (``vsc.anchors``) the block's points join the fits (a fold of them is
+left out each time) and give a third, independent test: a model that leaves the *left-out* block points
+further from their known positions than the starting cameras (by more than ``max_block_worsening``,
+default 5 %) is refused, whatever it does to the matches.
+
 The model chosen, among those allowed, is the simplest whose score is within one standard error of the
 best (paired over the folds), and "as calibrated" unless the best gains at least ``min_gain``.
 
@@ -44,6 +49,8 @@ import numpy as np
 from openptv2.vsc.frame import MODELS
 
 NONE = "as calibrated"
+ANCHOR_SHARE = 0.2  # the block carries 20 % of each camera's weight in a fit (wp2, lv_multi: tracers +59 %, held-out block -23..-28 %)
+MAX_BLOCK_WORSENING = 0.05  # the held-out block may get at most 5 % worse than with the starting cameras
 MAX_VELOCITY_CHANGE = 0.005  # a correction may change velocities by at most 0.5 % (see ``velocity_effect``)
 BANDS_PX = (0.5, 1.0, 2.0)
 # simplest first; the number of free parameters orders them
@@ -110,15 +117,34 @@ class Choice:
     bands: tuple = BANDS_PX
     effect: dict[str, VelocityEffect] = field(default_factory=dict)  # model -> change of the velocities it induces
     max_change: float | None = None  # the tolerance used
+    block: dict[str, np.ndarray] = field(default_factory=dict)  # model -> held-out block 3D error of each fold [um]
+    block_residual: dict[str, np.ndarray] = field(default_factory=dict)  # ... and the median reprojection error [px]
+    max_worsening: float | None = None  # how much worse than the starting cameras the held-out block may get
+
+    def too_big(self, name: str) -> bool:
+        """The correction would change the velocities by more than the tolerance."""
+        return self.max_change is not None and name in self.effect and self.effect[name].size > self.max_change
+
+    def block_mean(self, name: str) -> float:
+        v = self.block.get(name)
+        return float(np.nanmean(v)) if v is not None and np.isfinite(v).any() else float("nan")
+
+    def blocked(self, name: str) -> bool:
+        """The correction leaves the held-out block points further from their known positions than the start."""
+        if self.max_worsening is None or name == NONE or not np.isfinite(self.block_mean(NONE)):
+            return False
+        return bool(self.block_mean(name) > self.block_mean(NONE) * (1 + self.max_worsening))
 
     def refused(self, name: str) -> bool:
-        return self.max_change is not None and name in self.effect and self.effect[name].size > self.max_change
+        return self.too_big(name) or self.blocked(name)
 
     def text(self) -> str:
         head = " | ".join(f"matches at {b:g} px" for b in self.bands)
+        with_block = bool(self.block)
+        extra = " held-out block 3D error um |" if with_block else ""
         rows = [f"{self.n_points} points of {self.n_frames} frames, {self.folds} folds of frames.", "",
-                f"| model | free parameters | {head} | score | held-out residual px | velocity change: scale / rest / varying % |",
-                "|---|---|" + "---|" * len(self.bands) + "---|---|---|"]
+                f"| model | free parameters | {head} | score | held-out residual px | velocity change: scale / rest / varying % |{extra}",
+                "|---|---|" + "---|" * len(self.bands) + "---|---|---|" + ("---|" if with_block else "")]
         base = self.matches[NONE]
         for name in self.scores:
             cells = " | ".join(f"{int(m)} ({100 * (m / b - 1):+.0f} %)" if name != NONE else f"{int(m)}"
@@ -127,8 +153,12 @@ class Choice:
             mark = " **chosen**" if name == self.name else (" (refused)" if self.refused(name) else "")
             ef = self.effect.get(name)
             change = f"{100 * ef.scale:+.2f} / {100 * ef.anisotropic:.2f} / {100 * ef.varying:.2f}" if ef else "-"
+            tail = ""
+            if with_block:
+                b0, b = self.block_mean(NONE), self.block_mean(name)
+                tail = f" {b:.0f} ({100 * (b / b0 - 1):+.0f} %) |" if name != NONE and np.isfinite(b) else f" {b:.0f} |"
             rows.append(f"| {name}{mark} | {self.free.get(name, 0)} | {cells} | "
-                        f"{100 * np.mean(self.scores[name]):+.1f} ± {100 * se:.1f} % | {np.mean(self.residual[name]):.4f} | {change} |")
+                        f"{100 * np.mean(self.scores[name]):+.1f} ± {100 * se:.1f} % | {np.mean(self.residual[name]):.4f} | {change} |{tail}")
         return "\n".join(rows + ["", self.reason])
 
 
@@ -169,10 +199,14 @@ def consistent_matches(store: Any, frames: list, cals: list, cpar: Any, vpar: An
 def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, models: dict | None = None,
                  folds: int = 4, cap_px: float = 1.0, min_gain: float = 0.02, max_points: int = 6000,
                  match_frames: int = 2, bands_px: tuple = BANDS_PX,
-                 max_velocity_change: float | None = MAX_VELOCITY_CHANGE) -> Choice:
+                 max_velocity_change: float | None = MAX_VELOCITY_CHANGE, anchors: Any = None,
+                 anchor_share: float = ANCHOR_SHARE, max_block_worsening: float | None = MAX_BLOCK_WORSENING) -> Choice:
     """Cross-validate the camera models over the frames of ``store``; see the module text.
-    ``match_frames``: frames of each held-out block that are matched again (the matching is the slow part)."""
+    ``match_frames``: frames of each held-out block that are matched again (the matching is the slow part).
+    ``anchors``: a :class:`vsc.anchors.Anchors` (the calibration block), fitted with the particles and held out
+    by point in the same folds."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
+    from openptv2.vsc.anchors import block_scores
     from openptv2.vsc.correct import correct_with_fixed_points
     from openptv2.vsc.motion import loco_vectors
 
@@ -189,13 +223,21 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
     counts = {n: np.zeros((folds, len(bands_px))) for n in names}
     residual = {n: np.zeros(folds) for n in names}
     effects = {n: np.zeros((folds, 3)) for n in models}
+    block = {n: np.full(folds, np.nan) for n in names} if anchors is not None else {}
+    block_px = {n: np.full(folds, np.nan) for n in names} if anchors is not None else {}
+    anchor_fold: np.ndarray = anchors.folds(folds) if anchors is not None else np.zeros(0, int)
     for k in range(folds):
         train, test = centre[fold_of != k], centre[fold_of == k]
+        fit_anchors = anchors.per_camera(anchor_fold != k) if anchors is not None else None
         held = [f for i, f in enumerate(used) if i % folds == k][:match_frames]
         fitted = {NONE: cals}
         for name, free in models.items():
-            fitted[name] = correct_with_fixed_points(cals, cpar, vpar, train, free=free, max_points=max_points).cals
+            fitted[name] = correct_with_fixed_points(cals, cpar, vpar, train, free=free, max_points=max_points,
+                                                     anchors=fit_anchors, anchor_share=anchor_share).cals
         for name in names:
+            if anchors is not None:
+                score = block_scores(anchors, anchor_fold == k, fitted[name], cpar, vpar)
+                block[name][k], block_px[name][k] = score.error_um, score.residual_px
             residual[name][k] = robust_rms(loco_vectors(test, fitted[name], cpar, vpar), cap_px)
             counts[name][k] = consistent_matches(store, held, fitted[name], cpar, vpar, bands_px)
             if name != NONE:
@@ -206,11 +248,19 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
     effect = {n: VelocityEffect(*effects[n].mean(axis=0)) for n in models}
     common: dict[str, Any] = dict(residual=residual, matches={n: counts[n].sum(axis=0) for n in names}, n_points=len(centre),
                                   n_frames=len(used), folds=folds, free=free_counts, bands=bands_px, effect=effect,
-                                  max_change=max_velocity_change)
-    allowed = [n for n in models if max_velocity_change is None or effect[n].size <= max_velocity_change]
-    refused = [n for n in models if n not in allowed]
-    note = "" if not refused else " Refused for changing the velocities by more than {:.1f} %: {}.".format(
-        100 * (max_velocity_change or 0), ", ".join(f"{n} ({100 * effect[n].size:.2f} %)" for n in refused))
+                                  max_change=max_velocity_change, block=block, block_residual=block_px,
+                                  max_worsening=max_block_worsening)
+    probe = Choice(NONE, scores, **common)
+    allowed = [n for n in models if not probe.refused(n)]
+    note = ""
+    too_big = [n for n in models if probe.too_big(n)]
+    if too_big:
+        note += " Refused for changing the velocities by more than {:.1f} %: {}.".format(
+            100 * (max_velocity_change or 0), ", ".join(f"{n} ({100 * effect[n].size:.2f} %)" for n in too_big))
+    blocked = [n for n in models if probe.blocked(n)]
+    if blocked:
+        note += " Refused for leaving the held-out block points further from their known positions than the start ({:.0f} um): {}.".format(
+            probe.block_mean(NONE), ", ".join(f"{n} ({probe.block_mean(n):.0f} um)" for n in blocked))
     if not allowed:
         return Choice(NONE, scores, reason="No model is allowed." + note, **common)
     best = max(allowed, key=lambda n: scores[n].mean())
@@ -230,8 +280,10 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
 
 
 def corrected(choice: Choice, store: Any, frames: list, cals: list, cpar: Any, vpar: Any,
-              models: dict | None = None, max_points: int = 6000) -> list:
-    """The cameras fitted to all the points with the chosen model (a copy of ``cals`` if none was chosen)."""
+              models: dict | None = None, max_points: int = 6000, anchors: Any = None,
+              anchor_share: float = ANCHOR_SHARE) -> list:
+    """The cameras fitted to all the points (and all the ``anchors``) with the chosen model (a copy of ``cals`` if
+    none was chosen)."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
     from openptv2.vsc.correct import correct_with_fixed_points
 
@@ -240,7 +292,9 @@ def corrected(choice: Choice, store: Any, frames: list, cals: list, cpar: Any, v
     clean = collect_clean_points(store, frames, len(cals))
     keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
     free = (models or CANDIDATES)[choice.name]
-    return correct_with_fixed_points(cals, cpar, vpar, clean["centre"][keep], free=free, max_points=max_points).cals
+    return correct_with_fixed_points(cals, cpar, vpar, clean["centre"][keep], free=free, max_points=max_points,
+                                     anchors=anchors.per_camera() if anchors is not None else None,
+                                     anchor_share=anchor_share).cals
 
 
 def main(argv: list[str] | None = None) -> None:

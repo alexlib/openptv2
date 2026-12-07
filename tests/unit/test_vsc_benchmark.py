@@ -311,3 +311,58 @@ def test_the_velocity_effect_of_the_same_cameras_is_nothing():
     blobs = blobs[np.isfinite(blobs).all(axis=(1, 2))]
     e = select.velocity_effect(blobs, s.rig.cals, s.rig.cals, s.rig.cpar, s.vpar)
     assert e.size < 1e-9
+
+
+def _anchors(setup, truth, n=80, seed=4):
+    from openptv2.vsc.anchors import Anchors
+
+    xyz = np.random.default_rng(seed).uniform(-30, 30, (n, 3))
+    obs = np.stack([truth.project_cam(c, xyz) for c in range(len(truth.cals))], axis=1)
+    return Anchors(xyz, obs)
+
+
+def test_the_block_points_that_a_fit_did_not_use_score_the_cameras():
+    from openptv2.vsc.anchors import block_scores
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=100, frames=1)
+    case = b.make_case(s, "drift", 0.5)
+    anchors = _anchors(s, case.truth)
+    folds = anchors.folds(4)
+    assert sorted(set(folds.tolist())) == [0, 1, 2, 3] and len(anchors.per_camera(folds != 0)) == 4
+    exact = block_scores(anchors, folds == 0, case.truth.cals, s.rig.cpar, s.vpar)
+    wrong = block_scores(anchors, folds == 0, case.model, s.rig.cpar, s.vpar)
+    assert exact.n_points > 5 and exact.error_um < 5 and exact.residual_px < 1e-3
+    assert wrong.error_um > 20 * exact.error_um and wrong.residual_px > 0.1
+
+
+def test_a_model_that_worsens_the_held_out_block_is_refused():
+    from openptv2.vsc import select
+
+    scores = {select.NONE: np.zeros(2), "a": np.zeros(2), "b": np.zeros(2)}
+    ch = select.Choice(select.NONE, scores, {}, {}, 10, 2, 2, max_worsening=0.05, max_change=0.005,
+                       block={select.NONE: np.array([100.0, 110.0]), "a": np.array([90.0, 100.0]), "b": np.array([120.0, 130.0])},
+                       effect={"a": select.VelocityEffect(0.0, 0.001, 0.001), "b": select.VelocityEffect(0.0, 0.001, 0.001)})
+    assert not ch.blocked("a") and ch.blocked("b") and ch.refused("b") and not ch.too_big("b")
+    ch.max_worsening = None
+    assert not ch.blocked("b")
+
+
+def test_the_model_choice_uses_the_anchors_and_reports_the_held_out_block(tmp_path):
+    from openptv2.storage import RunStore
+    from openptv2.vsc import select
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        s = b.cavity_setup(particles=500, frames=8)
+    case = b.make_case(s, "drift", 0.4)
+    anchors = _anchors(s, case.truth, n=60)
+    with warnings.catch_warnings(), contextlib.redirect_stdout(io.StringIO()):
+        warnings.simplefilter("ignore")
+        pos = b.record(s, case.truth, tmp_path / "r.zarr")
+        b.match(s, case.model, tmp_path / "r.zarr", pos)
+        s.vpar.eps0 = 1.0 * s.rig.cpar.pix_x
+        choice = select.choose_model(RunStore(str(tmp_path / "r.zarr"), mode="r"), sorted(pos), case.model, s.rig.cpar, s.vpar,
+                                     folds=2, match_frames=2, bands_px=(0.5, 1.0, 2.0), anchors=anchors)
+    assert choice.name != select.NONE and not choice.blocked(choice.name)
+    assert choice.block_mean(choice.name) <= choice.block_mean(select.NONE)  # the left-out block points are no worse
+    assert "held-out block 3D error" in choice.text()
