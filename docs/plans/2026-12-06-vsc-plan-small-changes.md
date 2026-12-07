@@ -602,10 +602,34 @@ and lens terms; `scratch/vsc_scripts/floor.py`, 92 / 104 points, 46 / 77 seen by
    are not smooth in space (neighbour correlation 0.2-0.5, a smooth model error would give 1), the residual
    does not depend on dot size or position. There is no evidence of errors in the block's coordinates or of
    plane-level depth errors; the depth-scale slope of +0.2 % is within two standard errors.
-3. So the calibration is at the **noise floor of the centroid detection**, in both the block and the
-   tracers. Further gains in 3D accuracy do not come from a better camera model but from better dot and
-   particle centroids, or from averaging more points (the bootstrap says the correction itself is
-   determined to 9-12 um, far below the 150-240 um of a single point).
+3. *(Corrected 2026-12-08, after the centroid test below: points 1 and 2 overstated "noise".)* The floor
+   is **about half independent noise and half structure**, and the structure is not the centroid detector.
+
+**Centroid alternatives (real calibration images, `scratch/vsc_scripts/centroids.py`).** Dots of 50-150 px
+area, measured on the raw and on the high-pass-filtered image, scatter about a smooth camera model (in-sample
+median / rms; held-out 5-fold median in brackets):
+
+| centroid | wp2 | lv_multi |
+|---|---|---|
+| the repo detector (on the high-pass image) | 0.370 / 0.467 (0.419) | 0.350 / 0.494 (0.389) |
+| weighted grey-level centroid, raw / high-pass | 0.431 / 0.578, 0.431 / 0.594 | 0.411 / 0.590, 0.399 / 0.567 |
+| Gaussian fit, raw | 0.358 / 0.475 (0.405) | 0.359 / 10.5 (one dot failed) |
+| contour ellipse centre, raw / high-pass | 0.344 / 0.447 (0.407), 0.354 / 0.450 (0.399) | **0.313 / 0.474 (0.350)**, 0.325 / 0.485 (0.363) |
+
+The repo detector is as good as the Gaussian fit and better than a weighted centroid; the best alternative
+(the ellipse centre) improves the held-out median by under 10 %. **A better centroid does not lower the
+floor.**
+
+**The residuals are not independent**: the residual vector of a dot and that of its nearest neighbour in the
+same plane correlate at +0.58 / +0.46 (wp2 / lv_multi), a random dot of the plane at +0.22 / +0.13; the
+per-plane mean residual explains 29 % / 20 % of the scatter (chance 7 % / 5 %). In 3D, the cameras agree on
+per-plane mean offsets of 40-130 um (x, y, z up to 70, 36, 126 um; they explain 20 % of the variance,
+chance 5-9 %) and a linear function of position within each plane explains 47 % / 28 % of the offsets
+(chance 26 % / 16 %). So perhaps half of the 0.35 px is shared between neighbouring dots and planes, and
+the other half independent noise (about 0.25 px). The shared part is a few tens to about a hundred
+micrometres in object space and the cameras agree on it, which fits either (a) the block's real dot and plane
+positions differing from the file by that much, or (b) a refraction effect common to the cameras that depends on
+depth (the non-transversal distortion of Treibitz et al.); the data cannot tell them apart.
 
 ## Step 2. Benchmark with time-dependent motion and partial coverage
 
