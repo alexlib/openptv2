@@ -106,4 +106,26 @@ fixed 1 px band, before and after correction.
 
 ## Results
 
-(Filled in per branch as each step is done.)
+All five were run on 2026-12-08. Details are in `docs/plans/2026-12-08-twistN-results.md` on each branch.
+
+| # | Verdict | Main number |
+|---|---|---|
+| 1 track matching | no gain on a calibrated rig | same recall: no fewer ghosts; helps only with ~1 px camera error |
+| 2 ray uncertainty | no gain | real residual 0.16-0.22 px for all blob sizes; odd-camera test changes nothing |
+| 3 trajectory fit | small gain, conditional | 5-20 % with missed detections, up to 40 % with many wrong blobs; about 2 % on wp2 |
+| 4 ray field | not ready | helps for a curved window; on wp2 unverifiable without a measurement in the volume |
+| 5 measured band | **works** | after correction: 98.5 % recall, 0.8 % ghosts, whatever the start (fixed 1 px, 0.5 px drift: 54 %, 7 %) |
+
+Two findings that matter more than the twists:
+
+1. **The current correction (`correct_with_fixed_points`, used by `vsc.run`) barely repairs the 3D error of a camera
+   drift**: at 1 px drift 276 um becomes 249 um; a joint fit of the same parameters to the same data gives 43 um
+   (twist 4 branch, `vsc.rayfield.joint_camera_fit`).
+2. **Wrong matches are mostly not phantoms** on a calibrated rig at this density: 118 of 124 are a real particle with
+   one wrong blob, 110 um from it instead of 57 um (twist 1).
+
+Also: depth error is 5-6 times the lateral error in position, velocity and acceleration (twist 3), and a calibration
+block inside the measurement volume would halve its systematic error (twist 4).
+
+Proposed next: put the joint fit and the measured band into `vsc.run` (not done: it changes what the command
+returns, and on wp2 the joint fit changes velocity gradients by 1.3 %, above the 1 % limit).
