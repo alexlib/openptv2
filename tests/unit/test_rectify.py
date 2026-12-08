@@ -1,0 +1,71 @@
+"""Mapping one camera onto another through a depth plane, and offsets along and across the epipolar line."""
+
+import contextlib
+import io
+
+import numpy as np
+import pytest
+
+from openptv2 import rectify
+from openptv2.loco import project_pixels
+from openptv2.synthetic_rig import cavity_rig
+
+pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(scope="module")
+def rig():
+    with contextlib.redirect_stdout(io.StringIO()):
+        return cavity_rig(imx=320, imy=256)
+
+
+def test_a_point_on_the_plane_maps_to_its_own_pixel(rig):
+    cpar, (a, b) = rig.cpar, rig.cals[:2]
+    pts = np.column_stack([np.random.default_rng(0).uniform(-10, 10, (20, 2)), np.full(20, 5.0)])
+    pa, pb = project_pixels(pts, a, cpar), project_pixels(pts, b, cpar)
+    back = rectify.on_plane(pa, a, cpar, 5.0)
+    assert np.abs(back - pts).max() < 1e-3
+    coords = rectify.plane_map(a, b, cpar, 5.0)
+    from scipy.ndimage import map_coordinates
+
+    inside = (pa[:, 0] > 2) & (pa[:, 0] < cpar.imx - 2) & (pa[:, 1] > 2) & (pa[:, 1] < cpar.imy - 2)
+    assert inside.sum() >= 5
+    for k in range(2):  # the map at the blobs of camera a gives the blobs of camera b
+        got = map_coordinates(coords[k], [pa[inside, 1] - 0.5, pa[inside, 0] - 0.5], order=1)
+        assert np.abs(got - (pb[inside, 1 - k] - 0.5)).max() < 0.05
+
+
+def render(px, shape, sigma=1.0):
+    r, c = np.mgrid[0 : shape[0], 0 : shape[1]]
+    im = np.zeros(shape)
+    for x, y in px:
+        im += np.exp(-((c + 0.5 - x) ** 2 + (r + 0.5 - y) ** 2) / (2 * sigma**2))
+    return im
+
+
+def test_particles_at_the_plane_coincide_in_the_overlay_and_others_do_not(rig):
+    cpar, (a, b) = rig.cpar, rig.cals[:2]
+    shape = (int(cpar.imy), int(cpar.imx))
+    at = np.array([[2.0, 3.0, 0.0]])
+    off = np.array([[2.0, 3.0, 8.0]])
+    for pts, coincide in ((at, True), (off, False)):
+        img_b = render(project_pixels(pts, b, cpar), shape)
+        mapped = rectify.mapped_image(img_b, a, b, cpar, 0.0)
+        peak = np.unravel_index(np.argmax(mapped), shape)
+        pa = project_pixels(pts, a, cpar)[0]
+        distance = np.hypot(peak[1] + 0.5 - pa[0], peak[0] + 0.5 - pa[1])
+        assert (distance < 1.0) == coincide, distance
+
+
+def test_offsets_along_and_across_the_epipolar_line(rig):
+    cpar, (a, b) = rig.cpar, rig.cals[:2]
+    rng = np.random.default_rng(1)
+    pts = rng.uniform(-10, 10, (50, 3))
+    pa, pb = project_pixels(pts, a, cpar), project_pixels(pts, b, cpar)
+    across, signed, along, unit = rectify.epipolar_offsets(pa, pb, a, b, cpar, (-15.0, 15.0))
+    assert np.abs(signed).max() < 0.01 and np.all((along > 0) & (along < 1))
+    assert np.corrcoef(along, pts[:, 2])[0, 1] ** 2 > 0.9  # position along the line is the depth
+    normal = np.column_stack([-unit[:, 1], unit[:, 0]])
+    moved = pa + 0.5 * normal  # a camera error of 0.5 px across the line
+    _, signed2, along2, _ = rectify.epipolar_offsets(moved, pb, a, b, cpar, (-15.0, 15.0))
+    assert np.allclose(signed2, 0.5, atol=0.01) and np.allclose(along2, along, atol=1e-3)

@@ -102,3 +102,17 @@ match meet within the noise and those of a ghost do not; the plane overlay regis
 4. Should the rendered "predicted image" of the real cameras (A.5) be part of the first step? It is the most direct
    detection check.
 5. Which pair for the rectified overlay by default: the pair with the widest angle, or all pairs?
+
+## Part B tried on case 352 (2026-12-08)
+
+`openptv2.rectify` (plane mapping, overlay, offsets along and across the epipolar line; tested on a synthetic rig).
+Figures and an interactive depth slider: `outputs/case352_overlay/` (not in git).
+
+- The three cameras sit in one plane (y = 0, at x = -100, 0, 100 mm) and the volume lies close to it: all epipolar
+  lines run along image rows, and the lines of two cameras in the third nearly coincide. This is why a third camera
+  resolves so little here; a camera out of that plane (part A) would.
+- Across the epipolar lines (all 145 frames, ~30 000 matches per pair): median 0.025 px; camera 2 is 0.02 px off
+  against cameras 1 and 3, with no pattern across the image. The calibration is at the noise floor, as found before.
+- The long tail of the offsets (95 % within 0.22-0.27 px) is mostly real particles with larger blobs (median 24-25
+  pixels against 17 in the core; 61 % within 20 um of a true particle against 87 %): overlapping images. This is why a
+  band from the median (0.13 px) lost true particles.
