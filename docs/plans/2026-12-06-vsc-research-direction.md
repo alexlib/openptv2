@@ -328,9 +328,51 @@ the noise. No new branch was opened. What could still change the numbers lies on
 (the lighting of the block, a camera angle that is larger, a refractometer reading, a dumbbell in the
 volume) and in detection noise, not in the calibration model.
 
+## calibmar (MDSKiel/calibmar, read 2026-12-08): nothing for ghosts, trajectories or velocities; one design idea
+
+BSD-licensed C++/Qt tool (Seegraeber et al.) on COLMAP's refractive camera models: camera, stereo and
+housing (flat and dome port) calibration from checkerboard or ArUco targets, SIFT auto-calibration with a
+masking target, a live "Calibration Wizard" (Richardson et al. 2013). It has nothing on tracer matching,
+ghost detection, tracking or velocities. The refractive projection is explicit backward ray tracing; forward
+projection (a 12th-degree polynomial for a thick flat port) is avoided by a "virtual camera" error (speed only);
+the known housing parameters (indices, thickness, radius) are constants and only the interface normal and distance
+(flat port) or the decentering (dome) are fitted, with the camera intrinsics given from an air calibration;
+the parameter standard deviations come from the Ceres covariance of the fit. Of this we already have the
+index decision, the parameter uncertainties (the bootstrap of `vsc.trust`) and the explicit ray tracing.
+
+The one idea worth taking is the **Calibration Wizard**: choose the next target pose that minimises the
+expected uncertainty of the camera parameters, from the Jacobian. Applied to a whole layout and asked where
+it matters, in the measured volume (`vsc.design`: covariance of each camera's parameters from the target's
+Jacobian with a weak prior, propagated through the triangulation to the volume; the velocity change is the spread
+over draws of the gradient of the induced displacement). wp2 rig, 120 dots, 0.35 px noise, 12 parameters per camera,
+the target alone:
+
+| target layout | 3D error from the calibration, rms (x / y / z) | velocity change 1 sigma: scale / rest / varying |
+|---|---|---|
+| the real block: four planes z -70 .. -25 | 67 um (12 / 11 / 65) | 0.03 / 0.15 / 0.31 % |
+| four planes across the volume z -20 .. 20 | 40 um (7 / 6 / 39) | 0.04 / 0.14 / 0.24 % |
+| the block and the volume z -70 .. 20 | 41 um | 0.02 / 0.12 / 0.24 % |
+| two planes at the volume's edges z = -20, 20 | 39 um | 0.03 / 0.13 / 0.23 % |
+| two planes far away z = -70, -25 | 58 um | 0.02 / 0.14 / 0.30 % |
+| one plane in the middle z = 0 | 53 um | 0.10 / 0.28 / 0.26 % |
+| one plane far away z = -47 | 154 um (31 / 26 / 148) | 0.08 / 0.30 / 0.32 % |
+
+With the focal length of each camera unknown too, the numbers move by under 10 % (72 / 41 / 42 / 39 / 62 / 54 / 161 um).
+
+1. **The statistical calibration uncertainty is small**: 40-70 um in the volume, 0.2-0.3 % in the velocity, and
+   almost all of it in depth (5-6 times the lateral error): averaging 120 dots over 12 parameters per camera
+   beats the 150-230 um of a single dot. Consistent with the correction being determined to 9-12 um.
+2. **A target in the volume helps by 40 %** (67 -> 40 um), and **two planes at the volume's edges are as good
+   as four** or a block that reaches across it; a single plane far from the volume is the worst (154 um, 2.3 times
+   the block), a single plane in the middle is fine in position but has the largest scale and stretch
+   uncertainty of the velocity (0.10 / 0.28 %).
+3. This is a floor from noise only. The systematic errors found before (lighting-biased dots, planes whose depth
+   is wrong by about 0.1 mm, the index, a bowed window) are larger than 40-70 um and are not reduced by where
+   the target stands; what the layout can do is to make the block independent of the volume's extrapolation.
+
 ## Sources read
 
 Wieneke 2018 (FT), Wieneke patent US8120755 (FT), Michaelis et al. ISPIV 2021 (FT), Novara et al.
 ISPIV 2019 (FT), Schanz et al. ISPIV 2019 (FT), Barta, Liberzon & Shnapp 2025 (FT), Zhang et al. 2026
-(FT), Ling et al. 2026 (FT), Treibitz et al. 2012 (FT), Seegraeber et al. 2024 (FT), Zhang et al. 2026 MST 486001 (FT), Xu et al. 2026 (FT); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
+(FT), Ling et al. 2026 (FT), Treibitz et al. 2012 (FT), Seegraeber et al. 2024 (FT), Zhang et al. 2026 MST 486001 (FT), Xu et al. 2026 (FT), the calibmar source (read); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
 MyPTV, OpenLPT (read, not run). Links in [../vsc-disparity-and-3d.md](../vsc-disparity-and-3d.md).
