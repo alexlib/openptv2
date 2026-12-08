@@ -28,7 +28,6 @@ def _(mo):
 
     Every linked particle of the run as a line; drag to rotate, scroll to zoom, hover for its trajectory, frame and speed.
     """)
-    return
 
 
 @app.cell
@@ -97,12 +96,36 @@ def _(length, linked, mo):
     most_ui = mo.ui.slider(100, 20000, step=100, value=3000, label="at most trajectories", show_value=True)
     mo.vstack([mo.hstack([frames_ui, min_len_ui, colour_ui], justify="start"),
                mo.hstack([width_ui, most_ui, points_ui, cameras_ui, target_ui], justify="start")])
-    return cameras_ui, colour_ui, frames_ui, min_len_ui, most_ui, points_ui, target_ui, width_ui
+    return (
+        cameras_ui,
+        colour_ui,
+        frames_ui,
+        min_len_ui,
+        most_ui,
+        points_ui,
+        target_ui,
+        width_ui,
+    )
 
 
 @app.cell
-def _(cals, cameras_ui, colour_ui, frames_ui, length, min_len_ui, mo, most_ui, np, points_ui, speed, target_ui, tracks,
-      width_ui, yaml_path):
+def _(
+    cals,
+    cameras_ui,
+    colour_ui,
+    frames_ui,
+    length,
+    min_len_ui,
+    mo,
+    most_ui,
+    np,
+    points_ui,
+    speed,
+    target_ui,
+    tracks,
+    width_ui,
+    yaml_path,
+):
     import plotly.graph_objects as go
 
     first, last = frames_ui.value
@@ -160,7 +183,6 @@ def _(cals, cameras_ui, colour_ui, frames_ui, length, min_len_ui, mo, most_ui, n
     summary = (f"{shown} trajectories, {len(idx)} points shown; speed median "
                f"{1e3 * np.nanmedian(speed[idx]):.0f} um/frame" if len(idx) else "nothing to show")
     mo.vstack([fig, mo.md(summary)])
-    return
 
 
 if __name__ == "__main__":
