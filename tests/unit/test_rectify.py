@@ -69,3 +69,37 @@ def test_offsets_along_and_across_the_epipolar_line(rig):
     moved = pa + 0.5 * normal  # a camera error of 0.5 px across the line
     _, signed2, along2, _ = rectify.epipolar_offsets(moved, pb, a, b, cpar, (-15.0, 15.0))
     assert np.allclose(signed2, 0.5, atol=0.01) and np.allclose(along2, along, atol=1e-3)
+
+
+def test_each_particle_moved_at_its_own_depth_lands_on_its_blob(rig):
+    """Particles at many depths: the depth plane lines up only some, the transfer lines up all of them."""
+    cpar, cals = rig.cpar, rig.cals
+    shape = (int(cpar.imy), int(cpar.imx))
+    rng = np.random.default_rng(3)
+    pts = np.column_stack([rng.uniform(-8, 8, (40, 2)), rng.uniform(-12, 12, 40)])
+    obs = np.stack([project_pixels(pts, c, cpar) for c in cals], axis=1)
+    inside = ((obs > 4) & (obs < np.array([cpar.imx, cpar.imy]) - 4)).all(axis=(1, 2))
+    obs, pts = obs[inside], pts[inside]
+    from scipy.spatial import cKDTree
+
+    apart = np.ones(len(obs), bool)  # spots that do not overlap in either camera
+    for c in (0, 1):
+        apart &= cKDTree(obs[:, c]).query(obs[:, c], k=2)[0][:, 1] > 10
+    obs, pts = obs[apart], pts[apart]
+    assert len(obs) >= 8
+    predicted = rectify.predict(obs, cals, cpar, rig.vpar, leave_out=0)
+    assert np.abs(predicted - obs[:, 0]).max() < 0.01
+    moved = rectify.transfer(render(obs[:, 1], shape), obs[:, 1], predicted, shape)
+    plane = rectify.mapped_image(render(obs[:, 1], shape), cals[0], cals[1], cpar, 0.0)
+
+    def centre_near(image, x, y, half=3):
+        r0, c0 = int(round(y - 0.5)), int(round(x - 0.5))
+        rr, cc = np.mgrid[r0 - half : r0 + half + 1, c0 - half : c0 + half + 1]
+        w = image[rr, cc]
+        return np.array([np.sum(w * (cc + 0.5)), np.sum(w * (rr + 0.5))]) / max(w.sum(), 1e-12), w.sum()
+
+    moved_err = [np.linalg.norm(centre_near(moved, *p)[0] - p) for p in obs[:, 0]]
+    assert max(moved_err) < 0.15  # every moved blob is centred on its blob in camera a
+    plane_hit = [centre_near(plane, *p)[1] > 0.5 * centre_near(moved, *p)[1] and
+                 np.linalg.norm(centre_near(plane, *p)[0] - p) < 0.5 for p in obs[:, 0]]
+    assert np.mean(plane_hit) < 0.5  # one depth plane lines up only the particles near it

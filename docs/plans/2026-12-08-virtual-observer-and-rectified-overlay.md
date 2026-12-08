@@ -116,3 +116,8 @@ Figures and an interactive depth slider: `outputs/case352_overlay/` (not in git)
 - The long tail of the offsets (95 % within 0.22-0.27 px) is mostly real particles with larger blobs (median 24-25
   pixels against 17 in the core; 61 % within 20 um of a true particle against 87 %): overlapping images. This is why a
   band from the median (0.13 px) lost true particles.
+- Each particle at its own depth (`rectify.predict`, `rectify.transfer`): the view one expects from "reproject camera 2
+  onto camera 1". A pixel sees a whole line of points, so a whole image can only be moved through one assumed depth
+  (the plane overlay); matched particles have their own depth, triangulated without the reference camera. On frame
+  10072 the predicted camera 1 positions are a median 0.062 px from the blobs, 89 % within 0.3 px; red-only blobs are
+  camera 1 particles the matching did not use.

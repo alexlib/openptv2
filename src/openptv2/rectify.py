@@ -11,6 +11,12 @@ For matched particles the same split is exact: the blob in camera ``a`` against 
 camera ``b`` (the partner's ray projected into ``a``) gives a signed offset across the line [px] and a position along it
 (the depth).
 
+Each particle at its own depth (``transfer``): a pixel of camera ``b`` sees a whole line of points, so one image cannot
+be mapped onto another without a depth for every pixel. Matched particles have one: the point triangulated from the
+*other* cameras (``predict``, camera ``a`` left out, so that it stays an independent judge). Each matched blob of camera
+``b`` is moved, with its surroundings, to where that point appears in camera ``a``. With a right calibration and right
+matches every moved blob lands on its blob in camera ``a``.
+
 Pixel convention: a blob at pixel position (x, y) is centred on the image array element (row y - 0.5, column x - 0.5);
 ``PIXEL_OFFSET`` holds the 0.5.
 """
@@ -93,3 +99,43 @@ def epipolar_offsets(px_a: np.ndarray, px_b: np.ndarray, cal_a: Any, cal_b: Any,
     across = rel - along[:, None] * unit
     normal = np.column_stack([-unit[:, 1], unit[:, 0]])
     return across, np.sum(across * normal, axis=1), along / np.where(length > 0, length, np.nan), unit
+
+
+def predict(obs: np.ndarray, cals: list, cpar: Any, vpar: Any, leave_out: int) -> np.ndarray:
+    """(N, 2) where the points of the matches ``obs`` (N, C, 2 pixel positions, NaN: not seen) appear in camera
+    ``leave_out``, triangulated from the other cameras only (NaN with fewer than two of them)."""
+    from openptv2.loco import project_pixels
+    from openptv2.vsc.dumbbell import triangulate
+
+    others = np.array(obs, float)
+    others[:, leave_out] = np.nan
+    enough = np.isfinite(others[..., 0]).sum(axis=1) >= 2
+    out = np.full((len(obs), 2), np.nan)
+    if enough.any():
+        xyz = triangulate(others[enough], cals, cpar, vpar)
+        out[enough] = project_pixels(xyz, cals[leave_out], cpar)
+    return out
+
+
+def transfer(image_b: np.ndarray, px_b: np.ndarray, px_a: np.ndarray, shape: tuple, radius: float = 3.0) -> np.ndarray:
+    """An image of camera ``a``'s size in which a disc of ``radius`` px around each blob ``px_b`` of camera ``b`` is
+    moved to ``px_a`` (sub-pixel; where two overlap, the brighter wins). Only the disc moves, so that pieces of
+    neighbouring blobs do not appear as moved blobs."""
+    from scipy.ndimage import map_coordinates
+
+    out = np.zeros(shape)
+    rows, cols = shape
+    image_b = np.asarray(image_b, float)
+    for (xb, yb), (xa, ya) in zip(np.asarray(px_b, float), np.asarray(px_a, float), strict=True):
+        if not (np.isfinite(xa) and np.isfinite(ya)):
+            continue
+        r0, c0 = int(np.floor(ya - PIXEL_OFFSET)), int(np.floor(xa - PIXEL_OFFSET))
+        half = int(np.ceil(radius))
+        rr, cc = np.mgrid[max(r0 - half, 0) : min(r0 + half + 2, rows), max(c0 - half, 0) : min(c0 + half + 2, cols)]
+        if rr.size == 0:
+            continue
+        src_r, src_c = rr + (yb - ya), cc + (xb - xa)  # the same offset from the blob, in camera b
+        disc = np.hypot(cc + PIXEL_OFFSET - xa, rr + PIXEL_OFFSET - ya) <= radius
+        patch = map_coordinates(image_b, [src_r, src_c], order=1, cval=0.0) * disc
+        out[rr, cc] = np.maximum(out[rr, cc], patch)
+    return out
