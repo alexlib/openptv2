@@ -121,3 +121,27 @@ Figures and an interactive depth slider: `outputs/case352_overlay/` (not in git)
   (the plane overlay); matched particles have their own depth, triangulated without the reference camera. On frame
   10072 the predicted camera 1 positions are a median 0.062 px from the blobs, 89 % within 0.3 px; red-only blobs are
   camera 1 particles the matching did not use.
+
+## How the calibration code could use the disparity check (proposals, 2026-12-08)
+
+The viewer's checks are cheap and need no truth. Ways to build them into the calibration, roughly by value:
+
+1. **Numbering repair inside the calibration.** After `sortgrid`, run `rectify.crosscheck` and the known-coordinate check;
+   a dot whose blob is not the nearest to where the other cameras put it is renumbered to the nearest blob of dot-like
+   size and brightness (or dropped), and the camera is fitted again; repeat until nothing changes. Would have fixed dot
+   23 of test_cavity, whose speck won by 0.9 px because the camera was 7.6 px off there.
+2. **Blob appearance in `sortgrid`.** Among blobs within the radius, prefer the one whose size and brightness match the
+   median dot (the speck had a twelfth of the dot's brightness).
+3. **Drop dots that share a blob** (or whose blob is much larger than the median dot) before fitting: their centre
+   averages dots at different depths (case 352, middle camera: 10 of 27 dots).
+4. **A leave-one-camera-out score as the calibration's acceptance test**, beside the per-camera reprojection RMS: the
+   median and largest cross-check miss per camera (the table's columns). A calibration can fit each camera's dots and
+   still disagree between cameras; this shows it.
+5. **The pattern of the across-epipolar offsets chooses the camera model.** A constant offset needs exterior and
+   principal point only; a radial pattern lens terms; a depth-dependent one the window. This could pick the candidate
+   models `vsc.select` cross-validates, instead of trying all.
+6. **Matching quality per frame from the overlay**: the share of red-only (unmatched) and cyan-only (ghost) blobs, as a
+   number to tune detection and the band on.
+7. **Image-based refinement (longer term).** Correlate the reference image with the other camera mapped through depth
+   planes in sub-volumes (summed over frames), as Wieneke's original volume self-calibration does: disparity without
+   any matching, usable at seeding densities where matching is ambiguous.

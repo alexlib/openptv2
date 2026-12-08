@@ -110,7 +110,7 @@ to get the most out of it. The numbers come from the wp1/wp2 recordings and from
 uv run --extra viz marimo run src/openptv2/gui/disparity_nb.py -- --yaml <experiment>/parameters_Run1.yaml --source calibration
 ```
 
-The disparity viewer numbers the dots as the calibration does (`detect_plate` settings, `sortgrid.radius`) and checks
+How to use the viewer, with screenshots: [disparity-viewer.md](disparity-viewer.md). It numbers the dots as the calibration does (`detect_plate` settings, `sortgrid.radius`) and checks
 each against the other cameras and the target's known coordinates; a dot with the wrong number is shown and listed. On
 test_cavity it found one: dot 23 of camera 1 had been given a faint speck next to the dot (35 pixels, brightness sum 834
 against 10 326 for the dot), which passed `detect_plate.sum_grey: 100`. A higher `sum_grey` would drop such specks.

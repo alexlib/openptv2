@@ -129,6 +129,7 @@ nav:
     - Auto-Calibration (warmup): tutorials/warmup_tutorial.md
     - Volume Self-Calibration (user guide): vsc-user-guide.md
     - Volume Self-Calibration in practice: vsc-how-to.md
+    - Checking a calibration (disparity viewer): disparity-viewer.md
   - Reference and research:
     - Reprojection RMS vs Ray Convergence: calibration-rms-vs-rcm.md
     - Bundle Adjustment: calibration-bundle-adjustment.md

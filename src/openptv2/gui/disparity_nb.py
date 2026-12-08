@@ -24,6 +24,9 @@ Read only: nothing in the experiment is written.
 Run as an app (widgets, no code):
     uv run --extra viz marimo run src/openptv2/gui/disparity_nb.py -- --yaml path/to/parameters_Run1.yaml [--source calibration]
 
+Optional starting view: ``--ref 1 --other 3 --zoom 1/4 --cx 0.6 --cy 0.33`` (cameras counted from 1; zoom centre as a
+fraction of the image width and height).
+
 Edit (shows the code):
     uv run --extra viz marimo edit src/openptv2/gui/disparity_nb.py -- --yaml path/to/parameters_Run1.yaml
 """
@@ -57,8 +60,9 @@ def _(mo):
     args = mo.cli_args()
     yaml_text = mo.ui.text(value=str(args.get("yaml") or ""), label="parameter file", full_width=True)
     source_arg = str(args.get("source") or "")
+    start = {k: str(args.get(k)) for k in ("ref", "other", "zoom", "cx", "cy") if args.get(k) is not None}
     yaml_text
-    return source_arg, yaml_text
+    return source_arg, start, yaml_text
 
 
 @app.cell
@@ -126,24 +130,24 @@ def _(Path, np, params, yaml_path):
 
 
 @app.cell
-def _(frames, mo, n_cams, source_arg, z_range):
+def _(frames, mo, n_cams, source_arg, start, z_range):
     sources = (["recording"] if frames else []) + ["calibration images"]
     source_ui = mo.ui.radio(sources, value="calibration images" if source_arg.startswith("cal") or not frames else "recording",
                             label="source")
     frame_ui = mo.ui.slider(steps=frames or [0], value=frames[len(frames) // 2] if frames else 0, label="frame",
                             show_value=True)
     cams = [f"camera {c + 1}" for c in range(n_cams)]
-    ref_ui = mo.ui.dropdown(cams, value=cams[0], label="reference (red)")
-    other_ui = mo.ui.dropdown(cams, value=cams[1], label="other (cyan)")
+    ref_ui = mo.ui.dropdown(cams, value=f"camera {start.get('ref', 1)}", label="reference (red)")
+    other_ui = mo.ui.dropdown(cams, value=f"camera {start.get('other', 2)}", label="other (cyan)")
     mode_ui = mo.ui.radio(["each point at its own depth", "one depth plane"], value="each point at its own depth", label="view")
     origin_ui = mo.ui.radio(["the other cameras", "the target's known coordinates"], value="the other cameras",
                             label="3D position from (calibration dots)")
     z_ui = mo.ui.slider(z_range[0], z_range[1], step=0.25, value=0.5 * (z_range[0] + z_range[1]),
                         label="depth plane z [mm]", show_value=True)
     gain_ui = mo.ui.slider(0.5, 4.0, step=0.1, value=1.6, label="brightness", show_value=True)
-    zoom_ui = mo.ui.dropdown(["whole image", "1/2", "1/4", "1/8"], value="whole image", label="zoom")
-    cx_ui = mo.ui.slider(0.0, 1.0, step=0.01, value=0.5, label="zoom centre x", show_value=True)
-    cy_ui = mo.ui.slider(0.0, 1.0, step=0.01, value=0.5, label="zoom centre y", show_value=True)
+    zoom_ui = mo.ui.dropdown(["whole image", "1/2", "1/4", "1/8"], value=start.get("zoom", "whole image"), label="zoom")
+    cx_ui = mo.ui.slider(0.0, 1.0, step=0.01, value=float(start.get("cx", 0.5)), label="zoom centre x", show_value=True)
+    cy_ui = mo.ui.slider(0.0, 1.0, step=0.01, value=float(start.get("cy", 0.5)), label="zoom centre y", show_value=True)
     rings_ui = mo.ui.checkbox(value=True, label="rings: points within 0.5 mm of the plane")
     labels_ui = mo.ui.checkbox(value=True, label="dot numbers")
     mo.vstack([mo.hstack([source_ui, frame_ui, ref_ui, other_ui], justify="start"),
@@ -212,7 +216,7 @@ def _(cals, cpar, images, mo, mode_ui, np, obs, origin_ui, other_ui, pos, ref_ui
 
 
 @app.cell
-def _(a, b, cx_ui, cy_ui, gain_ui, images, known, labels, labels_ui, miss, mode_ui, moved, np, obs, pos, rectify,
+def _(a, b, cx_ui, cy_ui, gain_ui, images, known, labels, labels_ui, miss, mo, mode_ui, moved, np, obs, pos, rectify,
       rings_ui, title, use, z_ui, zoom_ui):
     import matplotlib.pyplot as plt
 
@@ -253,8 +257,7 @@ def _(a, b, cx_ui, cy_ui, gain_ui, images, known, labels, labels_ui, miss, mode_
                    f"camera {a + 1} blob; {100 * np.mean(miss < 0.3):.0f} % within 0.3 px, "
                    f"{100 * np.mean(miss > 1):.0f} % further than 1 px{worst}.")
     plt.close(fig)
-    mo_out = (fig, summary)
-    mo_out
+    mo.vstack([fig, mo.md(summary)])
     return (plt,)
 
 
@@ -266,6 +269,8 @@ def _(mo):
     For every numbered dot and camera: is the blob it was given the detected blob **nearest** to where the dot should be?
     Where it should be comes from the other cameras (dots seen by three cameras or more) and from the target's known
     coordinates (every dot). A dot with the wrong number is a whole dot spacing off and has another blob nearer.
+    Dots that **share a blob** are hidden behind one another (or merged): the blob's centre is an average over dots at
+    different depths, and they should not be used for the calibration.
     """)
     return
 
@@ -278,8 +283,13 @@ def _(cals, cpar, dot_detected, dot_numbers, dot_obs, dot_xyz, mo, n_cams, np, r
 
     rows_ = []
     flagged = []
+    shared_list = []
     for _c in range(n_cams):
         numbered = np.isfinite(dot_obs[:, _c, 0])
+        _, inverse, counts = np.unique(np.round(dot_obs[numbered, _c], 3), axis=0, return_inverse=True, return_counts=True)
+        sharing = dot_numbers[numbered][counts[inverse.ravel()] > 1]
+        if len(sharing):
+            shared_list.append(f"camera {_c + 1}: dots {', '.join(map(str, sharing))}")
         tree = cKDTree(dot_detected[_c]) if len(dot_detected[_c]) else None
         result = {}
         for name, use_, where in (
@@ -300,12 +310,16 @@ def _(cals, cpar, dot_detected, dot_numbers, dot_obs, dot_xyz, mo, n_cams, np, r
             result[name] = (int(use_.sum()), int(nearest_is_assigned.sum()), float(np.median(miss_)), float(np.max(miss_)))
         oc, kc = result["other cameras"], result["known coordinates"]
         rows_.append({"camera": _c + 1, "blobs detected": len(dot_detected[_c]), "dots numbered": int(numbered.sum()),
+                      "dots sharing a blob": len(sharing),
                       "checked by the other cameras": oc[0], "nearest = assigned (cameras)": oc[1],
                       "median miss (cameras) px": round(oc[2], 2), "largest miss (cameras) px": round(oc[3], 2),
                       "checked by the coordinates": kc[0], "nearest = assigned (coordinates)": kc[1],
                       "median miss (coordinates) px": round(kc[2], 2)})
     verdict = ("**Every numbered dot is the blob nearest to where it should be, in every camera.**" if not flagged else
                "**Dots to look at** (zoom onto them above):\n\n" + "\n".join(f"- {f}" for f in flagged))
+    if shared_list:
+        verdict += ("\n\n**Dots sharing one blob** (hidden behind one another or merged; leave them out of the calibration):"
+                    "\n\n" + "\n".join(f"- {s}" for s in shared_list))
     mo.vstack([mo.ui.table(rows_, selection=None), mo.md(f"{verdict}\n\nTarget: {len(dot_numbers)} dots; search radius "
                                                          f"{radius:g} px.")])
     return
