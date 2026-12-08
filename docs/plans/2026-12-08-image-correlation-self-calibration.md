@@ -106,3 +106,70 @@ Output per window: offset [px], strength, number of frames, band length used, de
 
 Tomographic reconstruction and back-projection (the MART-based variants of other authors); lens-term fitting from
 image correlation; time-dependent (per-frame) corrections.
+
+## Results, steps 1-4 (2026-12-09)
+
+Code: `openptv2/vsc/imagecorr.py` (`measure`, `correlate`, `band_offset`), test `tests/unit/test_vsc_imagecorr.py`. The
+study scripts (case runs, density test, figures) are in the session scratch folder, not in the repo yet; a CLI comes
+with step 5 or 6.
+
+Three fixes were needed before the band could be read without bias:
+- **Overlap correction.** The correlation of two windows overlaps less and less with the shift, which pulled every
+  peak towards zero (1.17 px read as 1.08). Dividing by the overlap removed it.
+- **High-pass filter.** The edge of the lit volume (a window half full of particles) draws a broad band of its own,
+  along the image rows; where it runs along the epipolar direction it is read as the band (errors of 0.5 px).
+  Subtracting a 4 px Gaussian blur from every image leaves only the particle images.
+- **Peak fit.** A Gaussian through the top of the profile, over ±1 px, instead of three samples 0.25 px apart.
+
+**Step 1, synthetic rig (cavity rig, 320 x 256 px, 30 frames).** Known errors of camera 2 (a 0.3 mm shift, 0.2 px; a
+0.0002 rad turn, 1.17 px) are recovered: median error 0.01 px, 90 % of the windows with a clear band (strength >= 10)
+within 0.25 px. Windows at the edge of the particle volume have a weak band and are rejected by the strength.
+
+**Step 2, case 352 (rendered images, cameras at the noise floor, 100 frames, 32 px windows).**
+- Unchanged cameras: image offsets agree with the matched particles' offsets to a median 0.005 px (cameras 1-2), 0.02-
+  0.04 px for the other pairs; 90 % of windows within 0.12-0.30 px.
+- Camera 2 turned by 0.0005 and 0.002 rad: measured 1.00 and 4.02 px where the matched particles say 1.02 and 4.02.
+- Frames: 5 already give the right median (1.00 px); the window-to-window spread falls from 0.55 px (5 frames) to 0.17
+  (40) and 0.13 (100).
+- Cameras 1-3 (the widest pair) give fewer windows with a band (52 of 225): the depth range spreads the band over more
+  than the window holds.
+
+**Step 3, wp2 (real, four views of 512 x 512 px, 100 frames, 64 px windows).** For all six camera pairs the image
+offsets agree with the matched particles: median difference 0.01-0.07 px, 90 % of windows within 0.08-0.24 px, and the
+same pattern across the image (correlation 0.74-0.94 between the two maps; `docs/images/imagecorr_wp2_maps.png`).
+Where the error is large the image method reads it 0-30 % larger (slope 0.96-1.29). Open: the matched particles may
+under-report large offsets because matching cuts at the band edge; to check by rematching with a wide band.
+
+**Step 4, density (synthetic, cavity rig, 4 cameras, camera 2 turned by 1.2 px, 20 frames, real detection and
+openptv2 matching on rendered images).** `docs/images/imagecorr_density_test.png`.
+
+| particles per pixel | blobs that are one particle | right matched pairs | image: 90 % of windows within | matched pairs, histogram peak: 90 % within |
+|---|---|---|---|---|
+| 0.002 | 93 % | 94 % | 0.16 px | 0.01 px |
+| 0.005 | 87 % | 83 % | 0.17 px | 0.01 px |
+| 0.01 | 76 % | 56 % | 0.16 px | 0.01 px |
+| 0.02 | 58 % | 22 % | 0.15 px | 0.16 px |
+| 0.05 | 27 % | 4 % | 0.15 px | 1.3 px (fails) |
+| 0.1 | 6 % | 1 % | 0.26 px (30 windows) | 1.9 px (fails) |
+| 0.2 | 1 % | 1 % | 0.73 px (3 windows, fails) | 2.2 px (fails) |
+
+Plain reading:
+- **Sparse images (below 0.01):** matching is better, about ten times more precise per window, because every particle
+  gives an exact offset. The image method's 0.15 px spread per window does not depend on density; it is the statistics
+  of 20 frames (it falls with more frames, step 2).
+- **0.02:** the two are equal. The median of matched pairs already fails (0.8 px), because ghosts pull it towards the
+  middle of the band; a histogram peak (as in Wieneke 2008) still finds the error.
+- **0.05 and 0.1:** only the image method works. Matching finds 4 % and 1 % right pairs; the band is still there.
+- **0.2:** the particle images overlap into a carpet; nothing works.
+
+So the image method extends the density at which the calibration can be checked and corrected from about 0.02 to about
+0.05-0.1 particles per pixel, and needs no detection settings. On sparse images it adds nothing to the particle method.
+
+## Next, for discussion
+
+- Step 5, the correction from the image offsets, needs a dense recording to be worth it; none of our real data is dense
+  (wp2 0.006, case 352 0.004, allCam lower). Options: a dense synthetic case with truth, or a real dense recording if
+  one exists.
+- Step 6, the viewer of the summed correlation maps (the band per window) is cheap and useful on any data as a picture
+  of the calibration error.
+- The wp2 slope question (do matched particles under-report large offsets?).
