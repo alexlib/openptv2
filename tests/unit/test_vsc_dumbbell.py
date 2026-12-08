@@ -81,3 +81,41 @@ def test_a_real_recording_read_by_selfcal_goes_through_the_same_analysis(setup):
     poses, r = _analyse(setup, setup.rig)
     again = dumbbell.analyse(Dumbbell(poses.obs_px, poses.length_mm), setup.rig.cals, setup.rig.cpar, setup.vpar)
     assert again == r
+
+
+def test_a_dumbbell_recording_checks_other_cameras(setup, tmp_path):
+    """The command for a real recording: the experiment's own cameras show no length error, cameras that see the
+    volume stretched by 1 % along the viewing axis (a wrong fluid index) do."""
+    import shutil
+
+    from openptv2.autocalibration import cam_files
+    from openptv2.storage import RunStore
+    from openptv2.storage.run_store import store_target
+
+    exp = tmp_path / "exp"
+    shutil.copytree(SPLITTER.parent, exp, ignore=shutil.ignore_patterns("res", "img"))
+    poses, _ = _analyse(setup, setup.rig, n=150)
+    store = RunStore(str(store_target(exp / SPLITTER.name)), mode="w")
+    for f, pose in enumerate(poses.obs_px):
+        for c in range(pose.shape[1]):
+            arr = np.zeros((2, 8))
+            arr[:, 0] = [0, 1]
+            arr[:, 1:3] = pose[:, c]
+            arr[:, 3] = 7
+            store.write_targets(c, f + 1, arr)
+    wrong = tmp_path / "wrong"
+    wrong.mkdir()
+    stretched = setup.rig.with_(n_water=setup.rig.n_water * 1.02)
+    with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from openptv2.vsc.correct import fit_to_anchors
+
+        xyz = b.volume_points(setup, 400, seed=2)
+        seen = [(xyz, stretched.project_cam(c, xyz)) for c in range(4)]
+        refit = fit_to_anchors(list(setup.rig.cals), setup.rig.cpar, seen)
+        for c, cal in enumerate(refit):
+            _img, ori, addpar = cam_files(exp, c)
+            cal.write(str(wrong / ori.name).encode(), str(wrong / addpar.name).encode())
+        text = dumbbell.check_recording(str(exp / SPLITTER.name), 20.0, str(wrong))
+    own, other = [line for line in text.splitlines() if line.startswith("| cameras ") and not line.startswith("| cameras |")]
+    assert "| no (" in own and "| yes (" in other

@@ -83,12 +83,57 @@ def test_errors_that_repeat_from_frame_to_frame(rig):
                             for c in range(4)], axis=1)
     obs = tr.obs + fixed
     fit = tf.fit_tracks(tf.Tracks(tr.traj, tr.frame, tr.row, tr.pos, obs), rig.cals, rig.cpar)
-    assert fit.persists > 0.3
+    assert fit.persists > 0.3 and fit.correlation[4] > 0.3
     mid = np.arange(800) * 9 + 4
     for got, true, sigma, low, high in ((fit.pos, x, fit.sigma_pos, 0.7, 1.4), (fit.vel, v, fit.sigma_vel, 0.7, 1.6),
                                         (fit.acc, a, fit.sigma_acc, 0.7, 1.6)):
         ratio = np.std((got[mid] - true[:, 4]) / sigma[mid], axis=0)
         assert np.all((ratio > low) & (ratio < high)), (ratio, fit.persists)
+
+
+def test_error_that_fades_over_a_few_frames(rig):
+    """As the blob-shape part on wp1/wp2: the error of a blob is 0.8^lag the same ``lag`` frames later. Treating it as
+    independent understates the velocity and acceleration errors; the measured fading gets them right."""
+    x, v, a = paths(1500, 9)
+    n, frames, _ = x.shape
+    with contextlib.redirect_stdout(io.StringIO()):
+        exact = rig.observe(x.reshape(-1, 3), 0.0, np.random.default_rng(0)).reshape(n, frames, -1, 2)
+    rng = np.random.default_rng(3)
+    noise = np.zeros_like(exact)
+    noise[:, 0] = rng.normal(0, NOISE, noise[:, 0].shape)
+    for f in range(1, frames):
+        noise[:, f] = 0.8 * noise[:, f - 1] + np.sqrt(1 - 0.8**2) * rng.normal(0, NOISE, noise[:, f].shape)
+    tr = tracks(rig, x)
+    fit = tf.fit_tracks(tf.Tracks(tr.traj, tr.frame, tr.row, tr.pos, (exact + noise).reshape(n * frames, -1, 2)),
+                        rig.cals, rig.cpar)
+    assert abs(fit.correlation[1] - 0.8) < 0.1 and abs(fit.correlation[4] - 0.8**4) < 0.1
+    mid = np.arange(n) * frames + frames // 2
+    for got, true, sigma in ((fit.pos, x, fit.sigma_pos), (fit.vel, v, fit.sigma_vel), (fit.acc, a, fit.sigma_acc)):
+        ratio = np.std((got[mid] - true[:, frames // 2]) / sigma[mid], axis=0)
+        assert np.all((ratio > 0.8) & (ratio < 1.25)), ratio
+
+
+def test_large_blobs_count_less(rig):
+    """Merged or oversized blobs (here 10 % of them, three times the error): measured from the recording, weighted
+    down, and the errors stay right."""
+    x, v, a = paths(1000, 9)
+    n, frames, _ = x.shape
+    rng = np.random.default_rng(5)
+    with contextlib.redirect_stdout(io.StringIO()):
+        exact = rig.observe(x.reshape(-1, 3), 0.0, rng)
+    big = rng.random(exact.shape[:2]) < 0.1
+    size = np.where(big, 15.0, 7.0)
+    obs = exact + rng.normal(0, NOISE, exact.shape) * np.where(big, 3.0, 1.0)[..., None]
+    tr = tracks(rig, x)
+    weighted = tf.fit_tracks(tf.Tracks(tr.traj, tr.frame, tr.row, tr.pos, obs, size), rig.cals, rig.cpar)
+    robust = tf.fit_tracks(tf.Tracks(tr.traj, tr.frame, tr.row, tr.pos, obs), rig.cals, rig.cpar)
+    plain = tf.fit_tracks(tf.Tracks(tr.traj, tr.frame, tr.row, tr.pos, obs), rig.cals, rig.cpar, iterations=1)
+    assert 2.6 < weighted.size_factor[(12, 20)] < 3.4
+    e_w, e_r, e_p = (centre_errors(f, x, v, a) for f in (weighted, robust, plain))
+    assert all(w < 0.95 * r and w < 0.85 * p for w, r, p in zip(e_w, e_r, e_p))  # robust alone already gains much
+    mid = np.arange(n) * frames + frames // 2
+    ratio = np.std((weighted.vel[mid] - v[:, frames // 2]) / weighted.sigma_vel[mid], axis=0)
+    assert np.all((ratio > 0.8) & (ratio < 1.25)), ratio
 
 
 def test_same_as_the_usual_fit_when_nothing_is_missing(rig):

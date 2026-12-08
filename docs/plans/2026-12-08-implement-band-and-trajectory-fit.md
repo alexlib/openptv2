@@ -73,3 +73,21 @@ the result notes of all five twists. Twist 1, 2 and 4 code stays on its branch.
 
 Next: does the 0.12 px pattern come from the stuck points on the pipe (seen through it), from 2-3 px blobs, or from the
 cameras; and a dumbbell check of the 1.5 % velocity change.
+
+## The open problems (2026-12-08, later)
+
+**The 0.12 px pattern after VSC.** Split with maps built on half of the particles and tested on the other half: a third
+is tied to places (image 20-32 %, volume 26-38 %, largest near the pipe and the far wall, constant in time), about two
+thirds to the particle and fading over 4-16 frames, following changes of the blob's shape. Pixel locking and
+neighbours are small. Merged blobs (12+ pixels, 6 %) have 1.7-2.2 times the error. Done: `trajectory_fit` weights blobs
+by their measured size-class error and computes the standard errors from the measured fading (velocity and
+acceleration errors about 35 % larger than before, verified on synthetic tracks with fading errors). Not done: a
+correction map for the place-tied third (it would narrow the band by roughly 10-15 % and hardly move 3D points; a
+pipeline step to apply it does not exist).
+
+**The 1.5 % velocity change.** No dumbbell recording exists (the `db*` files are camera files). Incompressibility was
+tried: the correction changes the divergence by -0.0007 +- 0.0004 (wp2) and -0.0001 +- 0.0004 (wp1), but a made-up 1.5 %
+error changes it by 0.0003 at most, so the test cannot decide. Done: `python -m openptv2.vsc.dumbbell --recording` checks
+a real dumbbell recording against any set of cameras. Needs: a dumbbell recording.
+
+What to change in the lab and at the computer: `docs/calibration_best_practices.md`, section "Volume Self-Calibration".

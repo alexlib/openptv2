@@ -17,6 +17,11 @@ The data format is ``selfcal.Dumbbell`` (``obs_px`` of shape (K, 2, C, 2), NaN w
 same :func:`analyse` runs on a real recording read with ``selfcal.dumbbell_from_store``.
 
     uv run python -m openptv2.vsc.dumbbell [--experiment <parameters.yaml> --box xmin xmax ymin ymax zmin zmax]
+
+A real dumbbell recording (detection done, exactly two blobs per camera in a frame; the parameter file of the dumbbell
+recording, whose cameras are the ones under test), against corrected cameras from ``vsc.run``:
+
+    uv run python -m openptv2.vsc.dumbbell --recording <dumbbell parameters.yaml> --length 20 [--cameras <vsc.run --out>]
 """
 
 from __future__ import annotations
@@ -136,23 +141,55 @@ def sensitivity(setup: Any, length_mm: float = 20.0, n: int = 300, seed: int = 0
 
 
 def table(rows: list) -> str:
-    lines = ["| error of the cameras | scale across the viewing axis | along it | single pose | detected |", "|---|---|---|---|---|"]
+    lines = ["| cameras | scale across the viewing axis | along it | single pose | different from 1 |", "|---|---|---|---|---|"]
     for name, r in rows:
         lines.append(f"| {name} | {100 * r.across:+.2f} +- {100 * r.across_se:.2f} % | {100 * r.along:+.2f} +- {100 * r.along_se:.2f} % | "
                      f"{100 * r.scatter:.1f} % | {'yes' if r.sigmas > 3 else 'no'} ({r.sigmas:.1f} sigma) |")
     return "\n".join(lines)
 
 
+def check_recording(yaml_file: str, length_mm: float, cameras: str | None = None) -> str:
+    """The table of :func:`analyse` for a real dumbbell recording, with its own cameras and (``cameras``: a folder of
+    ``.ori``/``.addpar`` files named as in the experiment, e.g. the output of ``vsc.run``) with others."""
+    from pathlib import Path
+
+    from openptv2.algorithms.calibration import Calibration
+    from openptv2.autocalibration import cam_files
+    from openptv2.recorrespond import stored_frames
+    from openptv2.selfcal import dumbbell_from_store
+    from openptv2.vsc.heldout import load
+
+    s = load(yaml_file)
+    frames = stored_frames(s.store, len(s.cals)) or [int(f) for f in s.store.frames()]
+    poses = dumbbell_from_store(s.store, len(s.cals), length_mm, first=min(frames), last=max(frames))
+    rows = [("cameras of the parameter file", analyse(poses, s.cals, s.cpar, s.vpar))]
+    if cameras:
+        folder, base = Path(cameras), Path(yaml_file).resolve().parent
+        other = []
+        for c in range(len(s.cals)):
+            _img, ori, addpar = cam_files(base, c)
+            other.append(Calibration.from_file(str(folder / ori.name), str(folder / addpar.name)))
+        rows.append((f"cameras in {folder}", analyse(poses, other, s.cpar, s.vpar)))
+    return f"{len(poses.obs_px)} dumbbell frames, length {length_mm:g} mm\n\n" + table(rows)
+
+
 def main(argv: list[str] | None = None) -> None:
     from openptv2.vsc import benchmark as bench
 
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.add_argument("--recording", help="parameter file of a real dumbbell recording")
+    parser.add_argument("--cameras", help="folder of other camera files to compare (e.g. the --out of vsc.run)")
     parser.add_argument("--experiment")
     parser.add_argument("--box", type=float, nargs=6)
     parser.add_argument("--length", type=float, default=20.0, help="dumbbell length [mm]")
     parser.add_argument("--poses", type=int, default=300)
     parser.add_argument("--noise", type=float, default=0.15, help="centroid noise [px]")
     args = parser.parse_args(argv)
+    if args.recording:
+        with contextlib.redirect_stdout(io.StringIO()):
+            text = check_recording(args.recording, args.length, args.cameras)
+        print(text)
+        return
     with contextlib.redirect_stdout(io.StringIO()):
         setup = (bench.experiment_setup(args.experiment, np.array(args.box), noise_px=args.noise) if args.experiment
                  else bench.cavity_setup(noise_px=args.noise))

@@ -19,10 +19,10 @@ of all cameras and says how uncertain every position, velocity and acceleration 
 |---|---|---|
 | matched particles per frame | 1162 | 1223 |
 | mean length of tracks of 5+ frames | 25.0 frames | 27.5 frames |
-| how far the blobs are from their particle's rays | 0.24 px | 0.17 px |
+| centroid error seen by the trajectory fit | 0.22 px | 0.17 px |
 | matching band `eps0` | 1.00 px (by hand) | 0.87 px (measured) |
 | held-out block points, 3D error | 350 um | 281 um |
-| depth uncertainty of one position | 122 um | 83 um |
+| depth standard error of one position | 112 um | 78 um |
 
 ## The workflow
 
@@ -49,30 +49,13 @@ of all cameras and says how uncertain every position, velocity and acceleration 
 
 ## What to update to get the best results
 
-In order of what they gain, as far as we know.
+The full list, in the lab and at the computer, is in the
+[calibration best practices](calibration_best_practices.md#volume-self-calibration-what-to-update-to-get-the-best-results).
+The short version: a deep, well-measured block placed inside the volume, block images taken without moving anything
+afterwards, rigid cameras, a measured fluid index, a dumbbell recorded in the volume, clean surfaces, and the new
+camera files plus the measured `eps0` used together.
 
-### In the lab
-
-| Do | Why |
-|---|---|
-| **Know the block's depth coordinates well** (the CNC drawing, the plane positions) | VSC cannot correct the block: after VSC the volume is as accurate as the block, no better. A plane 0.1 mm off and dots biased by lighting leave about 230 um; an ideal block about 30 um. |
-| **Put calibration points inside the measured volume**, or spread over its whole depth | In simulation this halves the systematic error (227 to 99 um). A block in front of the volume has to extrapolate. |
-| **A deep block**: depth at least a tenth of its width, 40 points or more | A flat or thin block cannot say where the volume is in depth; VSC then does not use it. Under 40 points the report warns. |
-| **Light the block's dots evenly** | Dots centred wrongly by uneven light are the second largest error of the block. |
-| **Take the block images just before (or after) the recording**, with nothing moved in between | If the cameras move after the block images, VSC still makes them agree again (the matching recovers), but the position of the volume stays as wrong as the movement made it. |
-| **Fix the cameras rigidly** | VSC fits one set of cameras for the whole recording; cameras that vibrate during it are not corrected. |
-| **Measure the fluid's refractive index** (refractometer) and put it in `mmp_n3` | VSC does not fit it: it cannot be told apart from a camera change. |
-| **Record a dumbbell or any object of known size** in the volume | The only check of the velocity scale that does not rely on the block. On wp1/wp2 VSC changes velocities by about 1.5 % from place to place, and nothing in those recordings can confirm it. |
-| **Particle images of 3 to 5 px**, not 2 | wp2's blobs are 2-3 px. Their centres carry an error that repeats from frame to frame (84 % of it), which no fit in time removes. Larger images (slight defocus) usually centre better. |
-| **Clean walls and the pipe; avoid stuck particles** | 15 % of wp2's points do not move: particles on the pipe and the walls. They are flagged afterwards (below), but they also enter matching and tracking. |
-
-### In the parameter file
-
-| Setting | What to set |
-|---|---|
-| `criteria: eps0` | the value from the VSC report, after VSC. Before VSC, about 1 px (`eps0` = pixel size in mm). |
-| `cal_ori: fixp_name` and the calibration images | must be the block and images of this setup: VSC reads them to find the block. |
-| `mmp_n3` | measured, see above. |
+## Settings
 
 ### Options of `vsc.run`
 
@@ -126,9 +109,23 @@ Per point: `traj`, `frame`, `row` (to find it in the run store), `pos` [mm], `ve
 | 4 `POOR` | many blobs far from the curve: probably a wrong link | drop |
 | 8 `STILL` | the whole track (15+ frames) does not move sideways | drop if you study the flow: stuck particles, fixed bright spots. A very slow fluid particle near a wall looks the same, so it is your choice. |
 
-The standard errors include the part of the centroid error that repeats from frame to frame (it stays in the
-positions; velocities and accelerations average the rest). They do not include a shift, scale or bend of the whole
-volume that all cameras agree on: no residual can show that. Depth errors are 5-6 times the sideways ones.
+The standard errors use how fast a blob's error fades along a track, measured from the recording (on wp2 still 76 %
+the same after 4 frames): what does not fade stays in the positions, what fades slowly reaches the velocities and
+accelerations. Blobs whose size class has a larger error (merged or very small blobs) are weighted down by it. The
+standard errors do not include a shift, scale or bend of the whole volume that all cameras agree on: no residual can
+show that. Depth errors are 5-6 times the sideways ones.
+
+## Checking the velocity scale with a dumbbell
+
+Record a rigid dumbbell (two particles or dots a known distance apart) moved through the volume, with the same
+cameras. After detection:
+
+```bash
+uv run python -m openptv2.vsc.dumbbell --recording <dumbbell parameters.yaml> --length 20 --cameras <vsc.run --out>
+```
+
+It compares the measured length with the known one, across and along the viewing axis, for the experiment's cameras
+and for the corrected ones. The cameras whose length error is closer to zero give the better velocity scale.
 
 ## What VSC cannot do
 
@@ -140,6 +137,7 @@ volume that all cameras agree on: no residual can show that. Depth errors are 5-
 
 ## Further reading
 
+- [calibration_best_practices.md](calibration_best_practices.md): what to change for the best results
 - [vsc-applicability.md](vsc-applicability.md): each method's limits and the tests behind them
 - [vsc-disparity-and-3d.md](vsc-disparity-and-3d.md): why particles alone cannot place the volume
 - `docs/plans/2026-12-08-calibration-twists.md` and the `twistN-results.md` notes: the studies this came from

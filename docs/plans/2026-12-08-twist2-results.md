@@ -1,6 +1,10 @@
 # Twist 2, calibrate the error (per-ray uncertainty): results (2026-12-08)
 
 > The code of this study (`vsc.oddcamera`) is not merged; it stays on branch `vsc/twist2-ray-uncertainty`.
+>
+> **Correction (2026-12-08, later):** blob size does matter at the ends. With all 1072 frames of wp2, blobs of 12
+> pixels or more (6 %) have 1.7-2.2 times the typical error, blobs under 5 pixels 1.1-1.4 times; this study binned too
+> coarsely to see it. `trajectory_fit` now weights blobs by their size class (docs/vsc-applicability.md).
 
 ## Per-blob weights: nothing to work with
 

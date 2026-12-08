@@ -45,15 +45,28 @@ how well the cameras agree: after a 1 px movement 0.08 px of disagreement at 5 %
 | jump to another particle of 0.3 mm or more | flagged (85 % at 0.3 mm, all at 0.5 mm); smaller jumps are not seen |
 | motion too fast for the window | warned: from the residuals when positions suffer, from a second window length when only the accelerations do |
 | linkage and correspondences of different runs, or other cameras | refused |
+| merged or very small blobs | weighted by their measured error |
 | particles stuck on a wall or fixed bright spots (15+ frames, no sideways motion) | flagged `STILL`, kept; left out of the noise estimate. On wp2 14.7 %, mostly on the pipe and the front and back walls |
 
 ## What the real recordings showed
 
-On wp1 and wp2 a blob's error is **84 % the same one frame later** (moving particles only; 95 % for stuck ones)
-and about 70 % after 16 frames, while a particle moves 8 px; particles moving more than 1 px per frame keep 82 %. Most of what looks like centroid noise is an error fixed to the place in the image (camera model, optics or
-lighting). Consequences:
+On wp1 and wp2 a blob's error is still **85 % the same one frame later**, 76 % after 4 frames and about 30 % after 64
+(moving particles; 95 % for stuck ones), while a particle moves 0.5 px per frame. What it is made of, after VSC
+(wp2, 1072 frames, maps built from half of the particles and tested on the other half):
 
-- a fit in time cannot remove it: positions are about twice as uncertain as independent noise would suggest,
-  velocities and accelerations about three times less;
-- the camera correction removes part of it (0.24 to 0.17 px), and 0.12 px of it is still shared by neighbouring
-  particles. That remainder is the largest known error left in these recordings.
+| Part of the error left after VSC (0.21 px) | Share | Notes |
+|---|---|---|
+| tied to the place in the image (per camera, 8 px cells) | 20-32 % | the lens, the sensor, the light path |
+| tied to the place in the volume (4 mm cells) | 26-38 % | larger near the pipe (0.11 px) and at the far wall; the same over the whole recording |
+| tied to the particle, fading over 4-16 frames | about 2/3 | follows the blob's shape: when a blob's size jumps by 3+ pixels its error jumps (0.25 against 0.11 px) |
+| pixel locking (error against the sub-pixel position) | 0.02-0.05 px peak to peak | small |
+| neighbouring blobs within 3 px | 0.22 against 0.21 px | small |
+
+Blob size does matter, at the ends: blobs of 12 pixels or more (6 %, often two particles merged) have 1.7-2.2 times the
+typical error, blobs under 5 pixels 1.1-1.4 times. (Twist 2 had concluded that size does not matter; it did not look at
+the largest blobs.) The trajectory fit now measures this per size class and weights the blobs by it, and its standard
+errors follow the measured fading: velocity and acceleration errors are about 35 % larger than with independent noise.
+
+The camera correction does not move any measurable amount of divergence into the velocity field (wp2: -0.0007 +-
+0.0004 of the velocity gradient, wp1: -0.0001 +- 0.0004), but that test cannot see a 1.5 % error either: only a
+measurement of known length in the volume can check the velocity scale.
