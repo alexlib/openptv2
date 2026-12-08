@@ -133,7 +133,7 @@ returns, and on wp2 the joint fit changes velocity gradients by 1.3 %, above the
 ## Follow-up: joint fit and measured band in `vsc.run` (branch `vsc/run-joint-band`)
 
 Done 2026-12-08, the 1 % velocity limit now a warning. How to use it and the wp2/wp1 numbers:
-`docs/vsc-routine-use.md` on that branch. Simulation: a 1 px camera drift leaves 39 um (previous method: 249 um).
+`docs/vsc-user-guide.md`. Simulation: a 1 px camera drift leaves 39 um (previous method: 249 um).
 Real wp2/wp1: better held-out block error (268 against 304 um) but, at the default block share 0.2, fewer matches and
 a wider band than the previous method; at share 0.05 as good or better on both. **Open: the default share.**
 Twist 3 can be seen with `vsc.trajshow` (twist 3 branch).

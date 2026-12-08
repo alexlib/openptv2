@@ -50,7 +50,7 @@ No change to matching or tracking code in `algorithms/`. No GUI or YAML-pipeline
 
 ## Done (2026-12-08, branch `vsc/run-joint-band`, not pushed)
 
-Use: `docs/vsc-routine-use.md`; limits: `docs/vsc-applicability.md` (both on that branch). 63 tests, lint and types
+Use: `docs/vsc-user-guide.md`; limits: `docs/vsc-applicability.md`. 63 tests, lint and types
 clean. Matching and tracking code unchanged.
 
 Found while testing, and fixed:
@@ -65,4 +65,11 @@ Found while testing, and fixed:
 Result on 150 frames of wp2 / wp1: mean track length 25.0 / 25.2 -> 27.5 / 27.4 frames, points in tracks of 5 or
 more +7 %, centroid error 0.24 -> 0.17 px.
 
-Open: 0.12 px of error shared by neighbouring particles that the camera model cannot describe. Merging the branch.
+Open: 0.12 px of error shared by neighbouring particles that the camera model cannot describe.
+
+Merged into `feat/volume-self-calibration` (2026-12-08), with a `STILL` flag for tracks that do not move (14.7 % of
+wp2's points, mostly on the pipe and the walls), the user guide `docs/vsc-user-guide.md`, the twist 3 study tools and
+the result notes of all five twists. Twist 1, 2 and 4 code stays on its branch.
+
+Next: does the 0.12 px pattern come from the stuck points on the pipe (seen through it), from 2-3 px blobs, or from the
+cameras; and a dumbbell check of the 1.5 % velocity change.
