@@ -50,7 +50,7 @@ def bootstrap_correction(store: Any, frames: list, cals: list, cpar: Any, vpar: 
     """Fit ``free`` to random fractions of ``frames`` (and of the ``anchors``) ``n`` times and see how the displacement
     of ``blobs`` (N, C, 2: pixel blobs of frames the fits did not use) varies."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
-    from openptv2.vsc.correct import correct_with_fixed_points
+    from openptv2.vsc.correct import correct
     from openptv2.vsc.frame import _triangulate
     from openptv2.vsc.select import velocity_effect
 
@@ -76,8 +76,8 @@ def bootstrap_correction(store: Any, frames: list, cals: list, cpar: Any, vpar: 
             mask[take] = True
             anchors_subset = anchors.per_camera(mask)
         sub = centre[np.isin(frame_of, chosen)]
-        new = correct_with_fixed_points(cals, cpar, vpar, sub, free=free, max_points=max_points, anchors=anchors_subset,
-                                        anchor_share=anchor_share).cals
+        new = correct(cals, cpar, vpar, sub, free=free, max_points=max_points, anchors=anchors_subset,
+                      anchor_share=anchor_share).cals
         shifts.append(_triangulate(blobs, new, cpar, vpar) - start)
         e = velocity_effect(blobs, cals, new, cpar, vpar)
         effects.append((e.scale, e.anisotropic, e.varying))

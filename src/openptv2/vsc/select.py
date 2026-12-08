@@ -4,7 +4,7 @@ docs/plans/2026-12-06-vsc-plan-small-changes.md).
 More free camera parameters fit more of the inconsistency, and overfit when there is too little data
 (lv_multi, 12 frames: the lens terms lost matches that the principal point alone kept). Which model
 is right depends on the recording, so it is decided by cross-validation over frames: the cameras are
-fitted to the points of all but one block of frames (``vsc.correct``, points held fixed), and the
+fitted to the points of all but one block of frames (``vsc.correct.correct``), and the
 frames of the block that was left out are matched again from their detections with these cameras.
 
 The score is what the correction is for: the number of *consistent* four-camera matches (all cameras'
@@ -15,16 +15,11 @@ points the starting calibration already matched: the first version of this modul
 chose the lens terms for lv_multi where they lose 14 % of the matches). The leave-one-camera-out
 residual of the held-out points is reported alongside.
 
-Matches are not the whole goal: the lens terms win on matches and can bias strain and vorticity (the
-velocity study, docs/plans/2026-12-06-vsc-plan-small-changes.md). A model is therefore refused when the
-correction it makes would change the velocities by more than ``max_velocity_change`` (default 1 %,
-:func:`velocity_effect`: the gradient of the displacement the correction gives the points, which is the
-change it induces in every velocity, a uniform scale or stretch, and a part that differs from place to
-place and so changes strain and vorticity). The default was 0.5 % until 2026-12-08, when the user took 1 %
-(without a ground truth a tighter guard refuses models for a risk that cannot be confirmed; 1 % is below the
-per-particle noise). On the truth benchmark, a change of 0.5 % or more went with a
-worse velocity error in 3 of 4 cases, a smaller one never did. The tolerance is a policy: raise it to
-take the matches, ``None`` switches the test off.
+Matches are not the whole goal: a correction changes every velocity measured afterwards by the gradient of the
+displacement it gives the points (:func:`velocity_effect`: a uniform scale or stretch, and a part that differs from
+place to place and so changes strain and vorticity). That change is reported for every model, and warned about when
+the chosen one exceeds ``max_velocity_change`` (default 1 %). It was a veto until 2026-12-08; the joint fit, which
+repairs the 3D positions and not only the consistency, has to change velocities when the cameras really moved.
 
 With a calibration block as ``anchors`` (``vsc.anchors``) the block's points join the fits (a fold of them is
 left out each time) and give a third, independent test: a model that leaves the *left-out* block points
@@ -118,13 +113,13 @@ class Choice:
     free: dict[str, int] = field(default_factory=dict)
     bands: tuple = BANDS_PX
     effect: dict[str, VelocityEffect] = field(default_factory=dict)  # model -> change of the velocities it induces
-    max_change: float | None = None  # the tolerance used
+    max_change: float | None = None  # velocity changes above this are warned about
     block: dict[str, np.ndarray] = field(default_factory=dict)  # model -> held-out block 3D error of each fold [um]
     block_residual: dict[str, np.ndarray] = field(default_factory=dict)  # ... and the median reprojection error [px]
     max_worsening: float | None = None  # how much worse than the starting cameras the held-out block may get
 
     def too_big(self, name: str) -> bool:
-        """The correction would change the velocities by more than the tolerance."""
+        """The correction changes the velocities by more than the warning level."""
         return self.max_change is not None and name in self.effect and self.effect[name].size > self.max_change
 
     def block_mean(self, name: str) -> float:
@@ -138,7 +133,7 @@ class Choice:
         return bool(self.block_mean(name) > self.block_mean(NONE) * (1 + self.max_worsening))
 
     def refused(self, name: str) -> bool:
-        return self.too_big(name) or self.blocked(name)
+        return self.blocked(name)
 
     def text(self) -> str:
         head = " | ".join(f"matches at {b:g} px" for b in self.bands)
@@ -209,7 +204,7 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
     by point in the same folds."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
     from openptv2.vsc.anchors import block_scores
-    from openptv2.vsc.correct import correct_with_fixed_points
+    from openptv2.vsc.correct import correct
     from openptv2.vsc.motion import loco_vectors
 
     models = models or CANDIDATES
@@ -234,8 +229,8 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
         held = [f for i, f in enumerate(used) if i % folds == k][:match_frames]
         fitted = {NONE: cals}
         for name, free in models.items():
-            fitted[name] = correct_with_fixed_points(cals, cpar, vpar, train, free=free, max_points=max_points,
-                                                     anchors=fit_anchors, anchor_share=anchor_share).cals
+            fitted[name] = correct(cals, cpar, vpar, train, free=free, max_points=max_points, anchors=fit_anchors,
+                                   anchor_share=anchor_share).cals
         for name in names:
             if anchors is not None:
                 score = block_scores(anchors, anchor_fold == k, fitted[name], cpar, vpar)
@@ -255,10 +250,6 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
     probe = Choice(NONE, scores, **common)
     allowed = [n for n in models if not probe.refused(n)]
     note = ""
-    too_big = [n for n in models if probe.too_big(n)]
-    if too_big:
-        note += " Refused for changing the velocities by more than {:.1f} %: {}.".format(
-            100 * (max_velocity_change or 0), ", ".join(f"{n} ({100 * effect[n].size:.2f} %)" for n in too_big))
     blocked = [n for n in models if probe.blocked(n)]
     if blocked:
         note += " Refused for leaving the held-out block points further from their known positions than the start ({:.0f} um): {}.".format(
@@ -277,6 +268,10 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
         if diff.mean() <= se:
             chosen = name
             break
+    if probe.too_big(chosen):
+        note += (f" **Warning:** it changes the velocities by {100 * effect[chosen].size:.2f} %, more than "
+                 f"{100 * (max_velocity_change or 0):.1f} %. A correction of a real camera error has to change them; check "
+                 "against anything of known size in the volume before you rely on velocity magnitudes.")
     return Choice(chosen, scores, reason=f"Best allowed: {best} ({100 * gain:.1f} % more consistent matches than as calibrated); "
                                          f"the simplest model within one standard error of it is {chosen}." + note, **common)
 
@@ -287,16 +282,15 @@ def corrected(choice: Choice, store: Any, frames: list, cals: list, cpar: Any, v
     """The cameras fitted to all the points (and all the ``anchors``) with the chosen model (a copy of ``cals`` if
     none was chosen)."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
-    from openptv2.vsc.correct import correct_with_fixed_points
+    from openptv2.vsc.correct import correct
 
     if choice.name == NONE:
         return [copy.deepcopy(c) for c in cals]
     clean = collect_clean_points(store, frames, len(cals))
     keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
     free = (models or CANDIDATES)[choice.name]
-    return correct_with_fixed_points(cals, cpar, vpar, clean["centre"][keep], free=free, max_points=max_points,
-                                     anchors=anchors.per_camera() if anchors is not None else None,
-                                     anchor_share=anchor_share).cals
+    return correct(cals, cpar, vpar, clean["centre"][keep], free=free, max_points=max_points,
+                   anchors=anchors.per_camera() if anchors is not None else None, anchor_share=anchor_share).cals
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -308,8 +302,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--frames", type=int, default=40, help="frames to use, spread over the recording")
     parser.add_argument("--folds", type=int, default=4)
     parser.add_argument("--max-velocity-change", type=float, default=MAX_VELOCITY_CHANGE,
-                        help="refuse a model whose correction changes velocities by more than this fraction (default 0.01; "
-                             "a negative value switches the test off)")
+                        help="warn when the chosen correction changes velocities by more than this fraction (default 0.01; "
+                             "a negative value switches the warning off)")
     parser.add_argument("--out")
     args = parser.parse_args(argv)
     warnings.simplefilter("ignore")

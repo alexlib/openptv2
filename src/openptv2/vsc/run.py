@@ -5,12 +5,14 @@ One command for the correction that the study (docs/plans/2026-12-06-vsc-plan-sm
 1. the calibration block's dots are found in the calibration images and paired with their known positions
    (the anchors; without them the correction is consistency only and says so);
 2. the camera model is chosen by cross-validation over frames and over block points (``vsc.select``): the most
-   consistent four-camera matches, among the models that neither change the velocities by more than 1 % nor leave
-   the left-out block points further from their known positions than the starting cameras;
-3. the cameras are fitted to all the particles and all the anchors with that model (points held fixed, so the
-   volume stays where the calibration put it), and the result is checked on frames the fit never saw;
-4. corrected ``camN.tif.ori`` / ``.addpar`` files and a report are written to ``--out``; the experiment's own
-   calibration files are never touched. The fluid's refractive index is not fitted: it stays what the YAML says.
+   consistent four-camera matches, among the models that do not leave the left-out block points further from their
+   known positions than the starting cameras (a change of the velocities above 1 % is warned about);
+3. the cameras are fitted to the particles and the anchors with that model, all together (``vsc.correct.correct``;
+   without a block, with the particle points held fixed), and the result is checked on frames the fit never saw;
+4. the epipolar band that the corrected cameras need is measured from the matches (``vsc.autoband``);
+5. corrected ``camN.tif.ori`` / ``.addpar`` files and a report, with the two settings to change, are written to
+   ``--out``; the experiment's own calibration files, parameter file and run store are never touched. The fluid's
+   refractive index is not fitted: it stays what the YAML says.
 
     uv run python -m openptv2.vsc.run <parameters.yaml> --out <folder> [--frames 40] [--folds 4]
 """
@@ -26,12 +28,12 @@ from openptv2.vsc import select
 from openptv2.vsc.anchors import Anchors, find_anchors
 
 
-def check_on_unseen_frames(s: Any, cals: list, new: list, test: list) -> list:
+def check_on_unseen_frames(s: Any, cals: list, new: list, test: list, band_px: float | None = None) -> list:
     """Lines of the report about what the new cameras do on ``test`` frames that no fit used."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
     from openptv2.vsc.frame import _triangulate, frame_error
 
-    bands = select.BANDS_PX
+    bands = select.BANDS_PX if band_px is None else tuple(sorted({*select.BANDS_PX, round(band_px, 2)}))
     before = select.consistent_matches(s.store, test, cals, s.cpar, s.vpar, bands)
     after = select.consistent_matches(s.store, test, new, s.cpar, s.vpar, bands)
     clean = collect_clean_points(s.store, test, len(cals))
@@ -67,6 +69,23 @@ def how_well_determined(s: Any, choice: Any, train: list, test: list, anchors: A
     return t.text().split("\n")
 
 
+def matching_band(s: Any, cals: list, new: list, frames: list) -> tuple:
+    """(report lines, measured band of the corrected cameras [px] or None)."""
+    from openptv2.vsc.autoband import measure_band
+
+    pitch = float(s.cpar.pix_x)
+    now = float(s.vpar.eps0) / pitch
+    try:
+        before = measure_band(s.store, frames, cals, s.cpar, s.vpar)
+        after = measure_band(s.store, frames, new, s.cpar, s.vpar)
+    except ValueError as e:
+        return [f"Not measured: {e}."], None
+    return [f"The parameter file has criteria.eps0 = {float(s.vpar.eps0):.4f} mm ({now:.2f} px). The recording asks for "
+            f"{before:.2f} px with the starting cameras and **{after:.2f} px with the corrected ones: "
+            f"criteria.eps0 = {after * pitch:.4f}**.",
+            "The narrower band belongs to the corrected cameras: do not use it with the old ones."], after
+
+
 def write_cameras(base: Path, new: list, out: Path) -> list:
     """``camN.tif.ori`` / ``.addpar`` of the corrected cameras in ``out``, named as in the experiment."""
     from openptv2.autocalibration import cam_files
@@ -91,7 +110,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--test", type=int, default=4, help="further frames kept for the check")
     parser.add_argument("--folds", type=int, default=4)
     parser.add_argument("--max-velocity-change", type=float, default=select.MAX_VELOCITY_CHANGE,
-                        help="refuse a model that changes velocities by more than this fraction (negative: off)")
+                        help="warn when the correction changes velocities by more than this fraction (negative: off)")
     parser.add_argument("--no-anchors", action="store_true", help="do not use the calibration block")
     parser.add_argument("--bootstrap", type=int, default=12, help="fits to random halves of the data to see how well the "
                         "correction is determined (0: skip)")
@@ -126,12 +145,18 @@ def main(argv: list[str] | None = None) -> None:
         parts += ["No correction is written: the starting cameras stay."]
     else:
         new = select.corrected(choice, s.store, train, s.cals, s.cpar, s.vpar, anchors=anchors, anchor_share=args.anchor_share)
-        parts += [f"## Check on {len(test)} frames the fit never saw", "", *check_on_unseen_frames(s, s.cals, new, test), ""]
+        band_lines, band = matching_band(s, s.cals, new, train[:12])
+        parts += [f"## Check on {len(test)} frames the fit never saw", "", *check_on_unseen_frames(s, s.cals, new, test, band), ""]
+        parts += ["## Matching band", "", *band_lines, ""]
         if args.bootstrap >= 4:
             parts += ["## How well is the correction determined", "", *how_well_determined(s, choice, train, test, anchors, args), ""]
         files = write_cameras(yaml_path.parent, new, out)
-        parts += ["## Written", "", *[f"- {f}" for f in files], "",
-                  "Point `cal_ori.img_ori` of a copy of the YAML at these files to use them."]
+        parts += ["## Written", "", *[f"- {f}" for f in files], "", "## To use it", "",
+                  "In a **copy** of the experiment folder (so that the old results stay):", "",
+                  "1. copy these `.ori` and `.addpar` files over the ones in its calibration folder;"]
+        if band is not None:
+            parts += [f"2. set `criteria: eps0: {band * float(s.cpar.pix_x):.4f}` in its parameter file;"]
+        parts += ["3. run correspondences and tracking again."]
     text = "\n".join(parts)
     out.mkdir(parents=True, exist_ok=True)
     (out / "vsc_report.md").write_text(text + "\n", encoding="utf-8")
