@@ -33,6 +33,11 @@ FACTOR = 4.7
 #: a band wider than this is no setting to use: the cameras disagree, and a band that holds the true matches lets in
 #: many ghosts (1 px of camera drift: 6 px band, 30 % ghosts). Correct the cameras instead.
 WIDEST_PX = 2.0
+#: the 95th percentile of the epipolar distances over their median; 2.9 for normally spread errors (wp2: 3.3). Above
+#: this the errors have a long tail (case 352: 9.8, most blobs 0.03 px off, some far more) and FACTOR x median cuts
+#: off true matches: there the band from the median was 0.13 px and lost 2 % of the true particles against the
+#: ground truth (recall 0.971 at 0.5 px), so no band is offered.
+MAX_TAIL = 4.5
 
 
 def epipolar_distances(quads: np.ndarray, cals: list, cpar: Any, vpar: Any) -> np.ndarray:
@@ -93,6 +98,17 @@ def matched_points(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, b
 def matched_quads(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, band_px: float) -> np.ndarray:
     """The blobs of :func:`matched_points`."""
     return np.asarray(matched_points(store, frames, cals, cpar, vpar, band_px)[0])
+
+
+def tail_ratio(store: Any, frames: list, cals: list, cpar: Any, vpar: Any) -> float:
+    """95th percentile over median of the epipolar distances of the matches made with the band in use (``vpar.eps0``):
+    how far the errors are from a normal spread (2.9). Matches at the band in use carry few ghosts."""
+    quads = matched_quads(store, frames, cals, cpar, vpar, float(vpar.eps0) / float(cpar.pix_x))
+    if len(quads) < 20:
+        return float("nan")
+    d = epipolar_distances(quads, cals, cpar, vpar).ravel()
+    d = d[np.isfinite(d)]
+    return float(np.percentile(d, 95) / max(np.median(d), 1e-12))
 
 
 def measure_band(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, wide_px: float = 3.0,

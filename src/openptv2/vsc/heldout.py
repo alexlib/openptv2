@@ -117,7 +117,7 @@ def change_table(s: Setting, variants: dict, test: list, band_px: float = 1.0) -
         blobs = []
         for f in test:
             _, ids = correspond_frame(s.store, f, s.cpar, s.cals, s.vpar)
-            ids = np.asarray(ids)
+            ids = np.asarray(ids)[:, : len(s.cals)]
             blobs.append(_blobs(s, f, ids[(ids >= 0).all(axis=1)]))
     finally:
         s.vpar.eps0 = original

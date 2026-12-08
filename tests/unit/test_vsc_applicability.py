@@ -126,3 +126,32 @@ def test_the_band_is_not_offered_where_it_would_let_ghosts_in(setup, tmp_path):
 def test_the_band_needs_three_cameras(setup):
     with pytest.raises(ValueError, match="two cameras"):
         measure_band(None, [], setup.rig.cals[:2], setup.rig.cpar, setup.vpar)
+
+
+def test_no_band_is_offered_when_the_errors_have_a_long_tail(setup, tmp_path):
+    """Most blobs exact, some far off (as in the synthetic case 352): the median says nothing about the tail, so the
+    band from it would lose true matches; the report keeps the band in use."""
+    from openptv2.vsc import autoband
+
+    keep = setup.noise_px
+    setup.noise_px = 0.02
+    try:
+        s, frames = recording(setup, setup.rig, list(setup.rig.cals), tmp_path / "tail.zarr")
+    finally:
+        setup.noise_px = keep
+    rng = np.random.default_rng(0)
+    pitch = float(s.cpar.pix_x)
+    writable = RunStore(str(tmp_path / "tail.zarr"))
+    for f in frames:  # 15 % of the blobs moved by 0.4 px: a long tail
+        for c in range(4):
+            key = f"targets/cam_{c}/frame_{f:06d}"
+            arr = np.asarray(writable.root[key])
+            far = rng.random(len(arr)) < 0.15
+            arr[far, 1:3] += rng.normal(0, 0.4, (int(far.sum()), 2))
+            writable.root[key][:] = arr
+    s = Setting(RunStore(str(tmp_path / "tail.zarr"), mode="r"), s.cpar, s.vpar, s.cals, {})
+    s.vpar.eps0 = 1.5 * pitch
+    with quiet():
+        tail = autoband.tail_ratio(s.store, frames, s.cals, s.cpar, s.vpar)
+        lines, band = run.matching_band(s, s.cals, None, frames)
+    assert tail > autoband.MAX_TAIL and band is None and "long tail" in lines[-1]

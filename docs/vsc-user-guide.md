@@ -1,5 +1,7 @@
 # Volume self-calibration: user guide
 
+Step by step, with two worked recordings: [vsc-how-to.md](vsc-how-to.md).
+
 Volume self-calibration (VSC) uses the particles of a recording to check and repair the camera calibration, and then
 to get positions, velocities and accelerations with honest error bars. This guide says what to do, in the lab and at
 the computer, to get the best out of it. Where each step applies and where not, with the tests behind it:
@@ -71,7 +73,9 @@ camera files plus the measured `eps0` used together.
 
 | Option | Default | When to change |
 |---|---|---|
-| `--length` | 9 frames | shorter when the report warns that the window is too long for the motion (fast or strongly curved flow). |
+| `--length` | 9 frames | from `--window-sweep` (smallest total acceleration error): long for noisy blobs and gentle motion (wp2: 21), short for precise blobs and curved paths (case 352: 5). |
+| `--window-sweep` | off | fit a sample with windows of 5-21 frames first and recommend the length. |
+| `--cameras` | | fit the same tracks with other camera files (e.g. from `vsc.run`), to compare without re-matching. |
 | `--order` | 3 (cubic) | rarely. |
 | `--first`, `--last` | all | to fit part of the recording. |
 
@@ -126,6 +130,17 @@ uv run python -m openptv2.vsc.dumbbell --recording <dumbbell parameters.yaml> --
 
 It compares the measured length with the known one, across and along the viewing axis, for the experiment's cameras
 and for the corrected ones. The cameras whose length error is closer to zero give the better velocity scale.
+
+## Optional: the incompressibility check
+
+```bash
+uv run python -m openptv2.divergence_check <trajectory_fit.npz> [--compare <other trajectory_fit.npz>]
+```
+
+How far the time-averaged velocity field is from divergence-free, how much of that the noise explains, how large a
+camera error the test could see (wp2: about 30 % in the velocity gradients; case 352: 10 %), a comparison of two sets
+of cameras on the same tracks, and `suspect` points in cells with significant divergence (a post-filter to inspect;
+uneven sampling of an unsteady flow also produces them).
 
 ## What VSC cannot do
 

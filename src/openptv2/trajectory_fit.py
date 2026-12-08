@@ -27,7 +27,10 @@ If the polynomial does not follow the motion in general (window too long for the
 tests: the blobs are further from the curves than from single-frame positions, or the accelerations of a sample change
 with the window length by more than the noise explains.
 
-    uv run python -m openptv2.trajectory_fit <parameters.yaml> --out <folder> [--length 9] [--order 3]
+    uv run python -m openptv2.trajectory_fit <parameters.yaml> --out <folder> [--length 9] [--order 3] [--cameras <folder>]
+
+``--cameras``: fit the same linked tracks with other camera files (e.g. the output of ``vsc.run``), to compare camera
+sets point by point (``divergence_check --compare``) without matching and tracking again.
 """
 
 from __future__ import annotations
@@ -228,10 +231,11 @@ def _single_frame(r0: np.ndarray, jac: np.ndarray, seen: np.ndarray, factor: np.
     """Each frame on its own, for points of three cameras or more (NaN elsewhere), weighted by ``factor`` (N, C) (each
     blob's error over the typical one): the blobs' residual vectors (N, C, 2) from the frame's best position, and their
     lengths scaled up for how much each blob pulled that position towards itself (so that, divided by its factor, the
-    median over sqrt(2 ln 2) is the typical centroid error per axis), and the variance factor of the position (N, 3)."""
+    median over sqrt(2 ln 2) is the typical centroid error per axis), the variance factor of the position (N, 3), and the position's offset from ``pos`` (N, 3) [mm]."""
     residual = np.full((*seen.shape, 2), np.nan)
     length = np.full(seen.shape, np.nan)
     variance = np.full((len(seen), 3), np.nan)
+    offset = np.full((len(seen), 3), np.nan)
     use = seen.sum(axis=1) >= 2
     if use.any():
         j, y, mask = jac[use], r0[use], seen[use]
@@ -240,11 +244,12 @@ def _single_frame(r0: np.ndarray, jac: np.ndarray, seen: np.ndarray, factor: np.
         step = np.einsum("nij,nj->ni", inverse, np.einsum("nc,ncdi,ncd->ni", w, j, y))
         left = y - np.einsum("ncdi,ni->ncd", j, step)
         variance[use] = np.einsum("nii->ni", inverse)
+        offset[use] = step
         pull = w * np.einsum("ncdi,nij,ncdj->nc", j, inverse, j) / 2  # share of its own error a blob absorbs
         three = (mask.sum(axis=1) >= 3)[:, None] & mask & (pull < 0.95)
         residual[use] = np.where(three[..., None], left, np.nan)
         length[use] = np.where(three, np.linalg.norm(left, axis=2) / np.sqrt(np.clip(1 - pull, 0.05, 1)), np.nan)
-    return residual, length, variance
+    return residual, length, variance, offset
 
 
 def _correlation(traj: np.ndarray, residual: np.ndarray, noise_px: float, max_lag: int) -> np.ndarray:
@@ -275,7 +280,7 @@ def _size_factor(r0: np.ndarray, jac: np.ndarray, seen: np.ndarray, size: np.nda
         return factor, {}
     classes: dict = {}
     for _ in range(rounds):
-        _, single, _ = _single_frame(r0, jac, seen, factor)
+        _, single, _, _ = _single_frame(r0, jac, seen, factor)
         use = tracked[:, None] & np.isfinite(single) & np.isfinite(size)
         if use.sum() < 1000:
             return np.ones(seen.shape), {}
@@ -307,7 +312,7 @@ def fit_tracks(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, order:
         raise ValueError(f"the stored positions are {np.median(away):.0f} px from their blobs: these cameras are not the "
                          "ones the recording was tracked with")
     windows = _windows(tracks.traj, length, order)
-    left, single, _ = _single_frame(r0, jac, seen)  # unweighted first: which points move
+    left, single, _, _ = _single_frame(r0, jac, seen)  # unweighted first: which points move
     tracked = np.zeros(n, bool)  # the noise of the points that are fitted: short tracks and ghosts are noisier
     for points, _ in windows.values():
         tracked[points] = True
@@ -321,7 +326,7 @@ def fit_tracks(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, order:
         tracked = moving
     factor, classes = _size_factor(r0, jac, seen, tracks.size, tracked)
     if classes:
-        left, single, _ = _single_frame(r0, jac, seen, factor)
+        left, single, _, _ = _single_frame(r0, jac, seen, factor)
     scaled = single / factor
     values = scaled[tracked] if np.isfinite(scaled[tracked]).any() else scaled
     noise = float(np.nanmedian(values) / _RAYLEIGH) if np.isfinite(values).any() else 0.2
@@ -419,6 +424,58 @@ def window_change(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, ord
     return float(np.median(z) / 0.6745)
 
 
+
+
+def window_sweep(tracks: Tracks, cals: list, cpar: Any, *, lengths: tuple = (5, 7, 9, 11, 13, 15, 17, 21), order: int = 3,
+                 sample: int = 3000) -> tuple:
+    """((length, rms acceleration, rms of the real acceleration, acceleration standard error, smoothing error, total
+    error) for each length [mm/frame^2], the recommended length). The same points (centred in the longest window) for
+    every length. The measured acceleration is the real one plus noise: rms^2 = real^2 + error^2 (the error from the
+    standard errors). Longer windows lower the noise and, once they are long enough to bend the path, the real
+    acceleration too; that loss, sqrt(most real^2 - real^2), is the smoothing error. The recommended window has the
+    smallest total error sqrt(noise^2 + smoothing^2). (While the real acceleration stays the same over several
+    lengths, the standard errors are right; the idea of choosing the window where the noise is gone and the motion
+    not yet smoothed is that of Voth et al. 2002 and Mordant et al. 2004.)"""
+    numbers, sizes = np.unique(tracks.traj, return_counts=True)
+    longest = max(lengths)
+    long = numbers[sizes >= longest]
+    if len(long) < 20:
+        long = numbers[sizes >= 9]
+        lengths = tuple(L for L in lengths if L <= 9)
+        longest = 9
+    if len(long) < 20 or len(lengths) < 2:
+        return [], None
+    if len(long) > sample:
+        long = np.random.default_rng(0).choice(long, sample, replace=False)
+    keep = np.isin(tracks.traj, long)
+    sub = Tracks(tracks.traj[keep], tracks.frame[keep], tracks.row[keep], tracks.pos[keep], tracks.obs[keep],
+                 None if tracks.size is None else tracks.size[keep])
+    starts = np.flatnonzero(np.r_[True, sub.traj[1:] != sub.traj[:-1]])
+    index = np.arange(len(sub.traj)) - np.repeat(starts, np.diff(np.r_[starts, len(sub.traj)]))
+    size = np.repeat(np.diff(np.r_[starts, len(sub.traj)]), np.diff(np.r_[starts, len(sub.traj)]))
+    centred = (index >= longest // 2) & (index < size - longest // 2)
+    rows: list = []
+    for L in lengths:
+        f = fit_tracks(sub, cals, cpar, length=L, order=order)
+        use = centred & ((f.flag & (SHORT | POOR | STILL)) == 0)
+        for other in rows:  # the same points for every length
+            use &= other[4]
+        rows.append([L, f.acc, f.vel, f.sigma_acc, use])
+    common = rows[-1][4]
+    for r in rows:
+        common &= r[4]
+    if common.sum() < 50:
+        return [], None
+    measured = np.array([np.sqrt(np.mean(np.sum(a[common] ** 2, axis=1))) for _, a, _, _, _ in rows])
+    noise = np.array([np.sqrt(np.mean(np.sum(s[common] ** 2, axis=1))) for _, _, _, s, _ in rows])
+    real = np.sqrt(np.maximum(measured**2 - noise**2, 0.0))
+    smoothing = np.sqrt(np.maximum(real.max() ** 2 - real**2, 0.0))
+    total = np.sqrt(noise**2 + smoothing**2)
+    table = [(r[0], float(m), float(re), float(n), float(sm), float(t))
+             for r, m, re, n, sm, t in zip(rows, measured, real, noise, smoothing, total, strict=True)]
+    return table, int(rows[int(np.argmin(total))][0])
+
+
 def report(tracks: Tracks, fit: Fit, length: int, order: int) -> str:
     n = len(fit.flag)
     fitted = (fit.flag & SHORT) == 0
@@ -456,6 +513,30 @@ def report(tracks: Tracks, fit: Fit, length: int, order: int) -> str:
     return "\n".join(lines)
 
 
+def cameras_from(folder: str | Path, yaml_file: str | Path, n_cams: int) -> list:
+    """The ``.ori``/``.addpar`` files of ``folder``, named as the experiment names its cameras."""
+    from openptv2.algorithms.calibration import Calibration
+    from openptv2.autocalibration import cam_files
+
+    base = Path(yaml_file).resolve().parent
+    out = []
+    for c in range(n_cams):
+        _img, ori, addpar = cam_files(base, c)
+        found = Path(folder) / ori.name, Path(folder) / addpar.name
+        if not found[0].exists():
+            raise ValueError(f"{found[0]} does not exist")
+        out.append(Calibration.from_file(str(found[0]), str(found[1]) if found[1].exists() else None))
+    return out
+
+
+def with_cameras(tracks: Tracks, cals: list, cpar: Any, vpar: Any) -> Tracks:
+    """``tracks`` with the positions triangulated again from their blobs with ``cals``."""
+    from openptv2.vsc.dumbbell import triangulate
+
+    xyz = triangulate(tracks.obs, cals, cpar, vpar)
+    return Tracks(tracks.traj, tracks.frame, tracks.row, np.where(np.isfinite(xyz), xyz, tracks.pos), tracks.obs, tracks.size)
+
+
 def main(argv: list[str] | None = None) -> None:
     from openptv2.vsc.heldout import load
 
@@ -466,6 +547,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--order", type=int, default=3, help="order of the polynomial in time")
     parser.add_argument("--first", type=int, help="first frame (default: all linked frames)")
     parser.add_argument("--last", type=int, help="last frame")
+    parser.add_argument("--cameras", help="folder of other .ori/.addpar files to fit the same tracks with")
+    parser.add_argument("--window-sweep", action="store_true",
+                        help="fit a sample with windows of 5-21 frames and recommend the length (before the full fit)")
     args = parser.parse_args(argv)
     warnings.simplefilter("ignore")
     s = load(args.yaml_file)
@@ -475,8 +559,23 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("no linked frames: run tracking first")
     try:
         tracks = read_tracks(s.store, frames, len(s.cals))
-        fit = fit_tracks(tracks, s.cals, s.cpar, length=args.length, order=args.order)
-        fit.window_change = window_change(tracks, s.cals, s.cpar, length=args.length, order=args.order)
+        cals = s.cals
+        if args.cameras:
+            cals = cameras_from(args.cameras, args.yaml_file, len(s.cals))
+            tracks = with_cameras(tracks, cals, s.cpar, s.vpar)
+        sweep_lines: list = []
+        if args.window_sweep:
+            table, best = window_sweep(tracks, cals, s.cpar, order=args.order)
+            sweep_lines = ["## Window length", "", "Accelerations of the same points with each window, um/frame^2 (rms over "
+                           "the points; real = sqrt(measured^2 - noise^2)):", "",
+                           "| frames | measured | real | noise | smoothing | total error |", "|---|---|---|---|---|---|"]
+            sweep_lines += [f"| {L} | {1e3 * m:.2f} | {1e3 * re:.2f} | {1e3 * n:.2f} | {1e3 * sm:.2f} | {1e3 * t:.2f} |"
+                            for L, m, re, n, sm, t in table]
+            sweep_lines += ["", (f"Recommended for accelerations: --length {best} (smallest total error). The real acceleration "
+                                 "should stay about the same over the lengths where the noise is estimated right; where it falls, "
+                                 "the window smooths the motion.") if best else "Not enough long tracks for a sweep.", ""]
+        fit = fit_tracks(tracks, cals, s.cpar, length=args.length, order=args.order)
+        fit.window_change = window_change(tracks, cals, s.cpar, length=args.length, order=args.order)
     except ValueError as e:
         raise SystemExit(str(e)) from None
     out = Path(args.out)
@@ -485,6 +584,8 @@ def main(argv: list[str] | None = None) -> None:
                         vel=fit.vel, acc=fit.acc, sigma_pos=fit.sigma_pos, sigma_vel=fit.sigma_vel,
                         sigma_acc=fit.sigma_acc, cameras=fit.cameras, residual_px=fit.residual_px, flag=fit.flag)
     text = report(tracks, fit, args.length, args.order)
+    if sweep_lines:
+        text += "\n\n" + "\n".join(sweep_lines)
     (out / "trajectory_fit.md").write_text(text + "\n", encoding="utf-8")
     print(text)
 

@@ -71,7 +71,8 @@ On 4-view optical splitter rigs (`cal_splitter: true`):
 ## 🎯 Volume Self-Calibration: What to Update to Get the Best Results
 
 Volume self-calibration (VSC) uses the particles of a recording to repair the cameras, set the matching band and give
-positions, velocities and accelerations with error bars. How to run it: [vsc-user-guide.md](vsc-user-guide.md); where it
+positions, velocities and accelerations with error bars. Does it help my recording, and how to apply it, step by step:
+[vsc-how-to.md](vsc-how-to.md). How to run it: [vsc-user-guide.md](vsc-user-guide.md); where it
 applies: [vsc-applicability.md](vsc-applicability.md). What follows is what to change, in the lab and at the computer,
 to get the most out of it. The numbers come from the wp1/wp2 recordings and from simulations with known truth
 (2026-12-08).
@@ -117,7 +118,8 @@ to get the most out of it. The numbers come from the wp1/wp2 recordings and from
 2. `uv run python -m openptv2.vsc.run <parameters.yaml> --out <folder>`; read the report (table below).
 3. In a **copy** of the experiment: copy the new `.ori`/`.addpar` files into `cal/`, set `criteria: eps0` to the reported
    value, run correspondences and tracking again.
-4. `uv run python -m openptv2.trajectory_fit <parameters.yaml> --out <folder>`; keep points whose flag has none of
+4. `uv run python -m openptv2.trajectory_fit <parameters.yaml> --out <folder> --window-sweep` (then `--length` as
+   recommended); keep points whose flag has none of
    `SHORT` (2), `POOR` (4) and, for flow statistics, `STILL` (8).
 5. Run VSC again after anything touched the cameras, the window or the tank, or when the matched particles per frame
    drop.

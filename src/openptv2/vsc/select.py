@@ -192,7 +192,7 @@ def consistent_matches(store: Any, frames: list, cals: list, cpar: Any, vpar: An
             vpar.eps0 = band * float(cpar.pix_x)
             for f in frames:
                 pos, ids = correspond_frame(store, f, cpar, cals, vpar)
-                ids = np.asarray(ids)
+                ids = np.asarray(ids)[:, : len(cals)]  # the store pads the camera columns (3 cameras: 4)
                 full = (ids >= 0).all(axis=1)
                 if not full.any():
                     continue

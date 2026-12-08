@@ -217,6 +217,18 @@ def test_stuck_particles_are_flagged_not_removed(rig):
     assert abs(fit.noise_px - NOISE) < 0.15 * NOISE
 
 
+def test_the_window_sweep_picks_long_windows_for_noise_and_short_ones_for_curved_paths(rig):
+    """Noisy blobs and gentle motion want a long window; precise blobs and strongly curved paths a short one."""
+    gentle, _, _ = paths(400, 25, speed=0.2, accel=0.002)
+    _, noisy = tf.window_sweep(tracks(rig, gentle), rig.cals, rig.cpar)
+    curved, _, _ = paths(400, 25, speed=0.2, accel=0.002, wiggle=0.05, period=10.0)
+    tr = tracks(rig, curved)
+    precise = tf.Tracks(tr.traj, tr.frame, tr.row, tr.pos,
+                        rig.observe(curved.reshape(-1, 3), 0.01, np.random.default_rng(2)).reshape(tr.obs.shape))
+    table, sharp = tf.window_sweep(precise, rig.cals, rig.cpar)
+    assert noisy >= 13 and sharp <= 7, (noisy, sharp, table)
+
+
 def test_refuses_what_it_cannot_use(rig):
     x, _, _ = paths(20, 9)
     tr = tracks(rig, x)

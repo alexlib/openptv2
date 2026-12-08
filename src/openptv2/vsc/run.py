@@ -136,7 +136,7 @@ def how_well_determined(s: Any, choice: Any, train: list, test: list, anchors: A
 
 def matching_band(s: Any, cals: list, new: list | None, frames: list) -> tuple:
     """(report lines, band to set [px] or None). ``new``: the corrected cameras, None when there is no correction."""
-    from openptv2.vsc.autoband import WIDEST_PX, measure_band
+    from openptv2.vsc.autoband import MAX_TAIL, WIDEST_PX, measure_band, tail_ratio
 
     pitch = float(s.cpar.pix_x)
     now = float(s.vpar.eps0) / pitch
@@ -160,6 +160,12 @@ def matching_band(s: Any, cals: list, new: list | None, frames: list) -> tuple:
     if band > WIDEST_PX:
         return [head, f"**Do not set this band:** above {WIDEST_PX:g} px the cameras disagree so much that many matches "
                       "are ghosts. Improve the calibration first."], None
+    tail = tail_ratio(s.store, frames, cals if new is None else new, s.cpar, s.vpar)
+    if tail > MAX_TAIL:
+        return [head, f"**Do not set this band; keep criteria.eps0 as it is.** The distances of the matches from their "
+                      f"epipolar lines have a long tail (95th percentile {tail:.1f} times the median; {2.9:g} for normally "
+                      "spread errors): most blobs agree very closely, some much less, and a band from the median would "
+                      "lose the latter. Choose the band with a ground-truth or tracking test instead."], None
     advice = f"Set criteria.eps0 = {band * pitch:.4f}."
     if new is not None:
         advice += " This band belongs to the corrected cameras: do not use it with the old ones."

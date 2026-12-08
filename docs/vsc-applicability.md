@@ -25,6 +25,13 @@ how well the cameras agree: after a 1 px movement 0.08 px of disagreement at 5 %
 0.25 px), 6 random cases each: error 236 um at 5 % against 308 um without the block; with a good block 134 against
 257. The block cannot make the result better than the block itself is.
 
+## Case 352: a recording where VSC should do nothing
+
+Synthetic (piv.jp), three cameras nearly in a line, 27-point cube inside the volume, ground truth known. Every camera
+model gains under 1 % consistent matches and is refused (it would move the cameras off the block); no correction is
+written, as the earlier benchmark found (calibration at the noise floor). The measured band was refused for its long
+tail, and the ground truth agrees.
+
 ## Measured band
 
 | Situation | What happens |
@@ -34,6 +41,7 @@ how well the cameras agree: after a 1 px movement 0.08 px of disagreement at 5 %
 | answer above 2 px (cameras disagree) | no value offered: correct the cameras first (6 px band: 30 % ghosts) |
 | two cameras | refused |
 | band without a camera correction | right only if the cameras are already good |
+| distances with a long tail (95th percentile over 4.5 times the median; normal spread 2.9) | no value offered; the band in use is kept. Case 352: the median rule gave 0.13 px, which lost 2 % of the true particles against the ground truth; 0.5-0.7 px is best there |
 
 ## Trajectory fit
 
@@ -43,7 +51,8 @@ how well the cameras agree: after a 1 px movement 0.08 px of disagreement at 5 %
 | missed detections, wrong blobs | better than the usual fit (20 % and more in simulation) |
 | track shorter than 5 frames | position kept, no velocity |
 | jump to another particle of 0.3 mm or more | flagged (85 % at 0.3 mm, all at 0.5 mm); smaller jumps are not seen |
-| motion too fast for the window | warned: from the residuals when positions suffer, from a second window length when only the accelerations do |
+| motion too fast for the window | warned: from the residuals when positions suffer, from a second window length when only the accelerations do; `--window-sweep` recommends the length |
+| very precise blobs, strongly curved paths (case 352: 0.024 px) | a fit in time can be worse than the per-frame positions (2.6 um per frame, 3.5 um with 9 frames, 2.9 um with 5, against the ground truth); the sweep recommends 5 frames; error bars 1.0-1.5 times too small there |
 | linkage and correspondences of different runs, or other cameras | refused |
 | merged or very small blobs | weighted by their measured error |
 | particles stuck on a wall or fixed bright spots (15+ frames, no sideways motion) | flagged `STILL`, kept; left out of the noise estimate. On wp2 14.7 %, mostly on the pipe and the front and back walls |
