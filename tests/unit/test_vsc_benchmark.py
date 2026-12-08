@@ -269,9 +269,9 @@ def test_a_curved_window_is_the_flat_one_at_zero_curvature_and_grows_with_it():
     assert b.geometry(case.truth, case.model, s).disparity_px == pytest.approx(0.5, rel=0.05)
 
 
-def test_a_model_that_would_change_the_velocities_too_much_is_refused(tmp_path):
-    """The choice is not only about matches: a correction whose displacement of the points has a gradient larger than
-    the tolerance (it would scale, stretch or bend every velocity by that fraction) is not taken."""
+def test_a_large_change_of_the_velocities_is_warned_about_not_refused(tmp_path):
+    """A correction whose displacement of the points has a gradient above the warning level (it scales, stretches or
+    bends every velocity by that fraction) is taken, with a warning."""
     from openptv2.storage import RunStore
     from openptv2.vsc import select
 
@@ -285,20 +285,16 @@ def test_a_model_that_would_change_the_velocities_too_much_is_refused(tmp_path):
         s.vpar.eps0 = 1.0 * s.rig.cpar.pix_x
         store = RunStore(str(tmp_path / "r.zarr"), mode="r")
 
-        def choose(tolerance):
+        def choose(level):
             return select.choose_model(store, sorted(pos), case.model, s.rig.cpar, s.vpar, folds=2, match_frames=2,
-                                       bands_px=(0.5, 1.0, 2.0), max_velocity_change=tolerance)
+                                       bands_px=(0.5, 1.0, 2.0), max_velocity_change=level)
 
         free = choose(None)
-        sizes = sorted(e.size for e in free.effect.values())
-        middle = 0.5 * (sizes[0] + sizes[1])  # allows only the smallest change
-        some = choose(middle)
-        none = choose(0.0)
-    assert free.name != select.NONE and not any(free.refused(n) for n in free.effect)  # off: nothing refused
-    assert some.name == select.NONE or some.effect[some.name].size <= middle
-    assert [n for n in some.effect if some.effect[n].size > middle] and "Refused" in some.reason
-    assert none.name == select.NONE and "No model is allowed" in none.reason
-    assert "(refused)" in none.text()
+        strict = choose(0.0)
+    assert free.name != select.NONE and "Warning" not in free.reason
+    assert strict.name == free.name  # the level does not change the choice
+    assert not any(strict.refused(n) for n in strict.effect)
+    assert "Warning" in strict.reason and "(refused)" not in strict.text()
 
 
 def test_the_velocity_effect_of_the_same_cameras_is_nothing():
@@ -336,15 +332,16 @@ def test_the_block_points_that_a_fit_did_not_use_score_the_cameras():
     assert wrong.error_um > 20 * exact.error_um and wrong.residual_px > 0.1
 
 
-def test_a_model_that_worsens_the_held_out_block_is_refused():
+def test_a_model_that_leaves_the_block_far_behind_is_refused():
     from openptv2.vsc import select
 
     scores = {select.NONE: np.zeros(2), "a": np.zeros(2), "b": np.zeros(2)}
-    ch = select.Choice(select.NONE, scores, {}, {}, 10, 2, 2, max_worsening=0.05, max_change=0.005,
-                       block={select.NONE: np.array([100.0, 110.0]), "a": np.array([90.0, 100.0]), "b": np.array([120.0, 130.0])},
+    # start: 0.3 px on the block, particles 0.9 px off, so a correction may leave up to 1.5 * 0.95 = 1.42 px
+    ch = select.Choice(select.NONE, scores, {}, {}, 10, 2, 2, max_move=1.5, start_miss=0.9, max_change=0.005,
+                       block_residual={select.NONE: np.array([0.3, 0.3]), "a": np.array([0.7, 0.8]), "b": np.array([3.0, 4.0])},
                        effect={"a": select.VelocityEffect(0.0, 0.001, 0.001), "b": select.VelocityEffect(0.0, 0.001, 0.001)})
     assert not ch.blocked("a") and ch.blocked("b") and ch.refused("b") and not ch.too_big("b")
-    ch.max_worsening = None
+    ch.max_move = None
     assert not ch.blocked("b")
 
 
@@ -406,3 +403,45 @@ def test_the_bootstrap_refuses_when_there_are_too_few_blobs():
 
     with pytest.raises(ValueError, match="too few"):
         bootstrap_correction(None, [1, 2, 3, 4], [], None, None, (), np.zeros((3, 4, 2)))
+
+
+def test_the_joint_fit_repairs_the_positions_that_holding_the_points_fixed_leaves_wrong():
+    from openptv2.vsc.anchors import Anchors
+    from openptv2.vsc.correct import correct, correct_with_fixed_points
+    from openptv2.vsc.frame import MODELS, _triangulate
+
+    setup = b.cavity_setup(noise_px=0.1)
+    rng = np.random.default_rng(0)
+    truth_pts = b.volume_points(setup, 600, seed=1)
+    observed = setup.rig.observe(truth_pts, setup.noise_px, rng)
+    seen = np.isfinite(observed).all(axis=(1, 2))
+    truth_pts, observed = truth_pts[seen], observed[seen]
+    # the block lies behind the particles, as it does in the experiments
+    block = np.random.default_rng(2).uniform([-30, -30, -60], [30, 30, -35], (80, 3))
+    block_px = setup.rig.observe(block, setup.noise_px, rng)
+    ok = np.isfinite(block_px).all(axis=(1, 2))
+    anchors = Anchors(block[ok], block_px[ok]).per_camera()
+    start = b._drifted(setup.rig.cals, 2.0, seed=3)
+    free = MODELS["exterior"]
+
+    def error(cals):
+        return float(np.sqrt(np.mean(np.sum((_triangulate(observed, cals, setup.rig.cpar, setup.vpar) - truth_pts) ** 2, axis=1))))
+
+    fixed = correct_with_fixed_points(start, setup.rig.cpar, setup.vpar, observed, free=free, anchors=anchors,
+                                      anchor_share=0.2).cals
+    joint = correct(start, setup.rig.cpar, setup.vpar, observed, free=free, anchors=anchors).cals
+    assert error(joint) < 0.2 * error(start)
+    assert error(joint) < 0.4 * error(fixed)
+
+
+def test_without_known_points_the_points_are_held_fixed():
+    from openptv2.vsc import correct as module
+
+    calls = []
+    original = module.correct_with_fixed_points
+    module.correct_with_fixed_points = lambda *a, **k: calls.append(k) or module.Correction([])
+    try:
+        module.correct([], None, None, np.zeros((0, 4, 2)), anchors=None)
+    finally:
+        module.correct_with_fixed_points = original
+    assert len(calls) == 1
