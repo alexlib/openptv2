@@ -127,10 +127,13 @@ nav:
     - Particle-Based Refinement: tutorials/particle_calibration.md
     - Dumbbell Calibration: tutorials/dumbbell_calibration.md
     - Auto-Calibration (warmup): tutorials/warmup_tutorial.md
+    - Volume Self-Calibration (user guide): vsc-user-guide.md
   - Reference and research:
     - Reprojection RMS vs Ray Convergence: calibration-rms-vs-rcm.md
     - Bundle Adjustment: calibration-bundle-adjustment.md
     - Tracer Self-Calibration: tracer-self-calibration.md
+    - Volume Self-Calibration, where it applies: vsc-applicability.md
+    - Volume Self-Calibration, disparity and 3D: vsc-disparity-and-3d.md
     - Calibration Consistency Check: calibration-consistency.md
     - Self-Calibration Scale Bias: self-calibration-scale-bias.md
     - Self-Calibration on a Synthetic Cavity: self-calibration-cavity-synthetic.md

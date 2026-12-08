@@ -16,7 +16,10 @@ residual [px]; and flags:
 * ``END``: the window could not be centred on the point (first or last frames); larger errors;
 * ``SHORT``: no fit (track shorter than ``order + 2`` frames, or too few blobs): the stored position, no velocity;
 * ``POOR``: many of the window's blobs are far from the curve compared with the rest of the recording (a wrong link,
-  or motion the polynomial cannot follow). A jump to a neighbour closer than a few centroid noises is not seen.
+  or motion the polynomial cannot follow). A jump to a neighbour closer than a few centroid noises is not seen;
+* ``STILL``: the whole track does not move sideways (median sideways speed under ``STILL_FACTOR`` times its standard
+  error, over ``STILL_FRAMES`` frames or more): a particle stuck on a wall, or a fixed bright spot. Kept, only flagged:
+  a very slow fluid particle near a wall looks the same, so the choice to drop them is the user's.
 
 If the polynomial does not follow the motion in general (window too long for the flow), the report says so, from two
 tests: the blobs are further from the curves than from single-frame positions, or the accelerations of a sample change
@@ -37,9 +40,15 @@ import numpy as np
 
 from openptv2.loco import project_pixels
 
-END, SHORT, POOR = 1, 2, 4
+END, SHORT, POOR, STILL = 1, 2, 4, 8
 HUBER = 2.0  # residuals beyond HUBER * sigma count linearly
 POOR_FACTOR = 2.0  # a window whose 75th-percentile blob distance is this many times the recording's is flagged
+#: a track of STILL_FRAMES or more whose median sideways speed is under STILL_FACTOR times the recording's median
+#: sideways velocity standard error is flagged STILL. On wp1/wp2 the sideways speeds of 20+ frame tracks have a peak
+#: at 2-4 um/frame (standard error 3.7) and a gap at 6-8 before the flow; the still ones sit next to the pipe.
+STILL_FACTOR = 2.0
+STILL_FRAMES = 15
+MOVING_PX = 0.5  # blobs moving at least this much per frame estimate the centroid error (stuck ones excluded)
 #: the window fit's noise over the single-frame fit's noise; 1 when the polynomial follows the motion
 MODEL_RATIO_LIMIT = 1.25
 #: how much the accelerations change with a window two frames shorter, over what noise explains; 1 without bias
@@ -69,7 +78,7 @@ class Fit:
     sigma_acc: np.ndarray
     cameras: np.ndarray  # (N,) cameras with a blob at this point
     residual_px: np.ndarray  # (N,) median blob-to-curve distance of the window
-    flag: np.ndarray  # (N,) bits END, SHORT, POOR
+    flag: np.ndarray  # (N,) bits END, SHORT, POOR, STILL
     noise_px: float  # centroid noise per axis used for the weights and errors
     model_ratio: float  # window noise / single-frame noise
     window_change: float = float("nan")  # change of the accelerations with the window, over what noise explains
@@ -232,10 +241,18 @@ def fit_tracks(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, order:
     tracked = np.zeros(n, bool)  # the noise of the points that are fitted: short tracks and ghosts are noisier
     for points, _ in windows.values():
         tracked[points] = True
+    same = np.r_[tracks.traj[1:] == tracks.traj[:-1], False]
+    step = np.full(n, np.nan)
+    with warnings.catch_warnings():  # a point with no camera in common with the next one: NaN
+        warnings.simplefilter("ignore", RuntimeWarning)
+        step[same] = np.nanmedian(np.linalg.norm(tracks.obs[1:][same[:-1]] - tracks.obs[:-1][same[:-1]], axis=2), axis=1)
+    moving = tracked & (step >= MOVING_PX)  # stuck particles and fixed spots repeat their error and would bias both
+    if np.isfinite(single[moving]).sum() >= 200:
+        tracked = moving
     values = single[tracked] if np.isfinite(single[tracked]).any() else single
     noise = float(np.nanmedian(values) / _RAYLEIGH) if np.isfinite(values).any() else 0.2
     noise = noise if noise > 0 else 0.2
-    persists = _persistence(tracks.traj, left, noise)
+    persists = _persistence(tracks.traj, np.where(tracked[:, None, None], left, np.nan), noise)
     changing = noise * np.sqrt(1 - persists)  # the part a fit in time can average
     nan3 = np.full((n, 3), np.nan)
     pos, vel, acc = tracks.pos.astype(float).copy(), nan3.copy(), nan3.copy()
@@ -276,7 +293,28 @@ def fit_tracks(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, order:
     ratio = float(np.median(same_blobs[both, 0]) / np.median(same_blobs[both, 1])) if both.any() else float("nan")
     if fitted.any():
         flag[fitted & (spread > POOR_FACTOR * np.median(spread[fitted]))] |= POOR
+    flag[_still(tracks.traj, vel, sigma[1], flag)] |= STILL
     return Fit(pos, vel, acc, sigma[0], sigma[1], sigma[2], seen.sum(axis=1), residual, flag, noise, ratio, persists=persists)
+
+
+def _still(traj: np.ndarray, vel: np.ndarray, sigma_vel: np.ndarray, flag: np.ndarray) -> np.ndarray:
+    """(N,) True for the points of tracks that do not move sideways (see ``STILL``)."""
+    fitted = (flag & SHORT) == 0
+    if not fitted.any():
+        return np.zeros(len(traj), bool)
+    limit = STILL_FACTOR * float(np.median(np.linalg.norm(sigma_vel[fitted, :2], axis=1)))
+    starts = np.flatnonzero(np.r_[True, traj[1:] != traj[:-1]])
+    number = np.repeat(np.arange(len(starts)), np.diff(np.r_[starts, len(traj)]))
+    speed = np.where(fitted, np.linalg.norm(vel[:, :2], axis=1), np.nan)
+    order = np.lexsort((speed, number))  # NaN last within a track
+    count = np.bincount(number[fitted], minlength=len(starts))
+    first = np.r_[0, np.cumsum(np.bincount(number, minlength=len(starts)))[:-1]]
+    middle = np.full(len(starts), np.inf)
+    ok = count > 0
+    lo = speed[order][first[ok] + (count[ok] - 1) // 2]
+    hi = speed[order][first[ok] + count[ok] // 2]
+    middle[ok] = 0.5 * (lo + hi)
+    return ((count >= STILL_FRAMES) & (middle < limit))[number]
 
 
 def window_change(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, order: int = 3, sample: int = 3000) -> float:
@@ -296,7 +334,7 @@ def window_change(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, ord
     sub = Tracks(tracks.traj[keep], tracks.frame[keep], tracks.row[keep], tracks.pos[keep], tracks.obs[keep])
     a = fit_tracks(sub, cals, cpar, length=length, order=order)
     b = fit_tracks(sub, cals, cpar, length=short, order=order)
-    both = ((a.flag & (END | SHORT | POOR)) == 0) & ((b.flag & (END | SHORT | POOR)) == 0)
+    both = ((a.flag & (END | SHORT | POOR | STILL)) == 0) & ((b.flag & (END | SHORT | POOR | STILL)) == 0)
     variance = b.sigma_acc[both] ** 2 - a.sigma_acc[both] ** 2  # of the difference of nested least-squares estimates
     # (only the part of the noise that changes from frame to frame enters the accelerations' errors)
     use = variance > 0
@@ -309,7 +347,7 @@ def window_change(tracks: Tracks, cals: list, cpar: Any, *, length: int = 9, ord
 def report(tracks: Tracks, fit: Fit, length: int, order: int) -> str:
     n = len(fit.flag)
     fitted = (fit.flag & SHORT) == 0
-    good = fitted & (fit.flag == 0)
+    good = fitted & (fit.flag == 0)  # STILL points are left out of the statistics below too
     lines = ["# Trajectory fit to the image points", "",
              f"{n} linked points in {len(np.unique(tracks.traj))} trajectories; polynomial of order {order} over {length} frames.",
              f"Centroid error measured from the recording: {fit.noise_px:.3f} px per axis, of which {100 * fit.persists:.0f} % "
@@ -323,7 +361,8 @@ def report(tracks: Tracks, fit: Fit, length: int, order: int) -> str:
               f"| fitted, window centred, no flag | {100 * good.mean():.1f} % |",
               f"| fitted at a track's end | {100 * (fitted & ((fit.flag & END) > 0)).mean():.1f} % |",
               f"| fitted, poor window | {100 * ((fit.flag & POOR) > 0).mean():.1f} % |",
-              f"| not fitted (short track or too few blobs) | {100 * (~fitted).mean():.1f} % |"]
+              f"| not fitted (short track or too few blobs) | {100 * (~fitted).mean():.1f} % |",
+              f"| on a track that does not move (stuck on a wall?), flagged STILL | {100 * ((fit.flag & STILL) > 0).mean():.1f} % |"]
     if good.any():
         lines += ["", "Median standard error from the centroid error, unflagged points (x, y, z):", "",
                   "| quantity | x | y | z |", "|---|---|---|---|"]

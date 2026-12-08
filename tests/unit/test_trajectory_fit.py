@@ -152,6 +152,26 @@ def test_flags_a_wrong_link(rig, jump, least):
     assert poor[:60].mean() > least and poor[60:].mean() < 0.02
 
 
+def test_stuck_particles_are_flagged_not_removed(rig):
+    """Particles stuck on a wall: flagged STILL, kept, and left out of the noise estimate. A slow fluid particle
+    (a fifth of the typical speed) and short still tracks are not flagged."""
+    x, _, _ = paths(400, 20, speed=0.3)
+    x[:40] = x[:40, :1]  # 40 stuck particles
+    x[40:80] = x[40:80, :1] + 0.2 * (x[40:80] - x[40:80, :1])  # 40 slow ones
+    short, _, _ = paths(30, 10, speed=0.0, accel=0.0)
+    tr = tracks(rig, x)
+    tr2 = tracks(rig, short, seed=4)
+    both = tf.Tracks(np.r_[tr.traj, tr2.traj + 400], np.r_[tr.frame, tr2.frame], np.r_[tr.row, tr2.row],
+                     np.r_[tr.pos, tr2.pos], np.r_[tr.obs, tr2.obs])
+    fit = tf.fit_tracks(both, rig.cals, rig.cpar)
+    still = ((fit.flag & tf.STILL) > 0)
+    per_track = still[: 400 * 20].reshape(400, 20).all(axis=1)
+    assert per_track[:40].all() and not per_track[40:].any()
+    assert not still[400 * 20 :].any()  # shorter than STILL_FRAMES
+    assert np.isfinite(fit.pos[:40 * 20]).all()  # kept
+    assert abs(fit.noise_px - NOISE) < 0.15 * NOISE
+
+
 def test_refuses_what_it_cannot_use(rig):
     x, _, _ = paths(20, 9)
     tr = tracks(rig, x)
