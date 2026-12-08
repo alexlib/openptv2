@@ -104,6 +104,17 @@ to get the most out of it. The numbers come from the wp1/wp2 recordings and from
 | **Clean the walls and the pipe; avoid particles settling on them** | 14.5 % of wp2's points do not move: particles on the pipe and on the front and back walls. They are flagged afterwards, but they also take part in matching and tracking. |
 | **Keep the light path clean and the fluid mixed** (no index layers, no curved or scratched surfaces in view) | Part of the error left after VSC is tied to the place in the volume and is largest near the pipe and the far wall. It stays the same over the recording, as a fixed optical cause would. |
 
+### Check that every calibration dot has the right number
+
+```bash
+uv run --extra viz marimo run src/openptv2/gui/disparity_nb.py -- --yaml <experiment>/parameters_Run1.yaml --source calibration
+```
+
+The disparity viewer numbers the dots as the calibration does (`detect_plate` settings, `sortgrid.radius`) and checks
+each against the other cameras and the target's known coordinates; a dot with the wrong number is shown and listed. On
+test_cavity it found one: dot 23 of camera 1 had been given a faint speck next to the dot (35 pixels, brightness sum 834
+against 10 326 for the dot), which passed `detect_plate.sum_grey: 100`. A higher `sum_grey` would drop such specks.
+
 ### In the parameter file
 
 | Setting | What to set |

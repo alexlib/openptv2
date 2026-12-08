@@ -103,3 +103,15 @@ def test_each_particle_moved_at_its_own_depth_lands_on_its_blob(rig):
     plane_hit = [centre_near(plane, *p)[1] > 0.5 * centre_near(moved, *p)[1] and
                  np.linalg.norm(centre_near(plane, *p)[0] - p) < 0.5 for p in obs[:, 0]]
     assert np.mean(plane_hit) < 0.5  # one depth plane lines up only the particles near it
+
+
+def test_a_point_given_to_the_wrong_blob_stands_out(rig):
+    """As a calibration dot with the wrong number: the cross-check puts it a dot spacing away; the right ones agree."""
+    cpar, cals = rig.cpar, rig.cals
+    xs, ys = np.meshgrid(np.linspace(-10, 10, 5), np.linspace(-10, 10, 5))
+    pts = np.column_stack([xs.ravel(), ys.ravel(), np.zeros(25)])
+    obs = np.stack([project_pixels(p[None], c, cpar)[0] for p in pts for c in cals]).reshape(25, len(cals), 2)
+    swapped = obs.copy()
+    swapped[[3, 4], 1] = obs[[4, 3], 1]  # camera 2 gives dots 3 and 4 each other's blob
+    miss = rectify.crosscheck(swapped, cals, cpar, rig.vpar)
+    assert np.nanmax(np.delete(miss[:, 1], [3, 4])) < 0.5 and np.all(miss[[3, 4], 1] > 5)

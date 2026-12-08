@@ -139,3 +139,16 @@ def transfer(image_b: np.ndarray, px_b: np.ndarray, px_a: np.ndarray, shape: tup
         patch = map_coordinates(image_b, [src_r, src_c], order=1, cval=0.0) * disc
         out[rr, cc] = np.maximum(out[rr, cc], patch)
     return out
+
+
+def crosscheck(obs: np.ndarray, cals: list, cpar: Any, vpar: Any) -> np.ndarray:
+    """(N, C) for each match and camera: how far the camera's blob is from where the other cameras put the point
+    (triangulated without it) [px]; NaN where the camera has no blob or fewer than two others do. A blob assigned to the
+    wrong point (a wrongly numbered calibration dot, a wrong match) is far off; a right one within the noise."""
+    obs = np.asarray(obs, float)
+    out = np.full(obs.shape[:2], np.nan)
+    for c in range(obs.shape[1]):
+        use = np.isfinite(obs[:, c, 0]) & (np.isfinite(obs[..., 0]).sum(axis=1) >= 3)
+        if use.any():
+            out[use, c] = np.linalg.norm(predict(obs[use], cals, cpar, vpar, leave_out=c) - obs[use, c], axis=1)
+    return out
