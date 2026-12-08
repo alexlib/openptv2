@@ -42,7 +42,6 @@ def _(mo):
     Do the cameras agree on the particles? The second camera's particles are shown in the reference camera:
     **red** = reference camera, **cyan** = the other camera's blobs moved into it, **white** = they coincide.
     """)
-    return
 
 
 @app.cell
@@ -77,7 +76,19 @@ def _(mo, yaml_text):
     params = yaml.safe_load(yaml_path.read_text())
     z_range = (float(vpar.Zmin_lay[0]), float(vpar.Zmax_lay[0]))
     mo.md(f"{n_cams} cameras, {len(frames)} frames ({frames[0]} - {frames[-1]}), volume depth {z_range[0]:g} to {z_range[1]:g} mm.")
-    return Path, cals, cpar, frames, n_cams, np, params, store, vpar, yaml_path, z_range
+    return (
+        Path,
+        cals,
+        cpar,
+        frames,
+        n_cams,
+        np,
+        params,
+        store,
+        vpar,
+        yaml_path,
+        z_range,
+    )
 
 
 @app.cell
@@ -115,7 +126,18 @@ def _(frames, mo, n_cams, z_range):
     mo.vstack([mo.hstack([frame_ui, ref_ui, other_ui, mode_ui], justify="start"),
                mo.hstack([z_ui, rings_ui, gain_ui], justify="start"),
                mo.hstack([zoom_ui, cx_ui, cy_ui], justify="start")])
-    return cx_ui, cy_ui, frame_ui, gain_ui, mode_ui, other_ui, ref_ui, rings_ui, z_ui, zoom_ui
+    return (
+        cx_ui,
+        cy_ui,
+        frame_ui,
+        gain_ui,
+        mode_ui,
+        other_ui,
+        ref_ui,
+        rings_ui,
+        z_ui,
+        zoom_ui,
+    )
 
 
 @app.cell
@@ -149,11 +171,29 @@ def _(cals, cpar, images, mo, mode_ui, np, obs, other_ui, ref_ui, vpar, z_ui):
     else:
         moved = rectify.mapped_image(images[b], cals[a], cals[b], cpar, z_ui.value)  # through the plane z
         use, miss = None, None
-    return a, b, miss, moved, rectify, use
+    return a, b, miss, moved, rectify
 
 
 @app.cell
-def _(a, b, cx_ui, cy_ui, frame, gain_ui, images, miss, mode_ui, moved, np, obs, pos, rectify, rings_ui, z_ui, zoom_ui):
+def _(
+    a,
+    b,
+    cx_ui,
+    cy_ui,
+    frame,
+    gain_ui,
+    images,
+    miss,
+    mode_ui,
+    moved,
+    np,
+    obs,
+    pos,
+    rectify,
+    rings_ui,
+    z_ui,
+    zoom_ui,
+):
     import matplotlib.pyplot as plt
 
     rgb = rectify.overlay(images[a], moved, gain=gain_ui.value)
@@ -182,7 +222,7 @@ def _(a, b, cx_ui, cy_ui, frame, gain_ui, images, miss, mode_ui, moved, np, obs,
                    f"{100 * np.mean(miss > 1):.0f} % further than 1 px.")
     plt.close(fig)
     (fig, summary)
-    return fig, plt, summary
+    return (plt,)
 
 
 @app.cell(hide_code=True)
@@ -193,7 +233,6 @@ def _(mo):
     For every match: how far the reference camera's blob lies **across** the epipolar line of its partner. Along the
     line is depth; across is what the calibration and the detection get wrong. Arrows: the mean per cell, magnified.
     """)
-    return
 
 
 @app.cell
@@ -207,7 +246,21 @@ def _(frames, mo):
 
 
 @app.cell
-def _(a, b, cals, cpar, frames, go_ui, many_ui, mo, n_cams, np, rectify, store, z_range):
+def _(
+    a,
+    b,
+    cals,
+    cpar,
+    frames,
+    go_ui,
+    many_ui,
+    mo,
+    n_cams,
+    np,
+    rectify,
+    store,
+    z_range,
+):
     mo.stop(not go_ui.value, mo.md("Press **compute** (it reads the chosen number of frames)."))
     chosen = frames[:: max(1, len(frames) // many_ui.value)][: many_ui.value]
     px_list, across_list, signed_list = [], [], []
@@ -226,7 +279,19 @@ def _(a, b, cals, cpar, frames, go_ui, many_ui, mo, n_cams, np, rectify, store, 
 
 
 @app.cell
-def _(a, across_a, b, cell_ui, chosen, images, np, plt, px_a, scale_ui, signed_a):
+def _(
+    a,
+    across_a,
+    b,
+    cell_ui,
+    chosen,
+    images,
+    np,
+    plt,
+    px_a,
+    scale_ui,
+    signed_a,
+):
     inside = np.abs(signed_a) < 1.0  # matched within a sensible band (points added by tracking can be far off)
     size = cell_ui.value
     key = (px_a[inside, 0] // size).astype(int) * 10000 + (px_a[inside, 1] // size).astype(int)
@@ -254,7 +319,6 @@ def _(a, across_a, b, cell_ui, chosen, images, np, plt, px_a, scale_ui, signed_a
     fig2.tight_layout()
     plt.close(fig2)
     fig2
-    return
 
 
 if __name__ == "__main__":
