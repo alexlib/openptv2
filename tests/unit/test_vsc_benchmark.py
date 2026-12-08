@@ -332,15 +332,16 @@ def test_the_block_points_that_a_fit_did_not_use_score_the_cameras():
     assert wrong.error_um > 20 * exact.error_um and wrong.residual_px > 0.1
 
 
-def test_a_model_that_worsens_the_held_out_block_is_refused():
+def test_a_model_that_leaves_the_block_far_behind_is_refused():
     from openptv2.vsc import select
 
     scores = {select.NONE: np.zeros(2), "a": np.zeros(2), "b": np.zeros(2)}
-    ch = select.Choice(select.NONE, scores, {}, {}, 10, 2, 2, max_worsening=0.05, max_change=0.005,
-                       block={select.NONE: np.array([100.0, 110.0]), "a": np.array([90.0, 100.0]), "b": np.array([120.0, 130.0])},
+    # start: 0.3 px on the block, particles 0.9 px off, so a correction may leave up to 1.5 * 0.95 = 1.42 px
+    ch = select.Choice(select.NONE, scores, {}, {}, 10, 2, 2, max_move=1.5, start_miss=0.9, max_change=0.005,
+                       block_residual={select.NONE: np.array([0.3, 0.3]), "a": np.array([0.7, 0.8]), "b": np.array([3.0, 4.0])},
                        effect={"a": select.VelocityEffect(0.0, 0.001, 0.001), "b": select.VelocityEffect(0.0, 0.001, 0.001)})
     assert not ch.blocked("a") and ch.blocked("b") and ch.refused("b") and not ch.too_big("b")
-    ch.max_worsening = None
+    ch.max_move = None
     assert not ch.blocked("b")
 
 

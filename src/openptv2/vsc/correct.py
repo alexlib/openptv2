@@ -30,6 +30,11 @@ from openptv2.vsc.frame import _PARAMS, MODELS, _project, _triangulate
 DEFAULT_FREE = MODELS["exterior + interior + lens (openptv2 selfcal)"]
 
 
+#: the calibration block's share of each camera's weight in a joint fit. 5 % ties the volume to the block and still
+#: lets the cameras agree with the particles; 1-50 % give nearly the same 3D error (docs/vsc-applicability.md).
+ANCHOR_SHARE = 0.05
+
+
 @dataclass
 class Correction:
     cals: list
@@ -118,7 +123,7 @@ def correct_with_fixed_points(
 
 def correct_jointly(
     cals: list, cpar: Any, vpar: Any, observed: np.ndarray, *, anchors: list, free: tuple = DEFAULT_FREE,
-    anchor_share: float = 0.2, max_points: int = 3000, iterations: int = 20, f_scale: float = 0.5,
+    anchor_share: float = ANCHOR_SHARE, max_points: int = 3000, iterations: int = 20, f_scale: float = 0.5,
     inlier_px: float = 1.5, prior_px: float = 100.0, seed: int = 0,
 ) -> Correction:
     """All cameras and all particle positions fitted together to the blobs ``observed`` (N, n_cams, 2), with the points
@@ -128,6 +133,9 @@ def correct_jointly(
     grows only linearly with their number. Residuals are robust (soft L1 with ``f_scale`` px). ``anchor_share`` as in
     :func:`correct_with_fixed_points`. A weak prior (a change that moves the pixels by ``prior_px``) holds the
     directions that neither blobs nor anchors see."""
+    if not 0.0 < anchor_share < 1.0:
+        raise ValueError("the block's share must lie between 0 and 1: with none of its weight the particles cannot say "
+                         "where the volume is, and it floats away (use no anchors instead)")
     cals = [copy.deepcopy(c) for c in cals]
     observed = np.asarray(observed, float)
     if len(observed) > max_points:
@@ -223,7 +231,7 @@ def correct_jointly(
 
 
 def correct(cals: list, cpar: Any, vpar: Any, observed: np.ndarray, *, free: tuple = DEFAULT_FREE,
-            anchors: list | None = None, anchor_share: float = 0.2, max_points: int = 6000) -> Correction:
+            anchors: list | None = None, anchor_share: float = ANCHOR_SHARE, max_points: int = 6000) -> Correction:
     """The correction to use: :func:`correct_jointly` when there are known points, else
     :func:`correct_with_fixed_points`."""
     if anchors is not None and any(len(a[0]) for a in anchors):

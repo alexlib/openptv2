@@ -21,6 +21,8 @@ from typing import Any
 
 import numpy as np
 
+from openptv2.vsc.correct import ANCHOR_SHARE
+
 
 @dataclass
 class Trust:
@@ -45,8 +47,8 @@ class Trust:
 
 
 def bootstrap_correction(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, free: tuple, blobs: np.ndarray, *,
-                         anchors: Any = None, anchor_share: float = 0.2, n: int = 12, fraction: float = 0.5,
-                         max_points: int = 6000, seed: int = 0) -> Trust:
+                         anchors: Any = None, anchor_share: float = ANCHOR_SHARE, n: int = 12, fraction: float = 0.5,
+                         max_points: int = 6000, seed: int = 0, points: tuple | None = None) -> Trust:
     """Fit ``free`` to random fractions of ``frames`` (and of the ``anchors``) ``n`` times and see how the displacement
     of ``blobs`` (N, C, 2: pixel blobs of frames the fits did not use) varies."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
@@ -58,9 +60,11 @@ def bootstrap_correction(store: Any, frames: list, cals: list, cpar: Any, vpar: 
         raise ValueError(f"only {len(blobs)} blobs of the check frames agree with the starting cameras, too few to measure the "
                          "effect of the correction on")
 
-    clean = collect_clean_points(store, frames, len(cals))
-    keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
-    centre, frame_of = clean["centre"][keep], clean["frame"][keep]
+    if points is None:
+        clean = collect_clean_points(store, frames, len(cals))
+        keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
+        points = clean["centre"][keep], clean["frame"][keep]
+    centre, frame_of = points
     used = np.array(sorted(set(frame_of.tolist())))
     if len(used) < 4:
         raise ValueError("need points of at least four frames for a bootstrap")

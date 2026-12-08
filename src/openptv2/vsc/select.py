@@ -22,9 +22,11 @@ the chosen one exceeds ``max_velocity_change`` (default 1 %). It was a veto unti
 repairs the 3D positions and not only the consistency, has to change velocities when the cameras really moved.
 
 With a calibration block as ``anchors`` (``vsc.anchors``) the block's points join the fits (a fold of them is
-left out each time) and give a third, independent test: a model that leaves the *left-out* block points
-further from their known positions than the starting cameras (by more than ``max_block_worsening``,
-default 5 %) is refused, whatever it does to the matches.
+left out each time) and give a third test: a model that moves the cameras far off the *left-out* block points,
+more than the starting cameras' disagreement with the block and the particles can explain, is refused. A smaller
+worsening is not: when the cameras moved after the block was photographed, the right correction *must* fit the old
+block images worse (until 2026-12-08 any worsening above 5 % was refused, and a 1 px camera movement was never
+corrected).
 
 The model chosen, among those allowed, is the simplest whose score is within one standard error of the
 best (paired over the folds), and "as calibrated" unless the best gains at least ``min_gain``.
@@ -43,11 +45,13 @@ from typing import Any
 
 import numpy as np
 
+from openptv2.vsc.correct import ANCHOR_SHARE
 from openptv2.vsc.frame import MODELS
 
 NONE = "as calibrated"
-ANCHOR_SHARE = 0.2  # the block carries 20 % of each camera's weight in a fit (wp2, lv_multi: tracers +59 %, held-out block -23..-28 %)
-MAX_BLOCK_WORSENING = 0.05  # the held-out block may get at most 5 % worse than with the starting cameras
+#: a correction may move the cameras off the block images by this factor times what the block and the particles said
+#: the starting cameras were off; good fits stay below 1.1, runaway ones are above 2.3 (docs/vsc-applicability.md)
+MAX_BLOCK_MOVE = 1.5
 MAX_VELOCITY_CHANGE = 0.01  # a correction may change velocities by at most 1 % (see ``velocity_effect``)
 BANDS_PX = (0.5, 1.0, 2.0)
 # simplest first; the number of free parameters orders them
@@ -116,7 +120,8 @@ class Choice:
     max_change: float | None = None  # velocity changes above this are warned about
     block: dict[str, np.ndarray] = field(default_factory=dict)  # model -> held-out block 3D error of each fold [um]
     block_residual: dict[str, np.ndarray] = field(default_factory=dict)  # ... and the median reprojection error [px]
-    max_worsening: float | None = None  # how much worse than the starting cameras the held-out block may get
+    max_move: float | None = None  # see MAX_BLOCK_MOVE; None: no refusal
+    start_miss: float = float("nan")  # median distance [px] of the particles' blobs from the starting cameras' points
 
     def too_big(self, name: str) -> bool:
         """The correction changes the velocities by more than the warning level."""
@@ -126,11 +131,18 @@ class Choice:
         v = self.block.get(name)
         return float(np.nanmean(v)) if v is not None and np.isfinite(v).any() else float("nan")
 
+    def block_px_mean(self, name: str) -> float:
+        v = self.block_residual.get(name)
+        return float(np.nanmean(v)) if v is not None and np.isfinite(v).any() else float("nan")
+
+    def block_limit(self) -> float:
+        """The largest held-out block reprojection error [px] a correction may leave."""
+        start = np.hypot(self.block_px_mean(NONE), np.nan_to_num(self.start_miss))
+        return float("inf") if self.max_move is None or not np.isfinite(start) else float(self.max_move * start)
+
     def blocked(self, name: str) -> bool:
-        """The correction leaves the held-out block points further from their known positions than the start."""
-        if self.max_worsening is None or name == NONE or not np.isfinite(self.block_mean(NONE)):
-            return False
-        return bool(self.block_mean(name) > self.block_mean(NONE) * (1 + self.max_worsening))
+        """The correction moves the cameras off the block by more than their disagreement with it explains."""
+        return name != NONE and bool(self.block_px_mean(name) > self.block_limit())
 
     def refused(self, name: str) -> bool:
         return self.blocked(name)
@@ -197,20 +209,23 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
                  folds: int = 4, cap_px: float = 1.0, min_gain: float = 0.02, max_points: int = 6000,
                  match_frames: int = 2, bands_px: tuple = BANDS_PX,
                  max_velocity_change: float | None = MAX_VELOCITY_CHANGE, anchors: Any = None,
-                 anchor_share: float = ANCHOR_SHARE, max_block_worsening: float | None = MAX_BLOCK_WORSENING) -> Choice:
+                 anchor_share: float = ANCHOR_SHARE, max_block_move: float | None = MAX_BLOCK_MOVE,
+                 points: tuple | None = None) -> Choice:
     """Cross-validate the camera models over the frames of ``store``; see the module text.
     ``match_frames``: frames of each held-out block that are matched again (the matching is the slow part).
     ``anchors``: a :class:`vsc.anchors.Anchors` (the calibration block), fitted with the particles and held out
-    by point in the same folds."""
+    by point in the same folds. ``points``: (blobs (N, C, 2), frame of each) to use instead of the stored matches."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
     from openptv2.vsc.anchors import block_scores
     from openptv2.vsc.correct import correct
     from openptv2.vsc.motion import loco_vectors
 
     models = models or CANDIDATES
-    clean = collect_clean_points(store, frames, len(cals))
-    keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
-    centre, frame_of = clean["centre"][keep], clean["frame"][keep]
+    if points is None:
+        clean = collect_clean_points(store, frames, len(cals))
+        keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
+        points = clean["centre"][keep], clean["frame"][keep]
+    centre, frame_of = points
     used = sorted(set(frame_of.tolist()))
     if len(used) < 2:
         raise ValueError("need points of at least two frames to hold some out")
@@ -246,14 +261,14 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
     common: dict[str, Any] = dict(residual=residual, matches={n: counts[n].sum(axis=0) for n in names}, n_points=len(centre),
                                   n_frames=len(used), folds=folds, free=free_counts, bands=bands_px, effect=effect,
                                   max_change=max_velocity_change, block=block, block_residual=block_px,
-                                  max_worsening=max_block_worsening)
+                                  max_move=max_block_move, start_miss=blob_miss(centre, cals, cpar, vpar))
     probe = Choice(NONE, scores, **common)
     allowed = [n for n in models if not probe.refused(n)]
     note = ""
     blocked = [n for n in models if probe.blocked(n)]
     if blocked:
-        note += " Refused for leaving the held-out block points further from their known positions than the start ({:.0f} um): {}.".format(
-            probe.block_mean(NONE), ", ".join(f"{n} ({probe.block_mean(n):.0f} um)" for n in blocked))
+        note += " Refused for moving the cameras off the held-out block points (limit {:.2f} px): {}.".format(
+            probe.block_limit(), ", ".join(f"{n} ({probe.block_px_mean(n):.2f} px)" for n in blocked))
     if not allowed:
         return Choice(NONE, scores, reason="No model is allowed." + note, **common)
     best = max(allowed, key=lambda n: scores[n].mean())
@@ -268,6 +283,10 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
         if diff.mean() <= se:
             chosen = name
             break
+    if anchors is not None and probe.block_mean(chosen) > 1.05 * probe.block_mean(NONE):
+        note += (f" The held-out block points are {probe.block_mean(chosen):.0f} um from their known positions, "
+                 f"{probe.block_mean(NONE):.0f} um with the starting cameras: expected if the cameras or the window moved after "
+                 "the block was photographed, a reason to check the calibration if they did not.")
     if probe.too_big(chosen):
         note += (f" **Warning:** it changes the velocities by {100 * effect[chosen].size:.2f} %, more than "
                  f"{100 * (max_velocity_change or 0):.1f} %. A correction of a real camera error has to change them; check "
@@ -276,9 +295,19 @@ def choose_model(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, mod
                                          f"the simplest model within one standard error of it is {chosen}." + note, **common)
 
 
+def blob_miss(blobs: np.ndarray, cals: list, cpar: Any, vpar: Any, max_points: int = 3000) -> float:
+    """Median distance [px] of the blobs (N, C, 2) from the reprojection of their triangulated points."""
+    from openptv2.vsc.frame import _project, _triangulate
+
+    if len(blobs) > max_points:
+        blobs = blobs[np.random.default_rng(0).permutation(len(blobs))[:max_points]]
+    miss = np.linalg.norm(_project(_triangulate(blobs, cals, cpar, vpar), cals, cpar) - blobs, axis=2)
+    return float(np.nanmedian(miss))
+
+
 def corrected(choice: Choice, store: Any, frames: list, cals: list, cpar: Any, vpar: Any,
               models: dict | None = None, max_points: int = 6000, anchors: Any = None,
-              anchor_share: float = ANCHOR_SHARE) -> list:
+              anchor_share: float = ANCHOR_SHARE, points: tuple | None = None) -> list:
     """The cameras fitted to all the points (and all the ``anchors``) with the chosen model (a copy of ``cals`` if
     none was chosen)."""
     from openptv2.calibration_consistency import collect_clean_points, inlier_mask
@@ -286,10 +315,12 @@ def corrected(choice: Choice, store: Any, frames: list, cals: list, cpar: Any, v
 
     if choice.name == NONE:
         return [copy.deepcopy(c) for c in cals]
-    clean = collect_clean_points(store, frames, len(cals))
-    keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
+    if points is None:
+        clean = collect_clean_points(store, frames, len(cals))
+        keep, _ = inlier_mask(clean["centre"], clean["pos"], cals, cpar)
+        points = clean["centre"][keep], clean["frame"][keep]
     free = (models or CANDIDATES)[choice.name]
-    return correct(cals, cpar, vpar, clean["centre"][keep], free=free, max_points=max_points,
+    return correct(cals, cpar, vpar, points[0], free=free, max_points=max_points,
                    anchors=anchors.per_camera() if anchors is not None else None, anchor_share=anchor_share).cals
 
 

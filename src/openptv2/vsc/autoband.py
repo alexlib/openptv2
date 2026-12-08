@@ -30,6 +30,9 @@ from openptv2.vsc import benchmark as bench
 #: band = FACTOR x median epipolar distance. All six camera pairs must pass, so each pair needs the 99.85th percentile
 #: of a half-normal (3.17 sigma, median 0.674 sigma) to keep 99 % of the true matches.
 FACTOR = 4.7
+#: a band wider than this is no setting to use: the cameras disagree, and a band that holds the true matches lets in
+#: many ghosts (1 px of camera drift: 6 px band, 30 % ghosts). Correct the cameras instead.
+WIDEST_PX = 2.0
 
 
 def epipolar_distances(quads: np.ndarray, cals: list, cpar: Any, vpar: Any) -> np.ndarray:
@@ -64,13 +67,13 @@ def band_from(quads: np.ndarray, cals: list, cpar: Any, vpar: Any, factor: float
     return float(factor * np.nanmedian(epipolar_distances(quads, cals, cpar, vpar)))
 
 
-def matched_quads(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, band_px: float) -> np.ndarray:
-    """Blob centres (M, C, 2) of the four-camera matches of ``frames``, matched again from the stored detections with
-    the band ``band_px``. Nothing is written to the store."""
+def matched_points(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, band_px: float) -> tuple:
+    """(blob centres (M, C, 2), frame of each) of the matches seen by every camera, matched again from the stored
+    detections of ``frames`` with the band ``band_px``. Nothing is written to the store."""
     from openptv2.recorrespond import correspond_frame
 
     original = float(vpar.eps0)
-    out = []
+    out, frame_of = [], []
     try:
         vpar.eps0 = band_px * float(cpar.pix_x)
         for f in frames:
@@ -79,15 +82,27 @@ def matched_quads(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, ba
             q = ids[(ids >= 0).all(axis=1)]
             out.append(np.stack([np.asarray(store.root[f"targets/cam_{c}/frame_{f:06d}"])[q[:, c], 1:3]
                                  for c in range(len(cals))], axis=1))
+            frame_of.append(np.full(len(q), f))
     finally:
         vpar.eps0 = original
-    return np.concatenate(out) if out else np.zeros((0, len(cals), 2))
+    if not out:
+        return np.zeros((0, len(cals), 2)), np.zeros(0, int)
+    return np.concatenate(out), np.concatenate(frame_of)
+
+
+def matched_quads(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, band_px: float) -> np.ndarray:
+    """The blobs of :func:`matched_points`."""
+    return np.asarray(matched_points(store, frames, cals, cpar, vpar, band_px)[0])
 
 
 def measure_band(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, wide_px: float = 3.0,
                  factor: float = FACTOR) -> float:
     """The band [px] that the recording asks for with the cameras ``cals``. Matched with ``wide_px`` first; wider again
-    if the answer comes close to it (the distances would be cut off)."""
+    if the answer comes close to it (the distances would be cut off). Raises ValueError where it does not apply: fewer
+    than three cameras (a pair of blobs cannot be told from a chance pair), or no stable answer. An answer above
+    ``WIDEST_PX`` is returned but should not be used as a setting."""
+    if len(cals) < 3:
+        raise ValueError("the band cannot be measured with two cameras: nothing tells a true pair from a chance one")
     for _ in range(3):
         quads = matched_quads(store, frames, cals, cpar, vpar, wide_px)
         if len(quads) < 20:

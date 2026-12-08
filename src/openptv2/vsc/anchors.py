@@ -42,9 +42,20 @@ class Anchors:
             out.append((self.xyz[seen], self.obs[seen, c]))
         return out
 
+    def depth_ratio(self) -> float:
+        """The thinnest extent of the cloud of points over its widest (0: all in one plane)."""
+        s = np.linalg.svd(self.xyz - self.xyz.mean(axis=0), compute_uv=False)
+        return float(s[-1] / s[0]) if s[0] > 0 else 0.0
+
     def folds(self, n: int, seed: int = 0) -> np.ndarray:
         """A random fold number (0..n-1) for every point: whole points are left out, in every camera."""
         return np.random.default_rng(seed).permutation(len(self)) % n
+
+
+#: below this the block is too flat to say where the volume is in depth: the joint fit stops helping or does harm
+MIN_DEPTH_RATIO = 0.15
+#: below this many points the block is a weak frame (warned, not refused: it still beats no block)
+FEW_POINTS = 40
 
 
 @dataclass
