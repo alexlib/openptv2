@@ -7,6 +7,13 @@ four-camera match the distance of one blob from the epipolar line of another (al
 median keeps 99 % of the true matches (six pairs each); the median is hardly moved by ghosts. A calibration that
 agrees better then narrows the band, and with it the ghosts, by itself.
 
+Dense images (about 0.02 particles per pixel and up): the median *is* moved by ghosts there, because the matcher picks
+the wrong candidate that lies closest to the line, and the rule asks for 2-4 px where 0.35-0.5 px is best
+(docs/plans/2026-12-08-image-correlation-self-calibration.md, "Setting the band"). :func:`band_from_candidates` needs no
+matching: it measures every blob of one camera against the epipolar line of every blob of another. Wrong candidates
+spread evenly across the line; true partners pile up in a sharp peak. The band is the peak's offset (the calibration
+error left) plus ``SHARP_FACTOR`` times its width (the blob position noise).
+
     uv run python -m openptv2.vsc.autoband --experiment <parameters.yaml> --box xmin xmax ymin ymax zmin zmax
 """
 
@@ -17,6 +24,7 @@ import contextlib
 import io
 import tempfile
 import warnings
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +46,9 @@ WIDEST_PX = 2.0
 #: off true matches: there the band from the median was 0.13 px and lost 2 % of the true particles against the
 #: ground truth (recall 0.971 at 0.5 px), so no band is offered.
 MAX_TAIL = 4.5
+#: band = |offset of the peak| + SHARP_FACTOR x width of its sharp part (:func:`band_from_candidates`). Chosen on the
+#: end-to-end truth test (0.01-0.04 particles per pixel, image-corrected cameras), checked on a second random scene.
+SHARP_FACTOR = 6.0
 
 
 def epipolar_distances(quads: np.ndarray, cals: list, cpar: Any, vpar: Any) -> np.ndarray:
@@ -129,6 +140,84 @@ def measure_band(store: Any, frames: list, cals: list, cpar: Any, vpar: Any, wid
             return band
         wide_px *= 2
     raise ValueError("cannot measure the band: too few four-camera matches, or cameras too far off")
+
+
+def candidate_distances(px_a: np.ndarray, px_b: np.ndarray, cal_a: Any, cal_b: Any, cpar: Any, z_range: tuple,
+                        reach: float = 4.0) -> np.ndarray:
+    """Signed distance [px] of every blob ``px_a`` (N, 2) of camera ``a`` from the epipolar segment (``z_range``) of
+    every blob ``px_b`` (M, 2) of camera ``b``, for the blobs within ``reach`` px of the segment and beside it; no
+    matching. The sign is that of ``rectify.epipolar_offsets``."""
+    from scipy.spatial import cKDTree
+
+    from openptv2 import rectify
+    from openptv2.loco import project_pixels
+
+    px_a = np.asarray(px_a, float)
+    px_a = px_a[np.isfinite(px_a).all(axis=1)]
+    origin, direction = rectify.rays(np.asarray(px_b, float), cal_b, cpar)
+    ends = []
+    for z in z_range:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (z - origin[:, 2]) / direction[:, 2]
+        ends.append(project_pixels(origin + t[:, None] * direction, cal_a, cpar))
+    start, stop = ends
+    length = np.linalg.norm(stop - start, axis=1)
+    ok = np.isfinite(length) & (length > 0)
+    if not ok.any() or len(px_a) == 0:
+        return np.zeros(0)
+    start, stop, length = start[ok], stop[ok], length[ok]
+    unit = (stop - start) / length[:, None]
+    near = cKDTree(px_a).query_ball_point((start + stop) / 2, length / 2 + reach)
+    j = np.repeat(np.arange(len(start)), [len(n) for n in near])
+    i = np.concatenate([np.asarray(n, int) for n in near]) if len(j) else np.zeros(0, int)
+    rel = px_a[i] - start[j]
+    along = np.sum(rel * unit[j], axis=1)
+    across = rel[:, 1] * unit[j, 0] - rel[:, 0] * unit[j, 1]
+    keep = (along >= 0) & (along <= length[j]) & (np.abs(across) < reach)
+    return np.asarray(across[keep], float)
+
+
+@dataclass
+class Peak:
+    """The pile of true partners in the distances of :func:`candidate_distances`."""
+
+    centre: float  #: [px] the calibration error left for this camera pair
+    sharp: float  #: [px] width of the sharp part (single blobs: their position noise)
+    broad: float  #: [px] width of the broad part (blobs merged with neighbours)
+    contrast: float  #: height of the peak over the floor of wrong candidates
+
+
+def candidate_peak(distances: np.ndarray, reach: float = 4.0, bin_px: float = 0.05) -> Peak:
+    """Fit a sharp and a broad Gaussian on one centre over a flat floor to the histogram of ``distances``."""
+    from scipy.optimize import curve_fit
+
+    edges = np.arange(-reach, reach + bin_px / 2, bin_px)
+    h, _ = np.histogram(distances, edges)
+    x = (edges[:-1] + edges[1:]) / 2
+
+    def model(x: np.ndarray, a1: float, m: float, s1: float, a2: float, s2: float, c: float) -> np.ndarray:
+        return a1 * np.exp(-((x - m) ** 2) / (2 * s1**2)) + a2 * np.exp(-((x - m) ** 2) / (2 * s2**2)) + c
+
+    floor = float(np.median(h[np.abs(x) > 0.6 * reach]))
+    i = int(np.argmax(h))
+    top = max(h[i] - floor, 1.0)
+    p, _ = curve_fit(model, x, h, p0=[top, x[i], 0.06, 0.2 * top, 0.4, floor],
+                     bounds=([0, -reach, 0.01, 0, 0.15, 0], [np.inf, reach, 0.15, np.inf, 2.0, np.inf]), maxfev=20000)
+    return Peak(float(p[1]), float(p[2]), float(p[4]), float((p[0] + p[3]) / max(p[5], 1e-9)))
+
+
+def band_from_candidates(blobs: list, cals: list, cpar: Any, z_range: tuple, factor: float = SHARP_FACTOR,
+                         reach: float = 4.0) -> tuple:
+    """(band [px], {(a, b): Peak}) from the blobs alone, no matching. ``blobs``: per frame, a list of (N_c, 2) blob
+    centres per camera. Band = the largest peak offset of the camera pairs + ``factor`` x the median sharp width."""
+    peaks = {}
+    for a in range(len(cals)):
+        for b in range(a + 1, len(cals)):
+            d = np.concatenate([candidate_distances(fr[a], fr[b], cals[a], cals[b], cpar, z_range, reach)
+                                for fr in blobs])
+            peaks[(a, b)] = candidate_peak(d, reach)
+    band = max(abs(p.centre) for p in peaks.values()) + factor * float(np.median([p.sharp for p in peaks.values()]))
+    return float(band), peaks
 
 
 def study(setup: bench.Setup, cases: tuple = (("none", 0.0), ("drift", 0.1), ("drift", 0.25), ("drift", 0.5), ("drift", 1.0),

@@ -271,3 +271,64 @@ velocity and acceleration at high density?":** up to 0.01 particles per pixel ye
 enough there. From 0.01 to 0.02 only the image method still calibrates the cameras, and with a band set from it the
 gain is large (3 times the clean trajectories at 0.02). Beyond that the matching itself has to change (reconstruction
 from the images, prediction along trajectories), and those methods need exactly this calibration.
+
+## Setting the band: from all candidates, no matching (2026-12-10)
+
+**Why the old rule fails at high density.** The band rule of twist 5 (`vsc.autoband.band_from`: 4.7 × the median
+distance of matched blobs from each other's epipolar lines) assumes ghosts hardly move the median. At 0.02 particles per
+pixel and up they do: the matcher picks the wrong candidate that lies *closest* to the line, so ghosts pile up near the
+line too, and the rule asks for 2.4-3.6 px. A two-part fit of the matched distances (true: narrow, ghosts: flat) fails
+for the same reason (3σ = 1.9-2.9 px there).
+
+**What is best (band sweep against the truth, image-corrected cameras, seeds 0 and 1).** The best band is 0.35-0.5 px
+at 0.01, 0.02 and 0.04 alike; the optimum is broad (0.25-0.7 within 10-20 %). Narrower bands drop more ghosts than
+real particles at every density.
+
+**The measurement (`vsc.autoband.band_from_candidates`).** For each camera pair, the distance of *every* blob of one
+camera from the epipolar segment of *every* blob of the other, within 4 px, summed over frames (10 frames here). No
+matching. Wrong candidates spread evenly across the line; true partners pile up. A sharp and a broad Gaussian on one
+centre over a flat floor are fitted to the histogram:
+- the **centre** is the calibration error left for that pair, the same quantity the image method measures (`off`
+  cameras: 0.25, 1.73 and 0.40 px for three pairs; corrected: 0.00-0.05 px);
+- the **sharp width** is the position noise of single blobs (0.04-0.05 px at 0.005-0.01; 0.07-0.09 at 0.02-0.04);
+- the **broad part** is blobs merged with neighbours (0.3-0.6 px).
+
+Band = the largest centre over the pairs + 6 × the median sharp width. The factor 6 was chosen on seed 0 and checked
+on seed 1 (rule 0.35 / 0.55 / 0.56 px against best 0.35 / 0.5 / 0.35 px). The rule is self-adjusting: uncorrected
+cameras get about 2 px (their offset plus the noise), and the particle-corrected ones at 0.02 get 1.0-1.5 px, because
+their offsets are still there. Unit tests: the fitted centre and width match the true pairs through as many stray blobs
+as particles (`tests/unit/test_vsc_autoband.py`).
+
+**End to end with the new band** (same test as above, `bench/vsc_imagecorr_e2e.py <n> 30 <seed> auto`; two seeds):
+
+| particles per pixel | cameras | band px, old → new | ghosts | clean trajectory points per frame | velocity / acceleration error, µm/frame(²) |
+|---|---|---|---|---|---|
+| 0.005 | exact | 0.70 → 0.23 | 8 → 2 % | 213 → 227 | 5.5 / 1.9 → 3.8 / 1.3 |
+| | from images | 0.70 → 0.27 | 8 → 2 % | 213 → 233 | 5.5 / 2.0 → 4.0 / 1.4 |
+| 0.01 | exact | 0.70 → 0.26 | 18 → 6 % | 207 → 215 | 6.6 / 2.3 → 5.1 / 1.7 |
+| | from particles | 0.72 → 0.41 | 19 → 10 % | 199 → 221 | 6.2 / 2.2 → 5.8 / 2.0 |
+| | from images | 0.70 → 0.31 | 18 → 7 % | 206 → 221 | 6.7 / 2.3 → 5.3 / 1.8 |
+| 0.02 | exact | 2.37 → 0.42 | 75 → 34 % | 26 → 88 | 6.1 / 2.3 → 5.8 / 2.1 |
+| | from particles | 2.54 → 0.95 | 77 → 60 % | 23 → 53 | 5.9 / 2.3 → 7.9 / 2.8 |
+| | from images | 2.39 → 0.44 | 75 → 36 % | 26 → 84 | 6.6 / 2.3 → 6.0 / 2.2 |
+| 0.04 | exact | 3.63 → 0.59 | 95 → 81 % | 4 → 12 | (few trajectories) |
+| | from images | 3.59 → 0.54 | 95 → 79 % | 4 → 11 | (few trajectories) |
+
+Seed 0 shown; seed 1 agrees (image-corrected at 0.02: ghosts 76 → 43 %, clean trajectory points 20 → 77 per frame; at
+0.01: 23 → 9 %, 169 → 202 per frame, velocity error 9.2 → 5.4). Figure: `docs/images/imagecorr_band_e2e.png`.
+
+Plain reading:
+- **The narrow band helps at every density, not only the dense ones.** At 0.005-0.01, ghosts fall by two thirds and
+  velocity and acceleration errors by a quarter; at 0.02 ghosts halve and the clean trajectories become 3-4 times as
+  many; at 0.04 still 3 times as many, though most points remain ghosts.
+- **It only works with cameras that agree.** The image-corrected cameras get the same band and the same results as
+  exact cameras. The particle-corrected ones at 0.02 keep 0.1-0.25 px of error, so the measurement gives them a wider
+  band, and they get two thirds of the clean trajectories (seed 1: just over a quarter).
+- **Calibrating and setting the band are one step.** The candidate histogram reads both the cameras' disagreement (the
+  centre) and the blob noise (the width). The image method calibrates the cameras; the histogram then confirms they
+  agree and gives the band.
+
+Caveats: as above (one rig, one flow, synthetic blobs). The factor 6 comes from this test. On real images blob noise is
+1.4-2 times larger (wp1/wp2), and the rule widens the band with it, but the best factor has not been checked on real
+data. The fit needs a visible peak: at 0.04 the sharp part is hard to separate from the broad one for some pairs, which
+is why the median over pairs is used.

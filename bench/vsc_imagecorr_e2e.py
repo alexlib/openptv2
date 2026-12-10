@@ -1,6 +1,8 @@
 """End-to-end truth test: particles moving in a vortex, seen by 4 cameras whose models are off; corrected from matched
 particles or from image correlation; then matching, tracking, and scores against the truth.
-usage: uv run python bench/vsc_imagecorr_e2e.py <n_particles> [frames] [seed] [band_px]
+usage: uv run python bench/vsc_imagecorr_e2e.py <n_particles> [frames] [seed] [band_px | auto]
+(band: by default 4.7 x the median distance of matched points; a number: that band for every set but "off"; auto: the
+band from all candidates, no matching, ``vsc.autoband.band_from_candidates``, for every set)
 (docs/plans/2026-12-08-image-correlation-self-calibration.md, "End to end")."""
 import contextlib
 import copy
@@ -28,6 +30,7 @@ from openptv2.segmentation import target_recognition  # noqa: E402
 from openptv2.storage import RunStore  # noqa: E402
 from openptv2.synthetic_rig import cavity_rig  # noqa: E402
 from openptv2.vsc import imagecorr as ic  # noqa: E402
+from openptv2.vsc.autoband import band_from_candidates  # noqa: E402
 from openptv2.vsc.correct import correct_jointly  # noqa: E402
 from openptv2.vsc.frame import _project, _triangulate  # noqa: E402
 from openptv2.vsc.select import CANDIDATES  # noqa: E402
@@ -296,7 +299,11 @@ def main():
         miss, err3d = calibration_quality(cals, rig, cpar, vpar, allpts)
         q = full_quads(src, match(src, frames[:10], cals, cpar, vpar, 3.3))
         band = needed_band(q, cals, cpar, vpar)
-        if len(sys.argv) > 4 and name != "off":  # a band chosen by hand for the calibrated cameras
+        if len(sys.argv) > 4 and sys.argv[4] == "auto":
+            blobs = [[np.asarray(src.root[f"targets/cam_{c}/frame_{f:06d}"])[:, 1:3] for c in range(4)]
+                     for f in frames[:10]]
+            band = min(band_from_candidates(blobs, cals, cpar, Z)[0], 4.0)
+        elif len(sys.argv) > 4 and name != "off":  # a band chosen by hand for the calibrated cameras
             band = float(sys.argv[4])
         results = match(src, frames, cals, cpar, vpar, band)
         dst = RunStore(f"{WORK}/{name.replace(' ', '_')}.zarr", mode="w")
