@@ -173,3 +173,28 @@ So the image method extends the density at which the calibration can be checked 
 - Step 6, the viewer of the summed correlation maps (the band per window) is cheap and useful on any data as a picture
   of the calibration error.
 - The wp2 slope question (do matched particles under-report large offsets?).
+
+## What a perfect calibration can buy, by density (2026-12-10)
+
+Same synthetic scenes (cavity rig, 4 cameras, rendered images, real detection, openptv2 matching, 10 frames), matched
+with exact cameras and with camera 2 off by 1.2 px, each with the band it needs. Truth-scored four-camera points.
+
+| particles per pixel | cameras | band | right points per frame | ghosts | 3D error of right points |
+|---|---|---|---|---|---|
+| 0.002 | exact | 1 px | 142 | 12 % | 11 um |
+| 0.002 | 1.2 px off | 2 px | 138 | 24 % | 77 um |
+| 0.005 | exact | 1 px | 157 | 26 % | 24 um |
+| 0.005 | 1.2 px off | 2 px | 147 | 48 % | 78 um |
+| 0.01 | exact | 1 px | 100 | 51 % | 46 um |
+| 0.01 | 1.2 px off | 2 px | 77 | 81 % | 83 um |
+| 0.025 | exact | 1 px | 12 | 87 % | 69 um |
+| 0.025 | 1.2 px off | 2 px | 9 | 98 % | 123 um |
+
+Reading: up to about 0.01 particles per pixel a right calibration halves the ghosts, adds up to 30 % right points and
+makes the 3D error 2-7 times smaller (the part that drives velocity and, much more, acceleration noise). There the
+particle-based correction already works. From 0.02-0.025 on, where only the image method can measure the error, even
+exact cameras leave frame-by-frame matching broken (12 right points of a few thousand particles, 87 % ghosts) and the
+blobs themselves overlap (3D error 69 um with exact cameras). At those densities the calibration is necessary but not
+sufficient: the reconstruction has to change (iterative particle reconstruction from the images, Shake-the-Box style
+tracking that predicts each particle from its track), and those methods need the calibration to about 0.1-0.2 px,
+which is what the image method gives. Caveats: one rig geometry, untuned detection, no tracking run yet.
