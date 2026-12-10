@@ -4,6 +4,9 @@ Follows `2026-12-08-image-correlation-self-calibration.md` (the calibration from
 and the band from all candidates) and continues the density ladder of `2026-11-21-detection-hypotheses-and-events.md`
 (stages D2-D6). **For approval; nothing here is built yet.**
 
+**Update 2026-12-10:** the user reopened the Shake-The-Box decision (route B). Its plan, after reading three
+implementations, is `2026-12-10-shake-the-box.md`.
+
 ## Where we stand
 
 On the end-to-end truth test (4 cameras, vortex, rendered images, 30 frames), with the cameras corrected from the
