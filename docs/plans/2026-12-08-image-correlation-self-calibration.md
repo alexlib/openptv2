@@ -294,7 +294,12 @@ centre over a flat floor are fitted to the histogram:
 - the **broad part** is blobs merged with neighbours (0.3-0.6 px).
 
 Band = the largest centre over the pairs + 6 × the median sharp width. The factor 6 was chosen on seed 0 and checked
-on seed 1 (rule 0.35 / 0.55 / 0.56 px against best 0.35 / 0.5 / 0.35 px). The rule is self-adjusting: uncorrected
+on seed 1 (rule 0.35 / 0.55 / 0.56 px against best 0.35 / 0.5 / 0.35 px). It is wider than the sharp part itself
+because the broad part holds true partners too, worth catching where they are few among the wrong candidates.
+
+A sharp part is taken as real only when it fits the histogram clearly better than one hump (chi-square lower by 25 or
+more, width not at a limit of the fit). Without one, the peak is a single hump, nothing true lies beyond it, and the
+band is the largest centre + 3 × the hump's width (99.7 % of a Gaussian). The rule is self-adjusting: uncorrected
 cameras get about 2 px (their offset plus the noise), and the particle-corrected ones at 0.02 get 1.0-1.5 px, because
 their offsets are still there. Unit tests: the fitted centre and width match the true pairs through as many stray blobs
 as particles (`tests/unit/test_vsc_autoband.py`).
@@ -328,7 +333,26 @@ Plain reading:
   centre) and the blob noise (the width). The image method calibrates the cameras; the histogram then confirms they
   agree and gives the band.
 
-Caveats: as above (one rig, one flow, synthetic blobs). The factor 6 comes from this test. On real images blob noise is
-1.4-2 times larger (wp1/wp2), and the rule widens the band with it, but the best factor has not been checked on real
-data. The fit needs a visible peak: at 0.04 the sharp part is hard to separate from the broad one for some pairs, which
-is why the median over pairs is used.
+**On recorded data** (10 frames of stored blobs, read only):
+
+| recording | peak | new band | old rule (matched points) | band in use |
+|---|---|---|---|---|
+| case 352 (synthetic images, 3 cameras) | sharp, 0.024-0.031 px; centres 0.00-0.02 px | 0.18 px | 0.13 px | 0.5 px |
+| wp2 (real, 4 cameras, ~1500 blobs per camera) | one hump, 0.26-0.41 px; centres up to 0.15 px | 1.11 px | 1.23 px | 1.0 px |
+
+On case 352 the band follows the blob noise of its clean synthetic images (the old rule's 0.13 px lost 2 % of the true
+particles against the truth, see the case 352 notes; 0.18 px is a little wider). On wp2 there is no sharp part: real
+blobs scatter 0.26-0.41 px across the lines, five to eight times the synthetic blobs, and the band comes out close to
+the old rule and to the band in use. wp2's camera pair 1-2 has its peak 0.15 px off centre, the largest offset of
+the six pairs; the others are within 0.08 px.
+
+Caveats: as above (one rig, one flow, synthetic blobs). The factor 6 comes from this test; the factor 3 for one hump
+is reasoned, not checked against a truth. At 0.04 the sharp part is hard to separate from the broad one for some pairs,
+which is why the median over pairs is used. The stricter test for a sharp part left the synthetic end-to-end results
+unchanged (bands within 0.1 px at 0.04, nothing else moved).
+
+**Viewer:** `src/openptv2/gui/imagecorr_nb.py` (marimo) shows, for a chosen camera pair and plane, the band offsets as
+arrows over camera A's image, the summed correlation map and the profile across the band of any window, and the
+candidate histogram with its fitted peak and the band for matching:
+
+    uv run --extra viz marimo run src/openptv2/gui/imagecorr_nb.py -- --yaml path/to/parameters_Run1.yaml

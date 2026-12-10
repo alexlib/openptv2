@@ -49,6 +49,11 @@ MAX_TAIL = 4.5
 #: band = |offset of the peak| + SHARP_FACTOR x width of its sharp part (:func:`band_from_candidates`). Chosen on the
 #: end-to-end truth test (0.01-0.04 particles per pixel, image-corrected cameras), checked on a second random scene.
 SHARP_FACTOR = 6.0
+#: without a sharp part (one hump: real images so far) nothing true lies beyond the hump: band = |offset| + this
+#: factor x its width (99.7 % of a Gaussian). Not checked against a truth; on wp2 it gives 1.1 px (in use: 1.0 px).
+SINGLE_FACTOR = 3.0
+#: a sharp part is taken as real when two parts fit the histogram better than one by this much chi-square
+MIN_GAIN = 25.0
 
 
 def epipolar_distances(quads: np.ndarray, cals: list, cpar: Any, vpar: Any) -> np.ndarray:
@@ -185,6 +190,9 @@ class Peak:
     sharp: float  #: [px] width of the sharp part (single blobs: their position noise)
     broad: float  #: [px] width of the broad part (blobs merged with neighbours)
     contrast: float  #: height of the peak over the floor of wrong candidates
+    single: float = float("nan")  #: [px] width of one Gaussian fitted alone
+    two_parts: bool = True  #: False: no sharp part (one hump only); ``sharp`` is then ``single``
+    gain: float = float("nan")  #: how much better two parts fit than one (drop of chi-square)
 
 
 def candidate_peak(distances: np.ndarray, reach: float = 4.0, bin_px: float = 0.05) -> Peak:
@@ -198,25 +206,39 @@ def candidate_peak(distances: np.ndarray, reach: float = 4.0, bin_px: float = 0.
     def model(x: np.ndarray, a1: float, m: float, s1: float, a2: float, s2: float, c: float) -> np.ndarray:
         return a1 * np.exp(-((x - m) ** 2) / (2 * s1**2)) + a2 * np.exp(-((x - m) ** 2) / (2 * s2**2)) + c
 
+    def one(x: np.ndarray, a: float, m: float, s: float, c: float) -> np.ndarray:
+        return a * np.exp(-((x - m) ** 2) / (2 * s**2)) + c
+
     floor = float(np.median(h[np.abs(x) > 0.6 * reach]))
     i = int(np.argmax(h))
     top = max(h[i] - floor, 1.0)
+    lo, hi = 0.01, 0.15  # the sharp part's limits
     p, _ = curve_fit(model, x, h, p0=[top, x[i], 0.06, 0.2 * top, 0.4, floor],
-                     bounds=([0, -reach, 0.01, 0, 0.15, 0], [np.inf, reach, 0.15, np.inf, 2.0, np.inf]), maxfev=20000)
-    return Peak(float(p[1]), float(p[2]), float(p[4]), float((p[0] + p[3]) / max(p[5], 1e-9)))
+                     bounds=([0, -reach, lo, 0, hi, 0], [np.inf, reach, hi, np.inf, 2.0, np.inf]), maxfev=20000)
+    q, _ = curve_fit(one, x, h, p0=[top, x[i], 0.2, floor], bounds=([0, -reach, 0.01, 0], [np.inf, reach, 2.0, np.inf]),
+                     maxfev=20000)
+    chi2 = [float(np.sum((h - f) ** 2 / np.maximum(f, 1.0))) for f in (one(x, *q), model(x, *p))]
+    gain = chi2[0] - chi2[1]
+    two = bool(1.05 * lo < p[2] < 0.95 * hi and gain > MIN_GAIN)
+    centre, sharp = (float(p[1]), float(p[2])) if two else (float(q[1]), float(q[2]))
+    return Peak(centre, sharp, float(p[4]), float((p[0] + p[3]) / max(p[5], 1e-9)), float(q[2]), two, gain)
 
 
 def band_from_candidates(blobs: list, cals: list, cpar: Any, z_range: tuple, factor: float = SHARP_FACTOR,
-                         reach: float = 4.0) -> tuple:
+                         reach: float = 4.0, single_factor: float = SINGLE_FACTOR) -> tuple:
     """(band [px], {(a, b): Peak}) from the blobs alone, no matching. ``blobs``: per frame, a list of (N_c, 2) blob
-    centres per camera. Band = the largest peak offset of the camera pairs + ``factor`` x the median sharp width."""
+    centres per camera. Band = the largest peak offset of the camera pairs + ``factor`` x the median sharp width of
+    the pairs whose peak has a sharp part. Where none has (real images so far: one hump only), ``single_factor`` x the
+    median width of one Gaussian instead."""
     peaks = {}
     for a in range(len(cals)):
         for b in range(a + 1, len(cals)):
             d = np.concatenate([candidate_distances(fr[a], fr[b], cals[a], cals[b], cpar, z_range, reach)
                                 for fr in blobs])
             peaks[(a, b)] = candidate_peak(d, reach)
-    band = max(abs(p.centre) for p in peaks.values()) + factor * float(np.median([p.sharp for p in peaks.values()]))
+    sharp = [p.sharp for p in peaks.values() if p.two_parts]
+    width = factor * float(np.median(sharp)) if sharp else single_factor * float(np.median([p.single for p in peaks.values()]))
+    band = max(abs(p.centre) for p in peaks.values()) + width
     return float(band), peaks
 
 
