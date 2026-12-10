@@ -140,8 +140,13 @@ def correct_jointly(
     observed = np.asarray(observed, float)
     if len(observed) > max_points:
         observed = observed[np.random.default_rng(seed).permutation(len(observed))[:max_points]]
-    points = _triangulate(observed, cals, cpar, vpar)
-    miss = np.sqrt(np.mean(np.sum((_project(points, cals, cpar) - observed) ** 2, axis=2), axis=1))
+    if np.isnan(observed).any():  # some cameras do not see some points: triangulate from those that do
+        from openptv2.vsc.dumbbell import triangulate
+
+        points = triangulate(observed, cals, cpar, vpar)
+    else:
+        points = _triangulate(observed, cals, cpar, vpar)
+    miss = np.sqrt(np.nanmean(np.sum((_project(points, cals, cpar) - observed) ** 2, axis=2), axis=1))
     keep = np.isfinite(miss) & (miss <= max(inlier_px, 3 * np.nanmedian(miss)))
     observed, points = observed[keep], points[keep]
     n, n_cams, n_free = len(observed), len(cals), len(free)

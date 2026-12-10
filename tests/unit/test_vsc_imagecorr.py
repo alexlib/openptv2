@@ -83,3 +83,40 @@ def test_band_offset_reads_the_sideways_position_of_a_band():
     off, strength, _, _ = ic.band_offset(corr, np.array([[1.0, 0.0]]), half_length=10)
     assert off[0] == pytest.approx(-1.5, abs=0.02)
     assert strength[0] > 5
+
+
+def test_the_joint_fit_takes_observations_seen_by_two_cameras_only(scene):
+    """Pair observations (the other cameras NaN), as image correlation gives them: the fit uses them and the cameras
+    come to agree again."""
+    from openptv2.vsc.correct import correct_jointly
+    from openptv2.vsc.select import CANDIDATES
+
+    rig, pts, _, _ = scene
+    rng = np.random.default_rng(5)
+    off = [copy.deepcopy(c) for c in rig.cals]
+    for c in off:
+        c.set_angles(np.array(c.get_angles(), float) + rng.normal(0, 0.00012, 3))
+    sample = pts[rng.permutation(len(pts))[:1500]]
+    full = np.stack([rig.project_cam(c, sample) for c in range(4)], axis=1)
+    pairs = np.full_like(full, np.nan)
+    for k, (a, b) in enumerate([(a, b) for a in range(4) for b in range(a + 1, 4)]):
+        rows = np.arange(k, len(full), 6)
+        pairs[rows, a], pairs[rows, b] = full[rows, a], full[rows, b]
+    keep = np.isfinite(pairs[..., 0]).sum(axis=1) == 2
+    grid = np.array([[x, y, z] for x in (-6.0, 0.0, 6.0) for y in (-6.0, 0.0, 6.0) for z in (-4.0, 4.0)])
+    anchors = [(grid, rig.project_cam(c, grid)) for c in range(4)]
+
+    def worst_pair(cals):
+        seen = np.isfinite(full[..., 0]).all(axis=1)
+        out = []
+        for a in range(4):
+            for b in range(a + 1, 4):
+                _, s, _, _ = rectify.epipolar_offsets(full[seen, a], full[seen, b], cals[a], cals[b], rig.cpar, Z_RANGE)
+                out.append(np.median(np.abs(s)))
+        return max(out)
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        fit = correct_jointly(off, rig.cpar, rig.vpar, pairs[keep], anchors=anchors, free=CANDIDATES["exterior"])
+    assert fit.n_points > 1000
+    assert worst_pair(off) > 0.3
+    assert worst_pair(fit.cals) < 0.05
