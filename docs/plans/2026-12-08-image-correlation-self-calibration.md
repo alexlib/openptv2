@@ -198,3 +198,76 @@ blobs themselves overlap (3D error 69 um with exact cameras). At those densities
 sufficient: the reconstruction has to change (iterative particle reconstruction from the images, Shake-the-Box style
 tracking that predicts each particle from its track), and those methods need the calibration to about 0.1-0.2 px,
 which is what the image method gives. Caveats: one rig geometry, untuned detection, no tracking run yet.
+
+## End to end: does the correction give fewer ghosts and better trajectories? (2026-12-10)
+
+`bench/vsc_imagecorr_e2e.py`. Synthetic, truth known: cavity rig (4 cameras, 320 x 256 px), particles moving in a
+vortex (up to 0.3 mm/frame, with centripetal acceleration), 30 frames, rendered images, openptv2 detection, matching and
+two-phase tracking. All four cameras disturbed (turns 0.00012 rad, moves 0.03 mm: the cameras disagree by 0.55 px
+(seed 0) and 0.76 px (seed 1); the same error at every density). A two-plane target with small coordinate errors is the
+anchor (5 % weight) of both corrections. Four camera sets, each matched with the band it asks for (4.7 x the median
+epipolar distance of its matched particles, worst pair):
+
+- exact cameras;
+- the disturbed cameras;
+- corrected from matched particles (the joint fit, two rounds of match and fit);
+- corrected from image correlation (step 5, built here: every camera pair, three depth planes, two rounds).
+
+**Step 5, the correction from the images.** Each window with a band gives a *pair* observation: camera A at the window
+centre, camera B where the measured offset puts its partner, the other cameras missing. The joint fit was changed to
+accept missing cameras (`vsc.correct.correct_jointly`). Four-camera observations from one plane converged slowly (40 % a
+round: they pin every camera along its epipolar line at the plane's depth, which a wrong model gets wrong); pair
+observations converge in one round, from 1.6 px to 0.01-0.03 px for every pair.
+
+**Results** (seed 0; seed 1 the same picture; figure `docs/images/imagecorr_e2e_density.png`). "Clean trajectory
+points": positions in trajectories of 5 frames or more whose points all belong to one particle, per frame.
+
+| particles per pixel | cameras | cameras disagree [px] | ghosts | clean trajectory points per frame | mean length | velocity / acceleration error [um/frame, um/frame^2] |
+|---|---|---|---|---|---|---|
+| 0.003 | exact | 0 | 3 % | 164 | 19.7 | 4.2 / 1.5 |
+| | off | 0.55 | 16 % | 113 | 16.4 | 12.6 / 3.9 |
+| | from particles | 0.004 | 3 % | 165 | 19.6 | 4.2 / 1.5 |
+| | from images | 0.012 | 3 % | 169 | 19.8 | 4.4 / 1.6 |
+| 0.005 | exact | 0 | 8 % | 213 | 15.9 | 5.5 / 1.9 |
+| | off | 0.55 | 37 % | 101 | 10.7 | 10.8 / 3.6 |
+| | from particles | 0.009 | 8 % | 211 | 15.9 | 5.5 / 2.0 |
+| | from images | 0.019 | 8 % | 213 | 15.9 | 5.5 / 2.0 |
+| 0.01 | exact | 0 | 18 % | 207 | 12.0 | 6.6 / 2.3 |
+| | off | 0.55 | 68 % | 42 | 8.6 | 8.7 / 3.2 |
+| | from particles | 0.022 | 19 % | 199 | 12.1 | 6.2 / 2.2 |
+| | from images | 0.013 | 18 % | 206 | 11.9 | 6.7 / 2.3 |
+| 0.02 | exact | 0 | 75 % | 26 | 8.8 | 6.1 / 2.3 |
+| | off | 0.55 | 92 % | 5 | 7.1 | 7.7 / 3.4 |
+| | from particles | 0.112 | 77 % | 23 | 8.9 | 5.9 / 2.3 |
+| | from images | 0.015 | 75 % | 26 | 8.8 | 6.6 / 2.3 |
+| | from images, band 0.7 px | 0.015 | 49 % | 76 | 9.3 | 7.4 / 2.5 |
+| 0.04 | exact | 0 | 95 % | 4 | 8.2 | - |
+| | off | 0.55 | 98 % | 0 | - | - |
+| | from particles | 0.38 | 97 % | 1 | 6.0 | - |
+| | from images | 0.016 | 95 % | 4 | 8.3 | - |
+
+Plain reading:
+- **The camera error costs a lot, at every density.** 0.55 px between cameras: 3-5 times the ghosts, a third to four
+  fifths of the clean trajectories lost, trajectories shorter, velocity and acceleration errors 2-3 times larger
+  (and the whole volume 0.4 mm off, which only the target can fix).
+- **Both corrections give it back where they work.** Corrected cameras give the same ghosts, trajectories, velocity and
+  acceleration as exact cameras. The image correction reaches 0.01-0.02 px at every density; the particle correction
+  does at 0.005 and below, slips at 0.01 (seed 1: 13 % fewer clean trajectory points than exact) and fails from 0.02
+  (0.11-0.25 px left; 0.38-0.52 px at 0.04).
+- **Above 0.01, matching is the limit, not the cameras.** Even exact cameras give 75 % ghosts at 0.02 and 95 % at
+  0.04.
+- **But a good calibration allows a narrower band, and that helps a lot.** The band rule (from matched particles) asks
+  2.4 px at 0.02 for exact cameras because ghosts inflate it. With the image-corrected cameras at 0.7 px, ghosts fall
+  from 75 % to 49 % and the clean trajectory points triple (26 to 76 per frame). The band should come from what the
+  cameras are known to agree to (the image method measures it) plus the centroid noise, not from matched points at high
+  density.
+- Velocity and acceleration errors of clean trajectories are only comparable between rows with many of them; with few
+  (the disturbed cameras at 0.01 and above), only the easiest particles survive and their errors look small.
+
+Caveats: one rig, one flow, 30 frames, detection not tuned for overlapping images, two random camera errors.
+
+**Answer to "can a better self-calibration give fewer ghosts, more correct matching, longer trajectories, better
+velocity and acceleration at high density?":** up to 0.01 particles per pixel yes, fully, and the particle method is
+enough there. From 0.01 to 0.02 only the image method still calibrates the cameras, and with a band set from it the
+gain is large (3 times the clean trajectories at 0.02). Beyond that the matching itself has to change (reconstruction
+from the images, prediction along trajectories), and those methods need exactly this calibration.
