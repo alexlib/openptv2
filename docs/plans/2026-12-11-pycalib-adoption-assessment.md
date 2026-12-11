@@ -290,20 +290,24 @@ any existing calibration path's results:
   degeneracy (a no-distortion fit can show RMS 0.12 px while its `cc` is
   wrong) → refraction and checking explained in place. Linked from the
   calibration tutorial.
-- **YAML/BAL import doors postponed (optional extras, not needed for PTV
-  work).** In plain words: a “door” is a file format we can read. YAML/JSON
-  door = also read pycalib-style calibration files (plain-text `K/d/R/t`
-  numbers in `.yaml`/`.json`). BAL door = also read the standard benchmark
-  problem files computer-vision researchers use to compare bundle-adjustment
-  programs (big example datasets in that format). Both are cheap to add later
-  if a user arrives with such files; neither is needed to calibrate a PTV rig.
+- **YAML import door implemented for pycalib; BAL explicitly skipped.** In
+  plain words: a “door” is a file format we can read. The YAML/JSON door —
+  pycalib's `save_calib` files (`K/d/R/t` in `.yaml`/`.json`) — is now built
+  (`--source pycalib`, registry source `pycalib`, direct algebraic conversion
+  plus resampling fallback for rational distortion), because a user may
+  calibrate a system in pycalib and then bring it into OpenPTV2 for anchored
+  self-calibration and tracking. The BAL door (standard benchmark problem
+  files computer-vision researchers use to compare bundle-adjustment programs)
+  is **skipped by decision**: it only serves solver benchmarking, not PTV
+  users, and we are not there.
 - **Avoid list confirmed:** no copying pycalib projector code (see the verified
   tangential bug), no rational-distortion `.addpar` model change, no C++/
   Ceres rewrite, no replacement of the physical `.ori` model.
 
-Revised reading of §6: A2 done; A4 postponed; B1 dropped; B2/B3 only if a
-concrete body-less or occlusion-heavy rig appears; D1/D2/D3 proceed via the
-new notebook and tutorial link.
+Revised reading of §6: A2 done; A4 split — YAML/pycalib door done, BAL
+skipped by decision; B1 dropped; B2/B3 only if a concrete body-less or
+occlusion-heavy rig appears; D1/D2/D3 proceed via the new notebook and
+tutorial link.
 
 ## References
 

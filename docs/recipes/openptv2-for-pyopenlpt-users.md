@@ -155,4 +155,5 @@ distortion terms now (section 3).
 | refractive rig tracks well in the centre, badly at the edges | air-refit absorption reaching its limit, or `--mmp` double-counting | stay inside the fitted volume; remove `--mmp` unless you declared the real stack deliberately |
 
 Coming from a different package? [OpenPTV2 for MyPTV users](openptv2-for-myptv-users.md) ·
-[OpenPTV2 for proPTV users](openptv2-for-proptv-users.md)
+[OpenPTV2 for proPTV users](openptv2-for-proptv-users.md) ·
+[OpenPTV2 for pycalib users](openptv2-for-pycalib-users.md)

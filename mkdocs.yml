@@ -90,6 +90,7 @@ nav:
     - OpenPTV2 for MyPTV users: recipes/openptv2-for-myptv-users.md
     - OpenPTV2 for proPTV users: recipes/openptv2-for-proptv-users.md
     - OpenPTV2 for pyOpenLPT users: recipes/openptv2-for-pyopenlpt-users.md
+    - OpenPTV2 for pycalib users: recipes/openptv2-for-pycalib-users.md
   - Installation & Setup: installation.md
   - First Steps: first_steps.md
   - Tutorials:
