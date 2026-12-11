@@ -266,6 +266,45 @@ oracle tests*, not copying.
 5. **A1/A3** when the next joint fit is written; **B2/B3** only with a named
    body-less rig or occlusion problem driving them.
 
+## Decisions after review (2026-12-11)
+
+The maintainer's decisions, in plain terms — **the current calibration does not
+change**. Nothing below alters the camera model, the `.ori`/`.addpar` files, or
+any existing calibration path's results:
+
+- **Refraction / multi-media is preserved, unconditionally.** The glass/water
+  ray model stays exactly as it is. pycalib has no refraction model and none
+  will be borrowed.
+- **No ChArUco board work.** We already have coded-plate, calblock, dumbbell
+  and particle paths; a printed-board detector is not needed now (B1 dropped).
+- **`jac_sparsity` adopted — this is only a speed hint to the solver.** Bundle
+  adjustment tweaks camera/point parameters until projections match dots.
+  Without the hint, the solver wastes time testing every parameter against
+  every dot; with it, it only tests combinations that can interact (a dot
+  depends on its own camera and its own point). Same equations, same optimum,
+  less wasted work. Most of our joint fits already used it; the one that did
+  not — `joint_plate_bundle_adjust` — now does (A2 implemented on this branch,
+  existing joint-plate tests unchanged and passing).
+- **User notebooks adopted.** `notebooks/calibration_explained.py` (marimo):
+  synthetic camera → perfect dots → recover from a rough guess → distortion
+  degeneracy (a no-distortion fit can show RMS 0.12 px while its `cc` is
+  wrong) → refraction and checking explained in place. Linked from the
+  calibration tutorial.
+- **YAML/BAL import doors postponed (optional extras, not needed for PTV
+  work).** In plain words: a “door” is a file format we can read. YAML/JSON
+  door = also read pycalib-style calibration files (plain-text `K/d/R/t`
+  numbers in `.yaml`/`.json`). BAL door = also read the standard benchmark
+  problem files computer-vision researchers use to compare bundle-adjustment
+  programs (big example datasets in that format). Both are cheap to add later
+  if a user arrives with such files; neither is needed to calibrate a PTV rig.
+- **Avoid list confirmed:** no copying pycalib projector code (see the verified
+  tangential bug), no rational-distortion `.addpar` model change, no C++/
+  Ceres rewrite, no replacement of the physical `.ori` model.
+
+Revised reading of §6: A2 done; A4 postponed; B1 dropped; B2/B3 only if a
+concrete body-less or occlusion-heavy rig appears; D1/D2/D3 proceed via the
+new notebook and tutorial link.
+
 ## References
 
 - nbhr/pycalib @ `030eecd` (alexlib fork, tree-identical to upstream): `README.md`
