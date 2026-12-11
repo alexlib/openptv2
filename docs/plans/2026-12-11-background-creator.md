@@ -161,6 +161,40 @@ Run on:
 
 The YAML is unchanged except for the background. Results go into this plan.
 
+**Phase 0 results (2026-12-11, `bench/background_phase0.py`, 3 test frames per case not among the sampled ones).**
+Matched points with the YAML's band; "all cams" = matched in every camera; agreement = how far a fully matched point
+projects from its blobs (median / p90, px). Only the twin has truth.
+
+| case (frames in run) | today (high-pass) | background (median of 100) | median, then high-pass | 20th percentile |
+|---|---|---|---|---|
+| aorta twin (400), truth: ghosts / found | 7.8 % / 68.8 % | **1.3 % / 75.7 %** | 1.2 % / 70.1 % | **1.0 % / 76.4 %** |
+| wp2 (1072): matched / all cams / big blobs | 1123 / 682 / 0.24 % | 1217 / 710 / 0.04 % | 1153 / 691 / 0.02 % | 1220 / 717 / 0.24 % |
+| LV wp4 (25) | 1003 / 500 / 0.13 % | 925 / 443 / 0.01 % | 874 / 424 / 0 % | 1014 / 501 / 0.05 % |
+| Ilmenau 1–4 (500): matched / all cams / agreement | 627 / 187 / 2.73 | 487 / 179 / 2.57 | 460 / 159 / 2.64 | 529 / 202 / 2.60 |
+| Ilmenau 5–8 (500) | 3208 / 2324 / 1.92 (p90 8.1) | 2323 / 1756 / 1.39 (5.3) | 2322 / 1760 / 1.39 (5.3) | 2588 / 2015 / 1.31 (4.9) |
+| test_cavity (4): matched / all cams / agreement | 1680 / 457 / 0.76 (3.4) | 805 / 257 / 0.60 (2.0) | 669 / 214 / 0.57 (1.9) | 1390 / 470 / 0.71 (2.2) |
+| allCam (5) | 537 / 537 / 0.59 | 469 / 469 / 0.63 | 460 / 460 / 0.63 | 532 / 532 / 0.61 |
+| test_STB (100, synthetic, no scene) | 10380 / 6238 | 10393 / 6242 | 10375 / 6226 | 10396 / 6249 |
+| case 352 (145, synthetic, no scene) | 200 / 200 | 198 / 198 | 200 / 200 | 198 / 198 |
+
+Answers to §4:
+1. **Noise-scaled threshold (`k`): no gain anywhere.** On every case it only removed matches (wp2 1217 → 1065 at
+   k = 4; Ilmenau 5–8 1756 → 1662 in all cameras) without better agreement; the camera noise is 0.4–1.1 grey (p90)
+   against thresholds of 3–30. Blob centres moved < 0.04 px. Drop it from Phase 2; the report still prints the noise.
+2. **High-pass after the background: no.** It never helped and cost 5 points of found particles on the twin
+   (75.7 → 70.1 %). With a background, the sequence step should not high-pass.
+3. **Median or 20th percentile:** the 20th percentile was as good or better wherever the run is long: on the twin
+   (truth) fewer ghosts and more found, on Ilmenau 5–8 15 % more points in all cameras with better agreement. Where
+   particles cover a pixel often (twin, wp2, LV: up to 30–45 % of frames at the busiest pixels), the median keeps
+   some particle light in the background. It leaves slightly more large blobs on wp2 (0.24 %, as today).
+4. **Frames:** 20, 50 and 100 frames gave the same results on every long run. **Short runs are the problem:**
+   test_cavity (4 frames) and allCam (5) have particles in their background, so subtraction removes half the matches
+   on test_cavity. The creator must ask for at least ~20 frames spread through the run, and say so when there are
+   fewer.
+5. Centre shift from the local threshold: < 0.04 px (moot, see 1).
+
+Neutral where there is no scene (test_STB, case 352): the change does no harm on clean synthetic images.
+
 **Phase 1: fix today's subtraction (tests first).**
 - A failing test reproduces the wrap-around.
 - One `subtract_background` replaces the three copies.
