@@ -159,11 +159,12 @@ def _(frames, mo, n_cams, source_arg, start, z_range):
 
 @app.cell
 def _(cals, contextlib, cpar, io, n_cams, params, yaml_path):
+    from openptv2.config.parameter_models import sortgrid_radius
     from openptv2.selfcal import numbered_dots
 
     # the calibration target's dots, numbered as the calibration numbers them (read once)
     with contextlib.redirect_stdout(io.StringIO()):
-        radius = float((params.get("sortgrid") or {}).get("radius", 15))
+        radius = float(sortgrid_radius(params))
         dot_numbers, dot_xyz, dot_obs, dot_detected = numbered_dots(yaml_path.parent, cals, cpar, radius)
     return dot_detected, dot_numbers, dot_obs, dot_xyz, radius
 
