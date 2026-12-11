@@ -10,6 +10,7 @@ from openptv2.calibration_import import (
     myptv_extended_zolof_project,
     myptv_tsai_project,
     opencv_from_calibration,
+    points_from_myptv_tsai,
     points_from_proptv_soloff,
     points_from_pyopenlpt,
     pyopenlpt_project,
@@ -166,6 +167,68 @@ def test_myptv_tsai_legacy_file_has_no_resolution(tmp_path):
     assert cam["resolution"] is None
     with pytest.raises(ValueError, match="resolution"):
         myptv_tsai_project(np.zeros(3), cam)
+    # ... unless the caller supplies the sensor size (--imx/--imy on the CLI)
+    ref, img = points_from_myptv_tsai(
+        cam, (10, 25, 20, 35, 600, 900), (3, 3, 3), imx=1280, imy=1024
+    )
+    assert ref.shape[0] == img.shape[0] >= 6
+
+
+@pytest.mark.unit
+def test_myptv_tsai_nontrivial_rotation(tmp_path):
+    """Pin R = Rx @ Ry @ Rz and v = (P - O) @ R.T with all angles nonzero.
+
+    Expected values are computed from test-local rotation matrices, not the
+    implementation's helper, so a transposed R or a different composition
+    order fails here.
+    """
+    theta = np.array([0.3, -0.2, 0.1])
+    tx, ty, tz = theta
+    rx = np.array([[1, 0, 0], [0, np.cos(tx), -np.sin(tx)], [0, np.sin(tx), np.cos(tx)]])
+    ry = np.array([[np.cos(ty), 0, np.sin(ty)], [0, 1, 0], [-np.sin(ty), 0, np.cos(ty)]])
+    rz = np.array([[np.cos(tz), -np.sin(tz), 0], [np.sin(tz), np.cos(tz), 0], [0, 0, 1]])
+    R = rx @ ry @ rz
+
+    f = tmp_path / "cam1"
+    f.write_text(
+        "Tsai model camera\ncam1\n1280 1024\n10.0 20.0 300.0\n"
+        + " ".join(str(v) for v in theta)
+        + "\n6000.0\n5.0 -7.0\n"
+        + "0.0 0.0 0.0 0.0 0.0\n" * 3
+    )
+    cam = read_myptv_tsai(f)
+    assert np.allclose(cam["R"], R)
+
+    O = np.array([10.0, 20.0, 300.0])
+    for P in (np.array([40.0, -20.0, 900.0]), np.array([-30.0, 55.0, 750.0])):
+        v = (P - O) @ R.T
+        a = v[2] / 6000.0
+        expected = [v[0] / a + 640.0 + 5.0, v[1] / a + 512.0 - 7.0]
+        assert myptv_tsai_project(P, cam) == pytest.approx(expected)
+
+
+@pytest.mark.unit
+def test_myptv_tsai_nine_column_cubic_correction(tmp_path):
+    """9-column E: a single eta^3 term for row 0, hand-derived.
+
+    With E[0,5]=c and everything else zero, MyPTV's linearized solve gives
+    eta = eta_ - c*eta_**3 / (1 + 3*c*eta_**2), zeta = zeta_.
+    """
+    c = 1e-3
+    E = np.zeros((3, 9))
+    E[0, 5] = c
+    rows = "\n".join(" ".join(str(v) for v in row) for row in E) + "\n"
+    f = tmp_path / "cam1"
+    f.write_text(
+        "Tsai model camera\ncam1\n1280 1024\n10.0 20.0 300.0\n0.0 0.0 0.0\n"
+        "6000.0\n5.0 -7.0\n" + rows
+    )
+    cam = read_myptv_tsai(f)
+    assert cam["E"].shape == (3, 9)
+    eta_, zeta_ = 945.0, 105.0  # point O + (30,-40,600), as in the 5-col test
+    expected_eta = eta_ - c * eta_**3 / (1 + 3 * c * eta_**2)
+    uv = myptv_tsai_project(np.array([40.0, -20.0, 900.0]), cam)
+    assert uv == pytest.approx([expected_eta, zeta_])
 
 
 # ---------------------------------------------------------------------------
@@ -391,6 +454,30 @@ def test_resample_filters_outside_image_and_raises_when_empty(tmp_path):
         points_from_pyopenlpt(cam, (5000, 5100, 5000, 5100, 0, 100), (3, 3, 3))
 
 
+@pytest.mark.unit
+def test_behind_camera_points_are_nan_and_dropped(tmp_path):
+    """Points behind the camera mirror into the image; they must not survive."""
+    f = tmp_path / "cam1.txt"
+    f.write_text(_PYOPENLPT_PINHOLE)
+    cam = read_pyopenlpt_camera(f)
+    # camera centre at -R.T @ tvec = (0, 0, -500); Xc z = z + 500
+    assert np.isnan(pyopenlpt_project(np.array([-30.0, 40.0, -1000.0]), cam)).all()
+    assert np.all(np.isfinite(pyopenlpt_project(np.array([30.0, -40.0, 0.0]), cam)))
+
+    tf = tmp_path / "cam1"
+    tf.write_text(_TSAI_FIXTURE.replace("0.01 0.0 0.0 0.0 0.0", "0.0 0.0 0.0 0.0 0.0"))
+    tcam = read_myptv_tsai(tf)
+    # Tsai: O=(10,20,300), R=I -> point at z=0 is behind (a = (0-300)/f < 0)
+    assert np.isnan(myptv_tsai_project(np.array([40.0, -20.0, 0.0]), tcam)).all()
+    assert np.all(np.isfinite(myptv_tsai_project(np.array([40.0, -20.0, 900.0]), tcam)))
+
+    # A volume straddling the pyOpenLPT camera plane keeps only front points.
+    ref, _img = points_from_pyopenlpt(
+        cam, (-60, 60, -60, 60, -600, 100), (5, 5, 5), imx=1280, imy=1024
+    )
+    assert np.all(ref[:, 2] > -500.0)
+
+
 # ---------------------------------------------------------------------------
 # Door C end to end: Soloff fitted to a known camera, resampled, refit.
 # ---------------------------------------------------------------------------
@@ -537,4 +624,47 @@ def test_cli_resolve_source_auto(tmp_path):
     (pro / "c0").mkdir(parents=True)
     (pro / "c0" / "soloff_c0x.txt").write_text("1.0\n" * 20)
     assert mod._resolve_source("auto", pro) == "proptv"
+
+
+@pytest.mark.unit
+def test_cli_finders_use_one_indexing_scheme_per_directory(tmp_path):
+    """1-indexed layouts must not duplicate the first camera's file."""
+    mod = _load_import_script()
+
+    # 1-indexed proPTV markers
+    d = tmp_path / "markers1"
+    d.mkdir()
+    for n in (1, 2, 3, 4):
+        (d / f"markers_c{n}.txt").write_text("512 512 0 0 0\n")
+    found = mod._find_points_files(d, 4)
+    assert [f.name for f in found] == [f"markers_c{n}.txt" for n in (1, 2, 3, 4)]
+
+    # 1-indexed proPTV Soloff pairs
+    d = tmp_path / "soloff1"
+    d.mkdir()
+    for n in (1, 2, 3, 4):
+        sub = d / f"c{n}"
+        sub.mkdir()
+        (sub / f"soloff_c{n}x.txt").write_text("1.0\n" * 20)
+        (sub / f"soloff_c{n}y.txt").write_text("1.0\n" * 20)
+    pairs = mod._find_proptv_soloff_files(d, 4)
+    assert [str(p[0].relative_to(d)) for p in pairs] == [
+        f"c{n}/soloff_c{n}x.txt" for n in (1, 2, 3, 4)
+    ]
+
+    # 0-indexed numbered camera files
+    d = tmp_path / "cam0"
+    d.mkdir()
+    for n in (0, 1, 2, 3):
+        (d / f"cam{n}.txt").write_text("x\n")
+    found = mod._find_numbered_cam_files(d, 4)
+    assert [f.name for f in found] == [f"cam{n}.txt" for n in (0, 1, 2, 3)]
+
+    # a missing middle file raises instead of reusing a neighbour
+    d = tmp_path / "gap"
+    d.mkdir()
+    for n in (1, 2, 4):
+        (d / f"markers_c{n}.txt").write_text("512 512 0 0 0\n")
+    with pytest.raises(FileNotFoundError, match="no points file"):
+        mod._find_points_files(d, 4)
 

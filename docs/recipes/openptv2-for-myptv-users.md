@@ -159,7 +159,7 @@ OpenPTV2's tracking engines build on (see the credits in the README).
 |---|---|---|
 | `only N resampled points inside the image` | `--volume` is mostly outside a camera's view, or behind it | shrink the volume to the calibrated region; check the bounds really are your lab extents |
 | `DLT degenerate` / coplanar error | points door used with planar points | use the model door (section 3), whose grid is 3-D by construction |
-| `legacy file ... no resolution` | very old Tsai files omit the resolution line and cannot be projected | re-save the camera with a current MyPTV, or import the points (section 2) |
+| `legacy file ... no resolution` | very old Tsai files omit the resolution line; projection needs the sensor size | pass `--imx/--imy` (your sensor size) to the import, or re-save the camera with a current MyPTV |
 | RMS high, RCM high | wrong `--pix`, wrong sensor size, or volume outside the fitted region | check the pitch and `imx/imy` first; then the volume |
 | separations disagree with MyPTV | frame/scale mismatch between the two calibrations | compare the lab units (mm!) and axis conventions of the two setups before trusting either |
 

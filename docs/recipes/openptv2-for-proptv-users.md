@@ -37,9 +37,9 @@ the wrong unit.
 ## 2. If you have `markers_c{N}.txt` (preferred)
 
 ```bash
+# (the shared demo calls them markerlist_c0.txt, ... — recognised too)
 uv run python scripts/import_calibration.py --source points \
     --points-dir <dir with markers_c0.txt, markers_c1.txt, ...> \
-    # (the shared demo calls them markerlist_c0.txt, ... — recognised too)
     --num-cams 4 --imx 2560 --imy 2048 --pix 0.005 \
     --out cal_refined
 ```

@@ -22,6 +22,7 @@ fitted on; the caller must supply that volume.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -473,7 +474,7 @@ def myptv_tsai_rotation(theta: Any) -> np.ndarray:
     rz = np.array(
         [[np.cos(tz), -np.sin(tz), 0.0], [np.sin(tz), np.cos(tz), 0.0], [0.0, 0.0, 1.0]]
     )
-    return rx @ ry @ rz
+    return np.asarray(rx @ ry @ rz, dtype=float)
 
 
 def read_myptv_tsai(path: str | Path) -> dict[str, Any]:
@@ -483,8 +484,9 @@ def read_myptv_tsai(path: str | Path) -> dict[str, Any]:
     ``O``, angles ``theta``, focal length ``f`` (**pixels**), principal-point
     offsets ``xh yh`` (pixels), then the 3-row correction matrix ``E``
     (5 or 9 columns).  Pre-universal legacy files omit the tag/resolution
-    lines and start at the name; those parse with ``resolution=None`` (and
-    therefore cannot be projected — see :func:`myptv_tsai_project`).
+    lines and start at the name; those parse with ``resolution=None`` and
+    can only be projected when the caller supplies a sensor size (see
+    :func:`points_from_myptv_tsai`).
     """
     p = Path(path)
     if not p.exists():
@@ -542,14 +544,16 @@ def myptv_tsai_project(xyz: Any, cam: dict[str, Any]) -> np.ndarray:
     Reproduces ``camera_Tsai.projection`` exactly, including its linearized
     correction solve in *absolute* pixel coordinates (the basis there is
     ``[eta_, zeta_, eta_^2, zeta_^2, eta_*zeta_]`` on the uncorrected
-    absolute pixels, not on centred ones).
+    absolute pixels, not on centred ones).  Points behind the camera
+    (``a <= 0``) return NaN rows.
     """
     rows, single = _as_point_rows(xyz)
     resolution = cam.get("resolution")
     if resolution is None:
         raise ValueError(
             "MyPTV Tsai camera has no resolution (legacy file); "
-            "projection needs the sensor size — re-save it with current MyPTV"
+            "projection needs the sensor size — pass --imx/--imy or "
+            "re-save it with current MyPTV"
         )
     centre = np.asarray(cam["O"], float)
     R = np.asarray(cam.get("R", myptv_tsai_rotation(cam["theta"])), float)
@@ -607,7 +611,11 @@ def myptv_tsai_project(xyz: Any, cam: dict[str, Any]) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         eta = (A22 * rhs1 - A12 * rhs2) / det
         zeta = (-A21 * rhs1 + A11 * rhs2) / det
-    return _finish_rows(np.column_stack([eta, zeta]), single)
+    uv = np.column_stack([eta, zeta])
+    # Points behind the camera (a <= 0) mirror to finite in-image pixels;
+    # they are not observations. NaN so resampling drops them.
+    uv[a <= 0] = np.nan
+    return _finish_rows(uv, single)
 
 
 # --- MyPTV extended Zolof ----------------------------------------------------
@@ -766,7 +774,7 @@ def read_pyopenlpt_camera(path: str | Path) -> dict[str, Any]:
     text = p.read_text()
     sections = _pyopenlpt_sections(text)
 
-    def _find(pred) -> list[str] | None:
+    def _find(pred: Callable[[str], bool]) -> list[str] | None:
         for header, vals in sections.items():
             if pred(header.lower()):
                 return vals
@@ -780,7 +788,7 @@ def read_pyopenlpt_camera(path: str | Path) -> dict[str, Any]:
             out.extend(_floats_from_text(ln))
         return np.asarray(out, float)
 
-    def _matrix3(header_pred) -> np.ndarray | None:
+    def _matrix3(header_pred: Callable[[str], bool]) -> np.ndarray | None:
         vals = _find(header_pred)
         if not vals or len(vals) < 3:
             return None
@@ -1021,7 +1029,10 @@ def _pyopenlpt_refracted_exit_points(rows: np.ndarray, cam: dict[str, Any]) -> n
 
 
 def pyopenlpt_project(xyz: Any, cam: dict[str, Any]) -> np.ndarray:
-    """pyOpenLPT forward projection (PINHOLE / POLYNOMIAL / PINPLATE)."""
+    """pyOpenLPT forward projection (PINHOLE / POLYNOMIAL / PINPLATE).
+
+    Pinhole-family points behind the camera return NaN rows.
+    """
     rows, single = _as_point_rows(xyz)
     model = str(cam.get("model", "")).upper()
     if model == "POLYNOMIAL":
@@ -1047,6 +1058,9 @@ def pyopenlpt_project(xyz: Any, cam: dict[str, Any]) -> np.ndarray:
     uv = np.column_stack(
         [dist[:, 0] * K[0, 0] + K[0, 2], dist[:, 1] * K[1, 1] + K[1, 2]]
     )
+    # Points behind the camera (Xc z <= 0) mirror to finite in-image
+    # pixels; they are not observations. NaN so resampling drops them.
+    uv[(Xc[:, 2] <= 0) & np.isfinite(Xc[:, 2])] = np.nan
     return _finish_rows(uv, single)
 
 
@@ -1118,11 +1132,17 @@ def points_from_myptv_tsai(
     cam: dict[str, Any], bounds: Any, grid: Any = (5, 5, 5),
     *, imx: int | None = None, imy: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Resample a MyPTV Tsai model over ``bounds`` -> ``(ref, img)``."""
+    """Resample a MyPTV Tsai model over ``bounds`` -> ``(ref, img)``.
+
+    ``imx``/``imy`` override the file's resolution for filtering, and supply
+    it for legacy files that carry none.
+    """
     if imx is None and cam.get("resolution") is not None:
         imx = cam["resolution"][0]
     if imy is None and cam.get("resolution") is not None:
         imy = cam["resolution"][1]
+    if cam.get("resolution") is None and imx is not None and imy is not None:
+        cam = {**cam, "resolution": (imx, imy)}
     return resample_foreign_model(
         lambda xyz: myptv_tsai_project(xyz, cam), bounds, grid, imx=imx, imy=imy
     )

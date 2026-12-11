@@ -67,6 +67,7 @@ import argparse
 import json
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -234,107 +235,158 @@ def _parse_args() -> argparse.Namespace:
     return args
 
 
+def _detect_index_offset(exists: Callable[[int], bool]) -> int:
+    """Indexing scheme of a numbered file family: 0 if the n=0 file exists,
+    else 1 if the n=1 file exists, else 0.
+
+    Detecting the scheme once per directory (instead of trying ``cam`` then
+    ``cam + 1`` for every camera) prevents one camera's file being reused
+    for the next camera when the family is 1-indexed: cam 0 picks ``..._1``
+    and cam 1 would otherwise pick ``..._1`` again.
+    """
+    if exists(0):
+        return 0
+    if exists(1):
+        return 1
+    return 0
+
+
 def _find_model_files(model_dir: Path, num_cams: int) -> list[Path]:
+    templates = ["calib_c{n}.txt", "cam{n}.txt"]
+    offset = _detect_index_offset(
+        lambda n: any((model_dir / t.format(n=n)).exists() for t in templates)
+    )
     cands = []
     for cam in range(num_cams):
-        # Try calib_c{N}.txt, calib_c{N}.txt with 1-indexed, and generic
-        for name in [
-            f"calib_c{cam}.txt",
-            f"calib_c{cam + 1}.txt",
-            f"cam{cam}.txt",
-            f"cam{cam + 1}.txt",
-        ]:
+        n = cam + offset
+        for name in [t.format(n=n) for t in templates]:
             p = model_dir / name
             if p.exists():
                 cands.append(p)
                 break
         else:
-            # glob fallback
-            matches = sorted(model_dir.glob(f"*c{cam}*calib*.txt")) + sorted(
-                model_dir.glob("*calib*.txt")
+            # glob fallback for nonstandard names: sorted matches, cam index
+            matches = list(
+                dict.fromkeys(
+                    sorted(model_dir.glob(f"*c{n}*calib*.txt"))
+                    + sorted(model_dir.glob("*calib*.txt"))
+                )
             )
-            if matches:
-                cands.append(matches[cam] if cam < len(matches) else matches[0])
+            if len(matches) >= num_cams:
+                cands.append(matches[cam])
             else:
                 raise FileNotFoundError(f"no model file for cam {cam} in {model_dir}")
     return cands
 
 
 def _find_points_files(points_dir: Path, num_cams: int) -> list[Path]:
+    # Template groups in priority order, each with its own detected indexing
+    # scheme (see _detect_index_offset). proPTV markers and the demo's
+    # markerlist files are 0-indexed; MyPTV camN_cal_points is 1-indexed.
+    groups = [
+        ["c{n}_xyXYZ.txt", "cam{n}_xyXYZ.txt"],
+        ["markers_c{n}.txt", "markerlist_c{n}.txt"],
+        ["cam{n}_cal_points", "cam{n}_cal_points.txt"],
+    ]
+    offsets = [
+        _detect_index_offset(
+            lambda n, g=group: any(
+                (points_dir / t.format(n=n)).exists() for t in g
+            )
+        )
+        for group in groups
+    ]
     out = []
     for cam in range(num_cams):
-        for name in [
-            f"c{cam}_xyXYZ.txt",
-            f"c{cam + 1}_xyXYZ.txt",
-            f"cam{cam}_xyXYZ.txt",
-            # proPTV markers (0-indexed in proPTV's own calibration.py;
-            # "markerlist_c{N}.txt" in the shared proPTV/OpenPTV/MyPTV demo)
-            f"markers_c{cam}.txt",
-            f"markerlist_c{cam}.txt",
-            f"markers_c{cam + 1}.txt",
-            f"markerlist_c{cam + 1}.txt",
-            # MyPTV cal points (1-indexed, no extension)
-            f"cam{cam + 1}_cal_points",
-            f"cam{cam}_cal_points",
-            f"cam{cam + 1}_cal_points.txt",
-            f"cam{cam}_cal_points.txt",
-        ]:
-            p = points_dir / name
-            if p.exists():
-                out.append(p)
+        found = None
+        tried: list[str] = []
+        for group, offset in zip(groups, offsets):
+            n = cam + offset
+            for t in group:
+                name = t.format(n=n)
+                tried.append(name)
+                p = points_dir / name
+                if p.exists():
+                    found = p
+                    break
+            if found is not None:
                 break
+        if found is not None:
+            out.append(found)
+            continue
+        # glob fallback for nonstandard names: any known flavour, cam index
+        matches: list[Path] = []
+        for pat in ("*xyXYZ*.txt", "markers_c*.txt", "markerlist_c*.txt", "*_cal_points", "*_cal_points.txt"):
+            matches.extend(sorted(points_dir.glob(pat)))
+        matches = list(dict.fromkeys(matches))
+        if len(matches) >= num_cams:
+            out.append(matches[cam])
         else:
-            # glob any known points flavour, sorted; take cam index
-            matches: list[Path] = []
-            for pat in ("*xyXYZ*.txt", "markers_c*.txt", "markerlist_c*.txt", "*_cal_points", "*_cal_points.txt"):
-                matches.extend(sorted(points_dir.glob(pat)))
-            if len(matches) >= num_cams:
-                out.append(matches[cam])
-            else:
-                raise FileNotFoundError(
-                    f"no points file for cam {cam} in {points_dir} "
-                    f"(tried c{{cam}}_xyXYZ.txt, markers_c{{cam}}.txt, cam{{cam+1}}_cal_points)"
-                )
+            raise FileNotFoundError(
+                f"no points file for cam {cam} in {points_dir} "
+                f"(tried {', '.join(tried)})"
+            )
     return out
 
 
 def _find_numbered_cam_files(model_dir: Path, num_cams: int) -> list[Path]:
-    """MyPTV ``cam1, cam2, ...`` and pyOpenLPT ``cam1.txt, ...`` (1-indexed)."""
+    """MyPTV ``cam1, cam2, ...`` and pyOpenLPT ``cam1.txt, ...`` (1-indexed).
+
+    A 0-indexed ``cam0...`` layout is also accepted, detected once for the
+    whole directory (see :func:`_detect_index_offset`).
+    """
+    templates = ["cam{n}", "cam{n}.txt"]
+    offset = _detect_index_offset(
+        lambda n: any((model_dir / t.format(n=n)).exists() for t in templates)
+    )
     out = []
     for cam in range(num_cams):
+        n = cam + offset
+        names = [t.format(n=n) for t in templates]
         found = None
-        for name in [f"cam{cam + 1}", f"cam{cam + 1}.txt", f"cam{cam}", f"cam{cam}.txt"]:
+        for name in names:
             p = model_dir / name
             if p.exists():
                 found = p
                 break
         if found is None:
             raise FileNotFoundError(
-                f"no camera file for cam {cam + 1} in {model_dir} (tried cam{cam + 1}, cam{cam + 1}.txt)"
+                f"no camera file for cam {cam + 1} in {model_dir} "
+                f"(tried {', '.join(names)})"
             )
         out.append(found)
     return out
 
 
 def _find_proptv_soloff_files(model_dir: Path, num_cams: int) -> list[tuple[Path, Path]]:
-    """proPTV ``c{N}/soloff_c{N}{x,y}.txt`` (0-indexed; 1-indexed tolerated)."""
+    """proPTV ``c{N}/soloff_c{N}{x,y}.txt`` (0-indexed; 1-indexed accepted).
+
+    The indexing scheme is detected once for the whole directory (see
+    :func:`_detect_index_offset`); within a camera the nested layout is
+    tried before the flat one.
+    """
+
+    def _pairs(n: int) -> tuple[tuple[Path, Path], tuple[Path, Path]]:
+        return (
+            (model_dir / f"c{n}" / f"soloff_c{n}x.txt", model_dir / f"c{n}" / f"soloff_c{n}y.txt"),
+            (model_dir / f"soloff_c{n}x.txt", model_dir / f"soloff_c{n}y.txt"),
+        )
+
+    offset = _detect_index_offset(
+        lambda n: any(p[0].exists() and p[1].exists() for p in _pairs(n))
+    )
     out = []
     for cam in range(num_cams):
+        n = cam + offset
         found = None
-        for n in (cam, cam + 1):
-            for cand in (
-                (model_dir / f"c{n}" / f"soloff_c{n}x.txt", model_dir / f"c{n}" / f"soloff_c{n}y.txt"),
-                (model_dir / f"soloff_c{n}x.txt", model_dir / f"soloff_c{n}y.txt"),
-            ):
-                if cand[0].exists() and cand[1].exists():
-                    found = cand
-                    break
-            if found is not None:
+        for cand in _pairs(n):
+            if cand[0].exists() and cand[1].exists():
+                found = cand
                 break
         if found is None:
             raise FileNotFoundError(
                 f"no proPTV Soloff pair for cam {cam} in {model_dir} "
-                f"(tried c{cam}/soloff_c{cam}{{x,y}}.txt and flat soloff_c{cam}{{x,y}}.txt)"
+                f"(tried c{n}/soloff_c{n}{{x,y}}.txt and flat soloff_c{n}{{x,y}}.txt)"
             )
         out.append(found)
     return out
