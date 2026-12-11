@@ -261,3 +261,25 @@ case's results).
    (`feat/background`), in a separate worktree, so it can be merged alone. The plan document stays here as well.
 3. **Default `k`.** Recommended: decide from Phase 0; until then `noise_k: 0` (off), so a plain background
    behaves exactly as described in §3.2 with no local threshold.
+
+## 9. Issue #78 ("median background removal in Cython"): what to take
+
+[Issue #78](https://github.com/alexlib/openptv2/issues/78) attaches `openptv_bgsub.py` (numpy/scipy; the `.c` file is
+Cython output from it), an example that writes residual and mask TIFFs, and a marimo demo, all set up on Ilmenau
+`Messung_1`. Compared with this plan and its Phase 0 measurements:
+
+| #78 does | measured / decided here | take? |
+|---|---|---|
+| temporal median from N frames spread evenly through the run (default 60) | the core of this plan; 20 frames were as good as 100 on every long run | **yes** (default 60 is safe) |
+| reads the file's own bit depth (16-bit, float32) | openptv2 reads 8-bit; Phase 0 earlier: 4x finer grey levels gave +5–17 % faint blobs on cameras 1–4, noise only on 5–8 | later, if faint particles are missing |
+| marks background pixels at 65520 (Ilmenau's 12-bit saturation, shifted) and zeroes them | subtracting with a clip already gives 0 wherever the background is saturated; 65520 is Ilmenau-specific | no (already covered) |
+| one global noise level from differences of consecutive sampled frames (MAD / 0.6745), threshold = 4 x noise | a noise-scaled threshold gave no gain on any case (§5 Phase 0, answer 1); a frame difference has sqrt(2) x the noise of one frame, and sampled frames are far apart, so particles enter the estimate | no; openptv2's per-camera `gvthres` stays |
+| its own detection: threshold, 3x3 binary opening, connected components | the opening deletes small particles: on the twin 51–54 % of the particles openptv2's detector finds after median subtraction (median blob 9 px), on Ilmenau 1–4 82–97 % (median blob 4–6 px). Suited to large bubbles, not tracers. openptv2's `target_recognition` already splits and centres blobs | no |
+| writes residual (int16-offset) and mask TIFFs for every frame | a second copy of every image on disk; Phase 1 subtracts in memory where every reader gets its images | no; write only the background image per camera |
+| new YAML section `background_subtraction` | `masking.mask_flag` / `mask_base_name` already exist and are fixed (Phase 1) | no new section for the subtraction; the creator's own settings (frames, statistic) can live under `masking` |
+| Cython | the work is `np.median` and one subtraction per frame; Cython adds a build step without speed-up | no |
+| marimo demo: frame slider, background, residual, mask, zoom | the viewer of §3.4 | **yes**, as `gui/background_nb.py`, without hard-coded paths and with openptv2's detector |
+
+So: #78's median is what gets implemented (the 20th percentile, measured slightly better on long runs, stays an
+option), built from the pipeline's own reader (8-bit, splitter, negative), written as one image per camera for the
+existing `masking` settings, with the high-pass skipped when a background is subtracted.
