@@ -299,6 +299,15 @@ def joint_self_calibrate(
         x0 = np.concatenate([x0] + extra_x0)
     n = len(obs_px)
     cur = [copy.deepcopy(c) for c in cals]
+    # Drop any MmLut carried over from the input calibrations: it was baked
+    # for the *starting* parameters, and resid() below changes those
+    # parameters every evaluation. Projecting with a stale table would
+    # silently freeze mmf's dependence on them (wrong residual/Jacobian).
+    # The exact iterative solve is used throughout the fit instead; callers
+    # can rebake with multimed.prepare_mmluts afterwards (milliseconds).
+    for c in cur:
+        c.mmlut.data = None
+        c.mmlut.max_err_px = -1.0
     valid = np.isfinite(obs_px[:, :, 0])
 
     # Priors on the lens terms in physical units: the image shift (px) that one standard deviation of each term causes at the sensor

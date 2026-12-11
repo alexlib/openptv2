@@ -178,6 +178,9 @@ class MmLut:
     nz: cython.int = 0
     rw: cython.double = 2.0  # grid spacing [mm]; float so non-integer rw is exact
     data: Optional[np.ndarray] = None  # 1D array of size nr * nz
+    # Max projection error [px] of this table vs the iterative solve, measured
+    # by init_mmlut's validation sample (-1 = never validated / unknown).
+    max_err_px: cython.double = -1.0
 
     @property
     def is_initialized(self) -> bool:
