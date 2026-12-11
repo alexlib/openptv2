@@ -87,6 +87,9 @@ nav:
     - Many runs with one calibration, and servers: recipes/many-runs-and-servers.md
     - One rig, a target with known 3D points: recipes/calibration-known-target.md
     - Dumbbell, fix or check the scale: recipes/dumbbell.md
+    - OpenPTV2 for MyPTV users: recipes/openptv2-for-myptv-users.md
+    - OpenPTV2 for proPTV users: recipes/openptv2-for-proptv-users.md
+    - OpenPTV2 for pyOpenLPT users: recipes/openptv2-for-pyopenlpt-users.md
   - Installation & Setup: installation.md
   - First Steps: first_steps.md
   - Tutorials:
