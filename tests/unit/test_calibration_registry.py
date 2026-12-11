@@ -56,6 +56,10 @@ def test_package_model_sources_registered():
         # Door-C sources carry no seed pose of their own; the resampled
         # points are DLT-seeded by the caller.
         assert info.produces_seed is False
+    # pycalib files carry R/t, so most convert algebraically to a seed.
+    info = get_source_info("pycalib")
+    assert info.requires
+    assert info.produces_seed is True
 
 
 def test_get_source_info_unknown_name_raises():

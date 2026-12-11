@@ -234,6 +234,29 @@ PYOPENLPT_INFO = CalibrationSourceInfo(
 )
 CALIBRATION_SOURCE_REGISTRY[PYOPENLPT_INFO.name] = PYOPENLPT_INFO
 
+PYCALIB_INFO = CalibrationSourceInfo(
+    name="pycalib",
+    display_name="pycalib YAML/JSON (K, d, R, t)",
+    short_description="nbhr/pycalib save_calib files → .ori seed, then refit",
+    algorithm_summary=(
+        "pycalib (Nobuhara) saves batched or per-camera YAML/JSON with OpenCV"
+        "-convention K, 8-coefficient rational distortion d, R and t. When d"
+        " is representable (k4.. zero) the camera converts algebraically via"
+        " calibration_from_opencv; rational cameras (e.g. wide-angle GoPro"
+        " fits) are resampled on a grid over the supplied volume and refit"
+        " into openptv2's model. The pycalib world scale is arbitrary:"
+        " --scale converts units to mm, and tracer self-calibration anchored"
+        " to a known body/dumbbell then fixes scale and frame in openptv2's"
+        " lab convention before tracking."
+    ),
+    requires="pycalib save_calib file(s) with R/t (BA result, not intrinsics-only), sensor size, pixel pitch, and (for rational distortion or refit without points) volume bounds in pycalib world units.",
+    produces_seed=True,
+    best_for="A rig calibrated with pycalib notebooks (ChAruCo intrinsics + BA extrinsics) whose files should seed openptv2 tracking.",
+    avoid_when="The pycalib fit is intrinsics-only (no R/t), or its world scale/frame is unknown and no anchor (known body/dumbbell) is available to fix them afterwards.",
+    citation="nbhr/pycalib (pycalib/util.py save_calib/load_calib, pycalib/ba.py)",
+)
+CALIBRATION_SOURCE_REGISTRY[PYCALIB_INFO.name] = PYCALIB_INFO
+
 
 def get_source_info(name: str) -> CalibrationSourceInfo:
     """Look up a calibration source's metadata by name."""

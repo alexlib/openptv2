@@ -44,12 +44,21 @@ and ...-plate_rig-dots-plate-pipeline.md:
         --points-dir <dir> --num-cams 4 --imx 2560 --imy 2048 --pix 0.005 \
         --out cal_refined
 
+    # pycalib save_calib files (batched BA result or per-camera YAML/JSON):
+    # direct conversion when distortion allows, resampling for rational d.
+    # --scale converts pycalib world units to mm (default 1.0).
+    uv run python scripts/import_calibration.py --source pycalib \
+        --model-dir <output-ba.json or dir with cam1.yaml, ...> \
+        --num-cams 15 --imx 5312 --imy 2988 --pix 0.0016 --scale 1.0 \
+        [--volume xmin,xmax,ymin,ymax,zmin,zmax] [--points-dir <dir>] \
+        --out cal_refined
+
     uv run python scripts/import_calibration.py seed \
         --rig rig.yaml --dataset <dir> [--out <dir>] [--overwrite] [--dry-run]
 
 ``--source`` values: ``opencv`` (default, backward compatible), ``proptv``,
-``myptv-tsai``, ``myptv-extzolof``, ``pyopenlpt``, ``points``, ``auto``
-(sniff the model files).  For package sources the sensor size is read from the files when
+``myptv-tsai``, ``myptv-extzolof``, ``pyopenlpt``, ``pycalib``, ``points``,
+``auto`` (sniff the model files).  For package sources the sensor size is read from the files when
 MyPTV/pyOpenLPT provide it (pass ``--imx/--imy`` to override or when using
 proPTV / extended-Zolof, whose files carry no sensor size).  ``--no-refine``
 on a package source writes the DLT seed fitted to the resampled points
@@ -80,14 +89,18 @@ from openptv2.algorithms.parameters import ControlPar, MmNp
 from openptv2.autocalibration import calibrate_from_source, cross_camera_rcm
 from openptv2.calibration_import import (
     calibration_from_opencv,
+    calibration_from_pycalib,
     points_from_myptv_extended_zolof,
     points_from_myptv_tsai,
     points_from_proptv_soloff,
+    points_from_pycalib_calib,
     points_from_pyopenlpt,
+    pycalib_camera_dicts,
     read_myptv_extended_zolof,
     read_myptv_tsai,
     read_opencv_flat15,
     read_proptv_soloff,
+    read_pycalib_calib,
     read_pyopenlpt_camera,
     read_xyXYZ,
 )
@@ -110,7 +123,7 @@ def _parse_args() -> argparse.Namespace:
     def _add_import_args(p):
         p.add_argument(
             "--source",
-            choices=["opencv", "proptv", "myptv-tsai", "myptv-extzolof", "pyopenlpt", "points", "auto"],
+            choices=["opencv", "proptv", "myptv-tsai", "myptv-extzolof", "pyopenlpt", "pycalib", "points", "auto"],
             default="opencv",
             help="foreign calibration source (default: opencv, backward compatible)",
         )
@@ -127,6 +140,15 @@ def _parse_args() -> argparse.Namespace:
             type=str,
             default="5,5,5",
             help="resampling grid counts nx,ny,nz (package sources only)",
+        )
+        p.add_argument(
+            "--scale",
+            type=float,
+            default=1.0,
+            help="mm per pycalib world unit (pycalib source only; pycalib "
+            "worlds are usually up-to-scale, so pass the mm value of a known "
+            "length in that world, or 1.0 and fix scale later with an "
+            "anchored self-calibration)",
         )
         p.add_argument(
             "--mmp",
@@ -469,6 +491,14 @@ def _resolve_source(source: str, model_dir: Path) -> str:
                 return "myptv-extzolof"
             if "# Camera Model" in head:
                 return "pyopenlpt"
+    for pat in ("*.json", "*.yaml", "*.yml", "*.json.gz", "*.yaml.gz", "*.json.bz2"):
+        for f in sorted(model_dir.glob(pat)):
+            try:
+                parsed = read_pycalib_calib(f)
+            except Exception:
+                continue
+            if parsed.get("R") is not None:
+                return "pycalib"
     if sorted(model_dir.glob("calib_c*.txt")):
         return "opencv"
     raise ValueError(
@@ -646,6 +676,205 @@ def _run_package_import(args, source: str) -> int:
     return 0
 
 
+_PYCALIB_EXTS = (".json", ".yaml", ".yml", ".json.gz", ".yaml.gz", ".yml.gz", ".json.bz2", ".yaml.bz2")
+
+
+def _load_pycalib_cameras(model_dir: Path, num_cams: int):
+    """Load pycalib cameras: per-camera cam{N} files, else one batched file.
+
+    Returns ``(cams, effective_num_cams)`` where each cam is a
+    ``{K, d, R, t}`` dict.  A batched file's camera count wins over the
+    CLI ``--num-cams`` (the user pointed at that file explicitly).
+    """
+    model_dir = Path(model_dir)
+    if model_dir.is_file():
+        parsed = read_pycalib_calib(model_dir)
+        return pycalib_camera_dicts(parsed), parsed["n_cameras"]
+    per_cam: list[Path] = []
+    for cam in range(num_cams):
+        found = None
+        for base in (f"cam{cam + 1}", f"cam{cam}"):
+            for ext in _PYCALIB_EXTS:
+                p = model_dir / f"{base}{ext}"
+                if p.exists():
+                    found = p
+                    break
+            if found is not None:
+                break
+        if found is None:
+            per_cam = []
+            break
+        per_cam.append(found)
+    if per_cam:
+        cams = []
+        for f in per_cam:
+            dicts = pycalib_camera_dicts(read_pycalib_calib(f))
+            if len(dicts) != 1:
+                raise ValueError(f"{f}: per-camera file must contain exactly 1 camera, got {len(dicts)}")
+            cams.append(dicts[0])
+        return cams, num_cams
+    fallback = None
+    for pat in ("*.json", "*.yaml", "*.yml", "*.json.gz", "*.yaml.gz", "*.yml.gz", "*.json.bz2", "*.yaml.bz2"):
+        for f in sorted(model_dir.glob(pat)):
+            try:
+                parsed = read_pycalib_calib(f)
+                dicts = pycalib_camera_dicts(parsed)
+            except Exception:
+                continue
+            if fallback is None:
+                fallback = (dicts, len(dicts))
+            if len(dicts) >= num_cams:
+                return dicts, len(dicts)
+    if fallback is not None:
+        return fallback
+    raise FileNotFoundError(
+        f"no pycalib calibration found in {model_dir} "
+        f"(tried per-camera cam1... files and batched save_calib *.json/*.yaml with R/t)"
+    )
+
+
+def _run_pycalib_import(args) -> int:
+    """pycalib door: direct OpenCV-style conversion, resample fallback for rational d.
+
+    Cameras with representable distortion convert algebraically (seed);
+    rational-distortion cameras (e.g. wide-angle fits) are resampled on the
+    ``--volume`` grid and DLT-seeded.  Refinement uses ``--points-dir`` if
+    given, else the resampled grid, else (direct cameras only) the algebraic
+    conversion is written as-is.  ``--scale`` converts pycalib world units
+    to mm; with neither scale nor anchor the result keeps pycalib's arbitrary
+    scale — fix that afterwards with an anchored self-calibration.
+    """
+    try:
+        mm = _mmp_from_args(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.imx is None or args.imy is None:
+        print(
+            "error: need --imx/--imy for --source pycalib "
+            "(pycalib files carry no sensor size)",
+            file=sys.stderr,
+        )
+        return 2
+    scale = float(getattr(args, "scale", 1.0))
+    if scale <= 0:
+        print(f"error: --scale must be positive, got {scale}", file=sys.stderr)
+        return 2
+    try:
+        cams, num_cams = _load_pycalib_cameras(Path(args.model_dir), int(args.num_cams or 4))
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if len(cams) != int(args.num_cams or 4):
+        print(f"note: pycalib file(s) contain {len(cams)} cameras; using that count")
+    imx, imy, pix = int(args.imx), int(args.imy), float(args.pix)
+    out: Path = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    eps = int(getattr(args, "eps", 15))
+    no_refine = bool(getattr(args, "no_refine", False))
+    points_files = (
+        _find_points_files(Path(args.points_dir), num_cams)
+        if getattr(args, "points_dir", None) is not None
+        else None
+    )
+
+    # Direct algebraic conversion per camera (fails only on rational terms).
+    directs: list = []
+    pix_y_used = float(args.pix_y) if args.pix_y is not None else None
+    for camd in cams:
+        try:
+            cal, py_used = calibration_from_pycalib(
+                camd["K"], camd["d"], camd["R"], camd["t"],
+                imx=imx, imy=imy, pix_x=pix, pix_y=args.pix_y, scale=scale,
+                glass_vec=tuple(getattr(args, "glass_vec", [0, 0, 1])),
+                pixel_origin=getattr(args, "pixel_origin", "corner"),
+                n1=float(mm.n1), n2=float(mm.n2[0]), n3=float(mm.n3),
+                glass_d=float(mm.d[0]),
+            )
+            directs.append(cal)
+            if pix_y_used is None:
+                pix_y_used = float(py_used)
+        except ValueError as exc:
+            if "no representation" not in str(exc):
+                raise
+            directs.append(None)
+    if pix_y_used is None:
+        pix_y_used = pix
+
+    use_resample = points_files is None and (
+        getattr(args, "volume", None) is not None or any(d is None for d in directs)
+    )
+    bounds = grid = None
+    if use_resample:
+        try:
+            bounds = _parse_volume(getattr(args, "volume", None))
+            grid = _parse_grid(getattr(args, "grid", None))
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+
+    cpar = ControlPar(
+        num_cams=num_cams,
+        imx=imx, imy=imy, pix_x=pix, pix_y=pix_y_used, mm=mm,
+        chfield=0, tiff_flag=1, hp_flag=1, allCam_flag=0,
+        img_base_name=[""] * num_cams, cal_img_base_name=[""] * num_cams,
+    )
+    results = []
+    for cam, camd in enumerate(cams):
+        direct = directs[cam]
+        ori = out / f"cam{cam + 1}.ori"
+        add = out / f"cam{cam + 1}.addpar"
+        if ori.exists():
+            shutil.copy2(ori, Path(str(ori) + ".autobck"))
+        if direct is not None:
+            print(
+                f"cam{cam + 1}: direct seed C=({direct.ext_par.x0:.3f},"
+                f"{direct.ext_par.y0:.3f},{direct.ext_par.z0:.3f}) cc={direct.int_par.cc:.3f}"
+            )
+        else:
+            print(f"cam{cam + 1}: rational distortion — resampling route")
+
+        if no_refine and points_files is None:
+            seed = direct
+            if seed is None:
+                ref, img = points_from_pycalib_calib(
+                    camd, bounds, grid, scale=scale, imx=imx, imy=imy
+                )
+                seed = seed_from_dlt(ref, img, cpar)
+            seed.to_file(str(ori), str(add))
+            print(f"wrote {ori} + {add}")
+            continue
+
+        if points_files is not None:
+            img, ref = read_xyXYZ(points_files[cam])
+            label = points_files[cam].name
+        elif use_resample:
+            ref, img = points_from_pycalib_calib(
+                camd, bounds, grid, scale=scale, imx=imx, imy=imy
+            )
+            label = "resampled pycalib model"
+        elif direct is not None:
+            direct.to_file(str(ori), str(add))
+            print(f"wrote {ori} + {add} (algebraic conversion; pass --points-dir or --volume to refit)")
+            continue
+        else:  # pragma: no cover - volume parsing above already errors out
+            print(f"error: cam{cam + 1}: need --volume or --points-dir", file=sys.stderr)
+            return 2
+
+        seed = direct if direct is not None else seed_from_dlt(ref, img, cpar)
+        ps = CalibrationPointSet(ref_pts=ref, img_pts=img, seed=seed)
+        res = calibrate_from_source("pycalib", cam, cpar, ps, eps=eps, presorted=True)
+        results.append(res)
+        res.cal.to_file(str(ori), str(add))
+        print(
+            f"cam{cam + 1}: refined matched {res.matched}/{res.nfix} RMS={res.rms:.4f}px "
+            f"flags={'+'.join(res.flags)} points from {label} -> {ori}"
+        )
+    if results:
+        _write_report(results, cpar, out, getattr(args, "json_path", None))
+    return 0
+
+
 def _run_import(args) -> int:
     model_dir: Path | None = getattr(args, "model_dir", None)
     points_dir: Path | None = getattr(args, "points_dir", None)
@@ -661,6 +890,8 @@ def _run_import(args) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if resolved_source == "pycalib":
+        return _run_pycalib_import(args)
     if resolved_source != "opencv":
         return _run_package_import(args, resolved_source)
     if args.imx is None or args.imy is None:
