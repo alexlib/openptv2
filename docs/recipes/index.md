@@ -14,3 +14,6 @@ steps instead of repeating them. Recipes are named for the situation, not for th
 | noisy velocities or jumps in the tracks | fewer wrong links, at 2 to 3 times the tracking time | [Spatial consensus](accuracy-spatial-consensus.md) |
 | many runs sharing one calibration, or a server | to process in batch | [Many runs and servers](many-runs-and-servers.md) |
 | a dumbbell | to calibrate or check scale | [Dumbbell](dumbbell.md) |
+| a rig calibrated in MyPTV (`camN_cal_points`, Tsai or extended-Zolof `camN` files) | OpenPTV2 camera files for the same rig | [OpenPTV2 for MyPTV users](openptv2-for-myptv-users.md) |
+| a rig calibrated in proPTV (`markers_c{N}.txt`, Soloff `soloff_c{N}{x,y}.txt`) | OpenPTV2 camera files for the same rig | [OpenPTV2 for proPTV users](openptv2-for-proptv-users.md) |
+| a rig calibrated in pyOpenLPT (`cam{N}.txt`: PINHOLE, POLYNOMIAL or PINPLATE) | OpenPTV2 camera files for the same rig | [OpenPTV2 for pyOpenLPT users](openptv2-for-pyopenlpt-users.md) |

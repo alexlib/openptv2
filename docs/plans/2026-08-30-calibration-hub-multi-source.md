@@ -1,6 +1,15 @@
 # Calibration hub: multiple sources/algorithms -> `.ori`/`.addpar`
 
 > **Update 2026-09-01:** `PR #36` merged as `6a1e81aa` — Part 1 Doors A/B (OpenCV `K,dist,rvec,tvec` + `calibration_import.py` `angles_from_dm`/`calibration_from_opencv`, `presorted` bypass, `import_calibration.py`) and the example rig acceptance are done. Doors C/D (proPTV v19/20 polynomial grid, checkerboard `extra`), Tier1 standalone `dlt_resection`, `rig.yaml` auto-generation, `eps=None` derivation and zero-`cc` guard remain open. See `archive/2026-09-01-zarr-only-final-cutover-plan.md` for storage.
+>
+> **Update 2026-12-11:** Door C is built for the three package models — proPTV Soloff
+> (19-coefficient files zero-padded, trap counted in the reader), MyPTV Tsai and
+> extended-Zolof, and pyOpenLPT PINHOLE/POLYNOMIAL/PINPLATE (scalar-Snell resampling) —
+> in `calibration_import.py`, exposed as `scripts/import_calibration.py --source
+> {proptv,myptv-tsai,myptv-extzolof,pyopenlpt,points,auto}` with a required `--volume`.
+> Door A also gained a standalone points mode (DLT-seeded, no OpenCV model needed).
+> User-facing pages: `docs/recipes/openptv2-for-{myptv,proptv,pyopenlpt}-users.md`.
+> Still open from the original list: Door D checkerboard, `eps=None` derivation.
 
 **Status:** implementation plan, ready to execute. Supersedes the
 2026-08-29/30 draft of this file (phased-roadmap framing), which is folded in
