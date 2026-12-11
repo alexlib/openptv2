@@ -61,7 +61,8 @@ MAIN_TIPS: dict[str, tuple[str, str]] = {
     "Size_Cross": ("targ_rec.cr_sz", "Size of the crosses that mark detected particles [px]."),
     "Subtr_Mask": ("masking.mask_flag", "Subtract a fixed background image from every frame before detection "
                    "(walls, reflections that never move)."),
-    "Base_Name_Mask": ("masking.mask_base_name", "The background images, with %d for the camera number "
+    "Base_Name_Mask": ("masking.mask_base_name", "The background images, with %d for the camera number 1..n "
+                       "(# for 0..n-1 in older parameter sets), relative to the YAML folder "
                        "(e.g. img/background_%d.tif)."),
     "HighPass": ("ptv.hp_flag", "Remove slow brightness changes (uneven light) before detection. On for most "
                  "images; off if the background is already black."),

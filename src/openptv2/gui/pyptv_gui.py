@@ -41,6 +41,7 @@ from traitsui.api import (
 from traitsui.menu import Action, Menu, MenuBar
 
 from openptv2 import __version__ as openptv_version
+from openptv2.background import apply_backgrounds
 from openptv2.epipolar import epipolar_curve
 from openptv2.roi_mask import apply_roi_mask
 
@@ -772,19 +773,10 @@ class TreeMenuHandler(Handler):
         # masking_params = mainGui.get_parameter('masking')
         masking_params = mainGui.get_parameter("masking") or {}
         if masking_params.get("mask_flag", False):
-            print("Subtracting mask")
-            try:
-                for i, im in enumerate(mainGui.orig_images):
-                    background_name = masking_params["mask_base_name"].replace(
-                        "#", str(i)
-                    )
-                    print(f"Subtracting {background_name}")
-                    background = imread(background_name)
-                    mainGui.orig_images[i] = np.clip(
-                        mainGui.orig_images[i] - background, 0, 255
-                    ).astype(np.uint8)
-            except ValueError as exc:
-                raise ValueError("Failed subtracting mask") from exc
+            print("Subtracting the background images")
+            mainGui.orig_images = apply_backgrounds(
+                mainGui.orig_images, masking_params, mainGui.exp_path
+            )
 
         mainGui.orig_images = [
             apply_roi_mask(im, i) for i, im in enumerate(mainGui.orig_images)

@@ -26,6 +26,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from openptv2.background import background_path
 from openptv2.config.parameter_models import migrate_sequence_selection
 
 STAGES = ("detection", "correspondence", "tracking")
@@ -130,7 +131,7 @@ def stage_keys(params: dict, root: Path, names: dict, sections: dict, first: int
             later[stage][own] = earliest.pop(own)
 
     mask = (params.get("masking") or {}).get("mask_base_name")
-    masks = [root / (mask.replace("%d", str(c + 1))) for c in range(int(params.get("num_cams") or 4))] if mask else []
+    masks = [background_path(mask, c, root) for c in range(int(params.get("num_cams") or 4))] if mask else []
     read = {
         "detection": {"yaml": earliest, "frames": [first, last], "version": __version__,
                       "files": _signature(_images(root, params, first, last) + masks

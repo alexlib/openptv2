@@ -18,6 +18,7 @@ from skimage.color import rgb2gray
 from skimage.util import img_as_ubyte
 
 # Backend imports from openptv2 (dual-engine: optv or algorithms)
+from openptv2.background import apply_backgrounds, subtract_camera_background
 from openptv2.calibration import Calibration
 from openptv2.config.parameter_manager import ParameterManager
 from openptv2.config.parameter_models import default, require
@@ -929,9 +930,9 @@ def _read_gray_uint8(imname: Path) -> np.ndarray:
 def _read_frame_from_native_zarr(pm, ptv_params, apply_negative, num_cams, frame):
     """Try reading one frame's per-camera images from res/images.zarr.
 
-    Returns the image list on success -- NOTE this bypasses the masking step
-    applied to the on-disk path in read_frame_images, matching prior
-    behavior -- or None to fall back to the on-disk file path.
+    Returns the image list on success (the caller subtracts the background;
+    the ROI mask is not applied to these images) or None to fall back to the
+    on-disk file path.
     """
     zarr_img_path = Path("res/images.zarr")
     if not zarr_img_path.exists():
@@ -993,7 +994,7 @@ def read_frame_images(pm, img_base_names, num_cams, frame) -> List[np.ndarray]:
         pm, ptv_params, apply_negative, num_cams, frame
     )
     if zarr_images is not None:
-        return zarr_images
+        return apply_backgrounds(zarr_images, masking_params, getattr(pm, "exp_path", None))
 
     if ptv_params.get("splitter", False):
         imname = _frame_image_name(img_base_names[0], frame)
@@ -1015,16 +1016,7 @@ def read_frame_images(pm, img_base_names, num_cams, frame) -> List[np.ndarray]:
                 img = negative(img)
             images.append(img)
 
-    if masking_params.get("mask_flag", False):
-        for i_cam in range(num_cams):
-            try:
-                background_name = masking_params["mask_base_name"] % (i_cam + 1)
-                background = imread(background_name)
-                images[i_cam] = np.clip(images[i_cam] - background, 0, 255).astype(
-                    np.uint8
-                )
-            except (ValueError, FileNotFoundError, TypeError):
-                print("failed to read the mask")
+    images = apply_backgrounds(images, masking_params, getattr(pm, "exp_path", None))
 
     images = [apply_roi_mask(img, i_cam) for i_cam, img in enumerate(images)]
 
@@ -1444,14 +1436,9 @@ def py_sequence_loop_python(exp) -> None:
                 if pm.get_parameter("ptv").get("negative", False):
                     print("Negative image")
                     img = negative(img)
-                masking_params = pm.get_parameter("masking")
-                if masking_params and masking_params.get("mask_flag", False):
-                    try:
-                        background_name = masking_params["mask_base_name"] % (i_cam + 1)
-                        background = imread(background_name)
-                        img = np.clip(img - background, 0, 255).astype(np.uint8)
-                    except (ValueError, FileNotFoundError):
-                        print("failed to read the mask")
+                img = subtract_camera_background(
+                    img, pm.get_parameter("masking"), i_cam, getattr(pm, "exp_path", None)
+                )
                 img = apply_roi_mask(img, i_cam)
                 high_pass = simple_highpass(
                     img,

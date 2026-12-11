@@ -1,0 +1,229 @@
+# Background creator: remove the static scene before detection (plan)
+
+Status: approved 2026-12-11 as step 1 of the STB-lite plan (`docs/plans/2026-12-11-stb-lite-plan.md` on branch `shake_openptv2`), built on branch
+`feat/background`. Phase 1 done (below); Phases 0, 2-4 not started. Measurements behind it: STB insights §9 and §9.1,
+`bench/background_study.py`, `bench/rig_survey.py` (all on branch `shake_openptv2`, with the STB-lite plan).
+
+## 1. Why
+
+Today openptv2 removes the scene with a high-pass filter: it subtracts a 25 px box average from every image. That
+keeps anything sharper than the box: wires, fittings, stent struts, reflections, edges. The detector then finds
+them as particles. They match with each other or with real particles, and the result is ghosts.
+
+The scene behind the particles barely changes during a run. Taking, at every pixel, the middle value (median)
+over frames spread through the run gives the scene without the particles, because a particle sits on a given
+pixel in only a few frames. Subtracting that image leaves the particles and the camera noise.
+
+What this did when measured:
+
+| case | today (high-pass) | median background subtracted |
+|---|---|---|
+| aorta twin, regular PTV, 1 px band (truth known) | 7.4 % ghosts, 70.6 % of particles found | 0.7 % ghosts, 77.4 % found |
+| aorta twin, false blobs away from particles, per frame | 835 | 21 |
+| Ilmenau cameras 1–4 | blob count 100 % | 55–74 % (the rest were scene) |
+| Ilmenau cameras 5–8 | 7–9 % of blobs larger than 50 px | ~0 % |
+| Ilmenau cameras 5–8, camera agreement (median / p90 px) | 1.9 / 8.2 | 1.4 / 5.4 |
+
+On Ilmenau the scene was steady over 500 frames: the frame brightness varied by ≤ 0.16 %, and the background
+moved by 0.1–0.2 grey levels between the first and second half of the run.
+
+## 2. What exists today, and what is broken in it
+
+There is already a way to subtract one image per camera: `masking.mask_flag` and `masking.mask_base_name`. Nobody
+builds the image for the user, and the subtraction itself has bugs:
+
+1. **Dark pixels wrap around to bright.** Every reader does `np.clip(img - background, 0, 255)` on two `uint8`
+   arrays. The subtraction wraps before the clip, so a pixel 10 grey levels darker than the background becomes 246.
+   Camera noise is darker than the median at about half of all pixels, so today's subtraction turns half the
+   image into bright speckle. Checked: `uint8(10) - uint8(20)` gives `246`. Places:
+   - `src/openptv2/pipeline/ptv.py:1022` (`read_frame_images`, also used by the parallel path);
+   - `src/openptv2/pipeline/ptv.py:1451` (sequence loop);
+   - `src/openptv2/gui/pyptv_gui.py:777`.
+
+   A background saved as 16-bit makes the result `uint16` and wraps the same way.
+2. **Three naming conventions.**
+   - The pipeline replaces `%d` with camera 1..n.
+   - The GUI replaces `#` with camera **0**..n−1.
+   - The run log and preview use `%d` (1..n), resolved against the YAML folder.
+
+   The pipeline reads relative to the working directory, which the batch runners set to the experiment folder
+   (`batch/pyptv_batch.py:249`) but other entry points may not.
+3. **A failed read is silent.** It prints "failed to read the mask" and the run continues without subtraction.
+4. **The native image store skips it.** Frames read from `res/images.zarr` are not subtracted
+   (`_read_frame_from_native_zarr` says so in its docstring).
+5. **The sequence step always high-passes.** Both sequence paths call `simple_highpass` without looking at
+   `ptv.hp_flag` (`ptv.py:255`, `ptv.py:1455`); only the GUI's preprocessing step reads it. This needs checking:
+   with the background removed, the high-pass may no longer be wanted (see §4, question 2).
+
+## 3. Design
+
+### 3.1 What gets built, per camera
+
+The work is done per camera, or per view for a splitter recording, from the same reader the pipeline uses: file →
+8-bit → splitter split → negative. The background is therefore subtracted from exactly the pixels detection sees.
+
+- **Background** (`bg_cam%d.tif`, 8-bit): the per-pixel median over N frames spread evenly through first..last
+  (default N = 50).
+  - Dense seeding: where particles cover a pixel in more than a few percent of frames, the median is pulled up.
+    The tool measures this coverage: the share of frames in which a pixel is above the detection threshold after
+    subtraction.
+  - Where the coverage is high it warns, and it offers a lower percentile instead of the median (`--percentile 20`).
+- **Noise** (`noise_cam%d.tif`, 32-bit float, grey levels): per pixel, the spread of the sampled frames around the
+  background (1.4826 × median absolute deviation), smoothed over 15 px.
+  - Bright parts of the scene are noisier. Ilmenau's leftover speckle sat exactly there.
+- **Report** (`background_report.json`), per camera:
+  - frame brightness flicker (%);
+  - drift (first half vs second half, p50 / p99);
+  - particle coverage (p99);
+  - noise p10 / p50 / p90 against the camera's detection threshold;
+  - a warning line for each check that fails.
+
+  If the drift is larger than the noise, a single background is not enough for that run. The tool says so and
+  does not write the YAML (a moving background is not part of this plan).
+
+### 3.2 How it is used
+
+One function, `subtract_background(img, bg, noise=None, k=0.0, gvthres=0)`, replaces the three copies of the
+subtraction above:
+
+```
+out = clip(int(img) - int(bg) - extra, 0, 255) as uint8
+extra = max(0, k * noise - gvthres)        # only where the noise is above what the threshold already covers
+```
+
+- **The background part fixes bug 1**: signed arithmetic, then clip.
+- **The `extra` part is a local detection threshold.**
+  - Where the noise is low, `extra` is 0 and nothing changes.
+  - Where it is high, the pixel must rise `k` noise levels above the background to be detected.
+
+  Raising the image floor this way, instead of passing a threshold map, leaves the compiled detector
+  (`segmentation.py`, a single `gvthres` per camera) untouched. Inside a 3–5 px spot the noise map is nearly flat,
+  so blob centres shift by a negligible amount. Phase 0 measures that shift.
+- **All readers call it**: `read_frame_images`, the sequence loop, the GUI and the native image store. A missing
+  or wrongly sized background is an error, not a printed line.
+
+### 3.3 YAML
+
+The existing keys are kept, and two are added:
+
+```yaml
+masking:
+  mask_flag: true
+  mask_base_name: background/bg_cam%d.tif      # %d = camera 1..n, resolved against the YAML folder
+  noise_base_name: background/noise_cam%d.tif  # new; "" = no noise map
+  noise_k: 4.0                                 # new; 0 = no local threshold
+```
+
+`#` (camera 0..n−1, the GUI's convention) keeps working for old parameter sets (see §4, question 1).
+
+### 3.4 Tools
+
+- `src/openptv2/background.py`: computation only. It contains `estimate_background`, `subtract_background`,
+  `write_background` and `background_report`, and is tested.
+- A command, `openptv2-background <yaml> [--first --last] [--samples 50] [--percentile 50] [--k 4] [--out background]`.
+  - It writes the images and the report.
+  - With `--set-yaml` it also writes the `masking` keys into the YAML, so the run is reproducible from the YAML.
+- A marimo viewer, `src/openptv2/gui/background_nb.py`.
+  - Camera and frame pickers.
+  - Panels: raw, background, noise map, today (high-pass), subtracted, subtracted with the local threshold.
+  - Each panel shows the detected blobs drawn on it and their count.
+  - Sliders for `k`, the percentile and the number of frames.
+  - A button that writes the files.
+
+## 4. Questions Phase 0 answers by measurement
+
+1. Which `k` (noise levels) gives the best result? Tried values: 0, 3, 4, 5.
+2. **Background with or without the high-pass after it?** The high-pass after subtraction is gentle on small spots
+   but reshapes them (it was ×1.6 of the leftover light in the STB work).
+3. **Median or a lower percentile?** This matters at dense seeding (test_STB, high-ppp twin).
+4. **How many frames?** 20 vs 50 vs 100.
+5. **How far does the local threshold move blob centres?** Measured against truth on the twin.
+
+## 5. Phases
+
+**Phase 0: measure (bench only, no product code).** Extend `bench/background_study.py` with:
+- background + high-pass;
+- the noise map and `k`;
+- the percentile;
+- the frame count;
+- the blob-centre shift (twin, with truth).
+
+Run on:
+
+| case | rig | what it shows |
+|---|---|---|
+| aorta twin | splitter, refraction, truth | ghosts / found with regular PTV |
+| wp2 (CompleteTest-e2e) | splitter, real | track lengths, realism metrics |
+| test_cavity | 4 cameras, opposite views | a clean case must not get worse |
+| Ilmenau 1–4, 5–8 | 4 cameras each, cluttered | blobs, big blobs, matches at a tight band |
+| allCam | 4 cameras, legacy | reproduces legacy; must not get worse |
+| test_STB | synthetic, dense | percentile choice at high seeding |
+
+The YAML is unchanged except for the background. Results go into this plan.
+
+**Phase 1: fix today's subtraction (tests first).**
+- A failing test reproduces the wrap-around.
+- One `subtract_background` replaces the three copies.
+- One naming rule, resolved against the YAML folder.
+- The native image store subtracts too.
+- A failed read is an error.
+- Decide `hp_flag` in the sequence step.
+
+This phase is useful alone: anyone who already supplies a background image gets a correct result.
+
+**Phase 1 done (2026-12-11).** `src/openptv2/background.py` (`background_path`, `read_background`,
+`subtract_background`, `subtract_camera_background`, `apply_backgrounds`) is used by `read_frame_images` (and so the
+parallel workers), the serial sequence loop, the native image store, the GUI's high-pass action, the run log and the
+preview. Tests: `tests/unit/test_background.py`; on the old code 6 of its 7 tests failed (a pixel 10 grey levels
+below the background came out as 246; a 16-bit background gave 255). Behaviour changes: a missing or wrongly sized
+background stops the run; `#` now counts cameras from 0 everywhere (it was GUI-only); relative names are read from
+the YAML folder when the reader knows it (the parallel workers still read from the working directory, which the
+batch runners set to the experiment folder). Not changed: the native image store still skips the ROI mask; the
+sequence step still always high-passes (`hp_flag` is left to Phase 0's measurement, since changing it changes every
+case's results).
+
+**Phase 2: the creator.**
+- `estimate_background`, the noise map, the report, `write_background`, and the command with `--set-yaml`.
+- The two new YAML keys in `parameter_models.py`, the GUI parameter tips and the run log, which already hashes
+  the mask files (`run_log.py:112`) and will hash the noise files too.
+
+**Phase 3: the marimo viewer.**
+
+**Phase 4: whole-run check and documentation.**
+- Detection → matching → tracking on the Phase 0 cases, before vs after, with the realism metrics.
+- A user page `docs/background.md`: when to use the creator, how to read the report, and what to do when the
+  drift check fails.
+
+## 6. Success criteria
+
+- **Twin, regular PTV at the YAML band:** ghosts ≤ 1 % and found ≥ 75 % (measured by hand: 0.7 %, 77.4 %).
+- **Ilmenau, both rigs:**
+  - large blobs (> 50 px) ≤ 1 %;
+  - no fewer four-camera matches at the YAML band than today;
+  - camera agreement not worse.
+- **test_cavity, allCam, wp2:** found particles and median track length within 1 % of today, or better.
+- **The local threshold** moves blob centres by < 0.05 px median on the twin.
+- **Tests:**
+  - the wrap-around test passes;
+  - pytest, mypy and ruff stay clean;
+  - the pure-Python fallback run passes, as for any change touching `algorithms/` (Phase 1 should not need to
+    touch it).
+
+## 7. Not in this plan
+
+- A background that moves over the run (running median). The report detects that case; it gets built when a
+  real case needs it.
+- A spatially varying spot model, or calibrating on the particles. Those are in
+  the STB-lite plan and
+  the rig and calibration plan (both on branch `shake_openptv2`). The background is their prerequisite
+  (STB-lite plan, §4).
+- Keeping more than 8 bits. Measured: no gain on cameras 5–8, +5–17 % faint blobs on cameras 1–4. Revisit only
+  if faint particles turn out to be missing.
+
+## 8. Decisions for the user
+
+1. **Keep `#` (0-based) for old GUI parameter sets?** Recommended: yes, read both; write only `%d`.
+2. **Where to build.** The background is independent of Shake-The-Box. Recommended: its own branch from `main`
+   (`feat/background`), in a separate worktree, so it can be merged alone. The plan document stays here as well.
+3. **Default `k`.** Recommended: decide from Phase 0; until then `noise_k: 0` (off), so a plain background
+   behaves exactly as described in §3.2 with no local threshold.

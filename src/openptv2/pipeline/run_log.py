@@ -114,13 +114,9 @@ def _mask_files(params: dict, folder: Path, num_cams: int) -> list[Path]:
     base = masking.get("mask_base_name") or ""
     if not masking.get("mask_flag") or not base:
         return []
-    out = []
-    for i_cam in range(num_cams):
-        try:
-            out.append(_resolve(base % (i_cam + 1), folder))
-        except (TypeError, ValueError):
-            out.append(_resolve(base, folder))
-    return out
+    from openptv2.background import background_path
+
+    return [background_path(base, i_cam, folder) for i_cam in range(num_cams)]
 
 
 def _image_count(pattern: str, folder: Path, frames: tuple[int, int] | None) -> int:

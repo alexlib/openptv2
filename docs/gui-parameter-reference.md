@@ -52,7 +52,7 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Tolerable discont. (grey) | `targ_rec.disco` | How much the brightness may rise again inside one blob before it is split into two particles. Smaller: touching particles are split; larger: they stay one blob. |
 | Size of crosses (px) | `targ_rec.cr_sz` | Size of the crosses that mark detected particles [px]. |
 | Subtract mask | `masking.mask_flag` | Subtract a fixed background image from every frame before detection (walls, reflections that never move). |
-| Base name for the mask | `masking.mask_base_name` | The background images, with %d for the camera number (e.g. img/background_%d.tif). |
+| Base name for the mask | `masking.mask_base_name` | The background images, with %d for the camera number 1..n (# for 0..n-1 in older parameter sets), relative to the YAML folder (e.g. img/background_%d.tif). |
 | High pass filter | `ptv.hp_flag` | Remove slow brightness changes (uneven light) before detection. On for most images; off if the background is already black. |
 | High pass filter size (px) | `ptv.highpass_size` | Side [px] of the box whose mean is subtracted by the high-pass filter. A few times the particle diameter: smaller removes the particles' own light, larger leaves uneven background. Default 25. |
 | Negative images? | `ptv.negative` | The particles are dark on a bright background: invert the images first. |
