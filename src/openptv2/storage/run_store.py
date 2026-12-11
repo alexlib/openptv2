@@ -51,7 +51,9 @@ def _require_group(parent: Any, name: str) -> Any:
             return parent.create_group(name)
         except Exception:
             if attempt == 24:
-                return parent[name]
+                # Last resort read, itself retried: a bare parent[name] here
+                # can still hit the sibling worker mid-replace of zarr.json.
+                return _retry(lambda: parent[name])
             time.sleep(min(0.02 * (attempt + 1), 0.3))
 
 
@@ -401,22 +403,31 @@ class RunStore:
         self._pending_links: Optional[dict[str, dict[int, dict[str, np.ndarray]]]] = None
         self._bs: dict[str, BlockSet] = {}  # linkage name -> blocks ('' = quality)
         self.root: Any
-        try:
-            self.root = zarr.open_group(str(self.store_path), mode=cast(Any, mode))
-        except Exception as exc:
+        if mode in ("a", "w", "r+"):
             # Two parallel worker processes racing to create the same store
-            # in mode="a"/"w" both see it absent and both try to create the
-            # root group: the loser gets "a group exists ... at path ''",
-            # not a real failure -- the store is there, just re-open it.
-            if mode in ("a", "w", "r+"):
+            # both see it absent and both try to create the root group: the
+            # loser gets "a group exists" or a Windows PermissionError on
+            # meta/zarr.json while the winner's metadata is mid-replace —
+            # not real failures, the store is being created, just re-open
+            # it (retrying the whole open, reads included).
+            for attempt in range(25):
                 try:
-                    self.root = zarr.open_group(str(self.store_path), mode="r+")
-                except Exception:
-                    raise RunStoreError(
-                        f"Failed to open run store at {self.store_path!s} "
-                        f"(mode={mode!r}): {exc}"
-                    ) from exc
-            else:
+                    try:
+                        self.root = zarr.open_group(str(self.store_path), mode=cast(Any, mode))
+                    except Exception:
+                        self.root = zarr.open_group(str(self.store_path), mode="r+")
+                    break
+                except Exception as exc:
+                    if attempt == 24:
+                        raise RunStoreError(
+                            f"Failed to open run store at {self.store_path!s} "
+                            f"(mode={mode!r}): {exc}"
+                        ) from exc
+                    time.sleep(min(0.02 * (attempt + 1), 0.3))
+        else:
+            try:
+                self.root = zarr.open_group(str(self.store_path), mode=cast(Any, mode))
+            except Exception as exc:
                 raise RunStoreError(
                     f"Failed to open run store at {self.store_path!s} (mode={mode!r}): {exc}"
                 ) from exc
@@ -424,33 +435,30 @@ class RunStore:
         if mode in ("w", "w-", "a", "r+"):
             for name in self._GROUPS:
                 _require_group(self.root, name)
-            meta = self.root["meta"]
-            if "schema_version" not in meta.attrs:
+
+            def _init_meta() -> None:
                 # Two parallel workers can both see the attrs as unset and
                 # race the same rename-into-place zarr.json write; on
                 # Windows that raises WinError 5 (not POSIX-atomic here).
-                # The attrs are idempotent, so retry-and-ignore is correct.
-                for attempt in range(25):
-                    try:
-                        meta.attrs["schema_version"] = 1
-                        meta.attrs["sealed"] = False
-                        meta.attrs["source_hash"] = None
-                        meta.attrs["raw_units"] = (
-                            "mm"  # matches legacy ASCII (rt_is/ptv_is)
-                        )
-                        meta.attrs["trajectories_units"] = "m"  # matches flowtracks
-                        # Calibration space anchor: ori files and the sensor
-                        # pixel size are typed in millimetres, time in frames.
-                        meta.attrs["length_unit"] = "mm"
-                        meta.attrs["time_unit"] = "frame"
-                        for _gname, _u in _GROUP_UNITS.items():
-                            if _gname in self.root:
-                                self.root[_gname].attrs.update(_u)
-                        break
-                    except Exception:
-                        if attempt == 24:
-                            raise
-                        time.sleep(min(0.02 * (attempt + 1), 0.3))
+                # The attrs are idempotent, and the schema check re-reads
+                # inside the retry, so retry-and-ignore is correct.
+                meta = self.root["meta"]
+                if "schema_version" in meta.attrs:
+                    return
+                meta.attrs["schema_version"] = 1
+                meta.attrs["sealed"] = False
+                meta.attrs["source_hash"] = None
+                meta.attrs["raw_units"] = "mm"  # matches legacy ASCII (rt_is/ptv_is)
+                meta.attrs["trajectories_units"] = "m"  # matches flowtracks
+                # Calibration space anchor: ori files and the sensor
+                # pixel size are typed in millimetres, time in frames.
+                meta.attrs["length_unit"] = "mm"
+                meta.attrs["time_unit"] = "frame"
+                for _gname, _u in _GROUP_UNITS.items():
+                    if _gname in self.root:
+                        self.root[_gname].attrs.update(_u)
+
+            _retry(_init_meta)
 
         self._wrap_public_methods_with_lock()
 
@@ -512,10 +520,13 @@ class RunStore:
         hottest path racing on meta/zarr.json -- retry like
         :func:`_require_group`, not just the one-time init write.
         """
-        meta = self.root["meta"]
-        if not meta.attrs.get("sealed"):
-            return
-        _retry(lambda: meta.attrs.__setitem__("sealed", False))
+        def _unseal() -> None:
+            meta = self.root["meta"]
+            if not meta.attrs.get("sealed"):
+                return
+            meta.attrs["sealed"] = False
+
+        _retry(_unseal)
 
     # -- targets ----------------------------------------------------------
 
@@ -587,9 +598,8 @@ class RunStore:
         """Append one plugin run's record (plugin, version, parameters, ...) to
         ``meta.attrs["plugin_runs"]``. It describes the data, it doesn't change
         it, so the store's seal is left as it is."""
-        meta = _require_group(self.root, "meta")
-
         def append() -> None:
+            meta = _require_group(self.root, "meta")
             runs = list(meta.attrs.get("plugin_runs", []))  # read again on a retry: another worker may have written
             runs.append(dict(record))
             meta.attrs["plugin_runs"] = runs

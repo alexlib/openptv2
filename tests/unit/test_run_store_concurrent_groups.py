@@ -87,6 +87,30 @@ def test_the_meta_writes_survive_a_transient_permission_error(tmp_path, monkeypa
     assert failures["left"] == 0  # both failures were hit and retried
 
 
+def test_open_retries_through_transient_permission_error(tmp_path, monkeypatch):
+    """Two workers creating the same store at once: the loser's open hits a
+    mid-replace zarr.json (PermissionError, Windows). Opening must retry,
+    not fail the chunk — forced here on the first two open attempts."""
+    import time
+
+    import openptv2.storage.run_store as rs
+
+    real_open = rs.zarr.open_group
+    calls = {"n": 0}
+
+    def flaky(*a, **kw):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(13, "Permission denied", "run.zarr\\meta\\zarr.json")
+        return real_open(*a, **kw)
+
+    monkeypatch.setattr(rs.zarr, "open_group", flaky)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+    store = rs.RunStore(tmp_path / "run.zarr", mode="a")
+    assert calls["n"] >= 3  # two failures hit and retried, third succeeded
+    assert store.meta.get("schema_version") == 1
+
+
 def test_put_array_survives_transient_permission_error_on_create(tmp_path, monkeypatch):
     """Array creation rewrites the parent group's zarr.json, so two workers
     creating arrays in the same group raced there (CI windows/py3.11:
