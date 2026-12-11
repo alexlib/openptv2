@@ -52,6 +52,16 @@ def test_a_known_miscalibration_is_corrected(rig):
     assert res.rms_after_px < res.rms_before_px
 
 
+def test_hold_cam_exterior_is_not_moved(rig):
+    """The held camera anchors the gauge: its exterior must come back bit-identical."""
+    cpar, _vpar, cals, _pts, px = rig
+    bad = _perturbed(cals)
+    before = (bad[2].get_pos().copy(), bad[2].get_angles().copy())
+    res = joint_self_calibrate(px[:50], np.zeros((50, 3)) + 1.0, bad, cpar, hold_cam=2, max_nfev=3)
+    assert np.array_equal(res.cals[2].get_pos(), before[0])
+    assert np.array_equal(res.cals[2].get_angles(), before[1])
+
+
 def test_inputs_are_not_modified(rig):
     cpar, _vpar, cals, _pts, px = rig
     bad = _perturbed(cals)

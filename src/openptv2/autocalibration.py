@@ -52,6 +52,7 @@ from openptv2.algorithms.orientation import (
 from openptv2.algorithms.parameters import ControlPar, MmNp
 from openptv2.algorithms.sortgrid import read_calblock, sortgrid
 from openptv2.algorithms.trafo import metric_to_pixel
+from openptv2.bundle import observation_sparsity, run_bundle
 from openptv2.config.parameter_models import DEFAULT_SORTGRID_RADIUS, default, require
 
 # Distortion flag-sets tried per camera; lowest reprojection RMS wins.
@@ -767,8 +768,6 @@ def joint_plate_bundle_adjust(
     {rcm_before, rcm_after, n_points, n_cams, cost_before, cost_after, success}.
     Returns (results, {...'skipped': reason}) unchanged when < 2 valid cams or
     < 4 common points (too few to constrain the joint fit)."""
-    from scipy.optimize import least_squares
-
     from openptv2.algorithms.trafo import pixel_to_metric
     from openptv2.imgcoord import image_coordinates
 
@@ -857,49 +856,49 @@ def joint_plate_bundle_adjust(
             res.append((sqrt_w * (pts - nominal_arr)).ravel())
             return np.nan_to_num(np.concatenate(res), nan=1e6, posinf=1e6, neginf=-1e6)
 
-        # Jacobian sparsity: each observation depends only on its own camera
-        # (exterior + active distortion groups) and its own point; each anchor
-        # residual only on its own point. Without this, finite differences
-        # probe every parameter for every residual (dense cost grows with the
-        # square of the problem size). Same maths, same optimum — the solver
-        # just stops evaluating combinations that cannot interact.
-        from scipy.sparse import lil_matrix
-
-        n_obs = int(sum(len(cam_obs[cam][0]) for cam in valid_cams))
-        jac_sp = lil_matrix((2 * n_obs + 3 * n_pts, len(x0)), dtype=int)
+        # Jacobian sparsity via the shared builder: each observation depends
+        # only on its own camera (exterior + active distortion groups) and
+        # its own point; each anchor residual only on its own point.
         dist_cols: dict[tuple[int, int], list[int]] = {}
         _off = n_cam_params
         for _gi, (_name, _getter, _setter, _n) in enumerate(active_groups):
             for _ci in range(len(valid_cams)):
                 dist_cols[(_gi, _ci)] = list(range(_off, _off + _n))
                 _off += _n
-        _row = 0
-        for _ci, cam in enumerate(valid_cams):
-            _cols_base = list(range(_ci * 6, _ci * 6 + 6)) + [
-                c
-                for _gi in range(len(active_groups))
-                for c in dist_cols[(_gi, _ci)]
-            ]
-            for _p in cam_obs[cam][0]:
-                _cols = _cols_base + list(range(pts_off + 3 * int(_p), pts_off + 3 * int(_p) + 3))
-                for _c in _cols:
-                    jac_sp[_row, _c] = 1
-                    jac_sp[_row + 1, _c] = 1
-                _row += 2
-        for _p in range(n_pts):
-            for _ax in range(3):
-                jac_sp[2 * n_obs + 3 * _p + _ax, pts_off + 3 * _p + _ax] = 1
+        _cam_cols = [
+            list(range(_ci * 6, _ci * 6 + 6))
+            + [c for _gi in range(len(active_groups)) for c in dist_cols[(_gi, _ci)]]
+            for _ci in range(len(valid_cams))
+        ]
+        _obs_cam = np.concatenate(
+            [np.full(len(cam_obs[cam][0]), ci, int) for ci, cam in enumerate(valid_cams)]
+        ) if valid_cams else np.zeros(0, int)
+        _obs_pt = (
+            np.concatenate([cam_obs[cam][0] for cam in valid_cams])
+            if valid_cams
+            else np.zeros(0, int)
+        )
+        jac_sp = observation_sparsity(
+            _obs_cam,
+            _obs_pt,
+            _cam_cols,
+            pt_offset=pts_off,
+            pt_width=3,
+            extra_rows=[
+                [pts_off + 3 * _p + _ax] for _p in range(n_pts) for _ax in range(3)
+            ],
+            n_params=len(x0),
+        )
 
-        try:
-            sol = least_squares(
-                _resid,
-                x0,
-                jac_sparsity=jac_sp.tocsr(),
-                max_nfev=max_nfev,
-                method="trf",
-                verbose=2 if verbose else 0,
-            )
-        except (ValueError, RuntimeError, np.linalg.LinAlgError):
+        sol = run_bundle(
+            _resid,
+            x0,
+            jac_sp,
+            max_nfev=max_nfev,
+            verbose=2 if verbose else 0,
+            catch_errors=True,
+        )
+        if sol is None:
             return None
         _resid(sol.x)  # leave cals set to the solution
 
@@ -1503,9 +1502,6 @@ def tracer_self_calibrate(
     """
     import copy
 
-    from scipy import sparse
-    from scipy.optimize import least_squares
-
     from openptv2.algorithms.trafo import pixel_to_metric
     from openptv2.imgcoord import image_coordinates
 
@@ -1685,40 +1681,50 @@ def tracer_self_calibrate(
                 neginf=-1e6,
             )
 
-        n_obs_res = 2 * sum(len(cam_rows[c]) for c in range(n_cams))
-        n_reg_res = (3 * n_pts if reg_weight > 0 else 0) + (
-            n_cam_params if cam_reg_weight > 0 else 0
-        )
-        jac = sparse.lil_matrix((n_obs_res + n_reg_res, x0.size), dtype=np.int8)
-        r = 0
-        for cam in range(n_cams):
-            ci = free_cams.index(cam) if cam in free_cams else -1
-            for row in cam_rows[cam]:
-                for k in range(2):
-                    if ci >= 0:
-                        jac[r + k, ci * 6 : ci * 6 + 6] = 1
-                    jac[r + k, n_cam_params + 3 * row : n_cam_params + 3 * row + 3] = 1
-                r += 2
-        off_r = n_obs_res
-        if reg_weight > 0:
-            for k in range(3 * n_pts):
-                jac[off_r + k, n_cam_params + k] = 1
-            off_r += 3 * n_pts
-        if cam_reg_weight > 0:
-            for k in range(n_cam_params):
-                jac[off_r + k, k] = 1
-        try:
-            sol = least_squares(
-                _resid,
-                x0,
-                max_nfev=max_nfev,
-                method="trf",
-                loss="soft_l1",
-                f_scale=0.002,
-                jac_sparsity=jac.tocsr(),
-                verbose=2 if verbose else 0,
+        _free_index = {cam: ci for ci, cam in enumerate(free_cams)}
+        _cam_cols = [
+            list(range(_free_index[cam] * 6, _free_index[cam] * 6 + 6))
+            if cam in _free_index
+            else []
+            for cam in range(n_cams)
+        ]
+        _obs_cam = (
+            np.concatenate(
+                [np.full(len(cam_rows[c]), c, int) for c in range(n_cams)]
             )
-        except (ValueError, RuntimeError, np.linalg.LinAlgError):
+            if n_cams
+            else np.zeros(0, int)
+        )
+        _obs_pt = (
+            np.concatenate([cam_rows[c] for c in range(n_cams)])
+            if n_cams
+            else np.zeros(0, int)
+        )
+        _extra: list[list[int]] = []
+        if reg_weight > 0:
+            _extra += [[n_cam_params + k] for k in range(3 * n_pts)]
+        if cam_reg_weight > 0:
+            _extra += [[k] for k in range(n_cam_params)]
+        jac = observation_sparsity(
+            _obs_cam,
+            _obs_pt,
+            _cam_cols,
+            pt_offset=n_cam_params,
+            pt_width=3,
+            extra_rows=_extra,
+            n_params=x0.size,
+        )
+        sol = run_bundle(
+            _resid,
+            x0,
+            jac,
+            max_nfev=max_nfev,
+            loss="soft_l1",
+            f_scale=0.002,
+            verbose=2 if verbose else 0,
+            catch_errors=True,
+        )
+        if sol is None:
             return None
         _resid(sol.x)
         return cur, bool(sol.success)
