@@ -32,7 +32,7 @@ pattern is exactly the place such bugs hide, which is why
 
 from __future__ import annotations
 
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Sequence
 
 import numpy as np
 from scipy.optimize import least_squares
@@ -45,7 +45,7 @@ def observation_sparsity(
     *,
     pt_offset: int,
     pt_width: int = 3,
-    extra_rows: Sequence[Iterable[int]] = (),
+    extra_rows: Sequence[Any] = (),
     n_params: int,
 ) -> Any:
     """Jacobian sparsity for observation residuals plus extra rows.
