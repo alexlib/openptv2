@@ -1088,16 +1088,16 @@ def read_pycalib_calib(path: str | Path) -> dict[str, Any]:
         raise FileNotFoundError(f"pycalib calibration file not found: {p}")
     name = p.name.lower()
     if name.endswith(".gz"):
-        opener = gzip.open
+        with gzip.open(p, "rt", encoding="utf-8") as fh:
+            text = fh.read()
         stem = name[: -len(".gz")]
     elif name.endswith(".bz2"):
-        opener = bz2.open
+        with bz2.open(p, "rt", encoding="utf-8") as fh:
+            text = fh.read()
         stem = name[: -len(".bz2")]
     else:
-        opener = open  # noqa: SIM115 - read-only local file, closed below
+        text = p.read_text(encoding="utf-8")
         stem = name
-    with opener(p, "rt", encoding="utf-8") as fh:
-        text = fh.read()
     if stem.endswith((".yaml", ".yml")):
         import yaml
 

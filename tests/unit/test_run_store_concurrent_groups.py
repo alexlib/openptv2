@@ -85,3 +85,34 @@ def test_the_meta_writes_survive_a_transient_permission_error(tmp_path, monkeypa
     else:
         assert store.clear_tracking_results()
     assert failures["left"] == 0  # both failures were hit and retried
+
+
+def test_put_array_survives_transient_permission_error_on_create(tmp_path, monkeypatch):
+    """Array creation rewrites the parent group's zarr.json, so two workers
+    creating arrays in the same group raced there (CI windows/py3.11:
+    "Failed to write targets ... Permission denied: targets\\cam_3\\zarr.json").
+    The create must retry like the meta writes do."""
+    import time
+
+    from openptv2.storage.run_store import _put_array
+
+    class _FakeGroup:
+        def __init__(self):
+            self.calls = 0
+            self.created = None
+
+        def __getitem__(self, name):
+            raise KeyError(name)
+
+        def create_array(self, name, data=None, overwrite=False):
+            self.calls += 1
+            if self.calls <= 2:
+                raise PermissionError(13, "Permission denied", "cam_3\\zarr.json")
+            self.created = (name, np.array(data, copy=True))
+
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+    group = _FakeGroup()
+    data = np.arange(6, dtype=np.float64).reshape(2, 3)
+    _put_array(group, "frame_010000", data)
+    assert group.calls == 3  # two failures hit and retried, third succeeded
+    assert np.array_equal(group.created[1], data)
