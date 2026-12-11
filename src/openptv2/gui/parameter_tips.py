@@ -59,6 +59,10 @@ MAIN_TIPS: dict[str, tuple[str, str]] = {
     "Tol_Disc": ("targ_rec.disco", "How much the brightness may rise again inside one blob before it is split "
                  "into two particles. Smaller: touching particles are split; larger: they stay one blob."),
     "Size_Cross": ("targ_rec.cr_sz", "Size of the crosses that mark detected particles [px]."),
+    "Median_Background": ("masking.median_background", "Remove the scene that does not move (walls, wires, "
+                          "reflections): per pixel, the median of 60 frames spread through the whole recording is "
+                          "subtracted before detection, and the high-pass is skipped. Built automatically into "
+                          "background/, also for a short test run (the recording needs at least 20 frames)."),
     "Subtr_Mask": ("masking.mask_flag", "Subtract a fixed background image from every frame before detection "
                    "(walls, reflections that never move)."),
     "Base_Name_Mask": ("masking.mask_base_name", "The background images, with %d for the camera number 1..n "
@@ -266,7 +270,7 @@ MAIN_TABS: dict[str, tuple[str, ...]] = {
     "Refractive Indices": ("Refr_Air", "Refr_Glass", "Refr_Water", "Thick_Glass"),
     "Particle recognition": ("Gray_Tresh_1", "Gray_Tresh_2", "Gray_Tresh_3", "Gray_Tresh_4", "Min_Npix", "Max_Npix",
                              "Min_Npix_x", "Max_Npix_x", "Min_Npix_y", "Max_Npix_y", "Sum_Grey", "Tol_Disc",
-                             "Size_Cross", "Subtr_Mask", "Base_Name_Mask", "HighPass", "HighPass_Size",
+                             "Size_Cross", "Median_Background", "Subtr_Mask", "Base_Name_Mask", "HighPass", "HighPass_Size",
                              "Negative"),
     "Sequence": ("Seq_First", "Seq_Last", "Basename_1_Seq", "Basename_2_Seq", "Basename_3_Seq", "Basename_4_Seq",
                  "Parallel_Preprocess", "Num_Workers", "Result_Store"),

@@ -51,6 +51,7 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Sum of grey (0-255 sum) | `targ_rec.sumg_min` | Smallest total brightness of a particle (sum of its grey values): drops faint noise blobs. |
 | Tolerable discont. (grey) | `targ_rec.disco` | How much the brightness may rise again inside one blob before it is split into two particles. Smaller: touching particles are split; larger: they stay one blob. |
 | Size of crosses (px) | `targ_rec.cr_sz` | Size of the crosses that mark detected particles [px]. |
+| Median background | `masking.median_background` | Remove the scene that does not move (walls, wires, reflections): per pixel, the median of 60 frames spread through the whole recording is subtracted before detection, and the high-pass is skipped. Built automatically into background/, also for a short test run (the recording needs at least 20 frames). |
 | Subtract mask | `masking.mask_flag` | Subtract a fixed background image from every frame before detection (walls, reflections that never move). |
 | Base name for the mask | `masking.mask_base_name` | The background images, with %d for the camera number 1..n (# for 0..n-1 in older parameter sets), relative to the YAML folder (e.g. img/background_%d.tif). |
 | High pass filter | `ptv.hp_flag` | Remove slow brightness changes (uneven light) before detection. On for most images; off if the background is already black. |

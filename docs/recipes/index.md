@@ -10,6 +10,7 @@ steps instead of repeating them. Recipes are named for the situation, not for th
 | cameras on both sides of a water cell | to track through two windows | [Cameras on both sides of a water cell](water-cell-two-sides.md) |
 | a calibration you are not sure about | to know whether it is good enough | [Course page 8: is the calibration good?](../course/08-calibration.md) |
 | tracks that break when the camera set changes | to find out if the cameras are the cause, and repair it | [Tracks break when the set of cameras changes](camera-set-changes.md) |
+| walls, wires or reflections detected as particles | only the particles detected | [Median background](background.md) |
 | dense seeding, merged blobs | more tracks | [Dense seeding](dense-seeding.md) |
 | noisy velocities or jumps in the tracks | fewer wrong links, at 2 to 3 times the tracking time | [Spatial consensus](accuracy-spatial-consensus.md) |
 | many runs sharing one calibration, or a server | to process in batch | [Many runs and servers](many-runs-and-servers.md) |

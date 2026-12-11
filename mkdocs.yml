@@ -82,6 +82,7 @@ nav:
     - What to do in your situation: recipes/index.md
     - Tracks break when the set of cameras changes: recipes/camera-set-changes.md
     - Cameras on both sides of a water cell: recipes/water-cell-two-sides.md
+    - Walls, wires, reflections detected as particles: recipes/background.md
     - Dense seeding, merged blobs: recipes/dense-seeding.md
     - Noisy velocities, jumps in the tracks (costs time): recipes/accuracy-spatial-consensus.md
     - Many runs with one calibration, and servers: recipes/many-runs-and-servers.md

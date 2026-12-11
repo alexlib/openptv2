@@ -1,7 +1,7 @@
 # Background creator: remove the static scene before detection (plan)
 
 Status: approved 2026-12-11 as step 1 of the STB-lite plan (`docs/plans/2026-12-11-stb-lite-plan.md` on branch `shake_openptv2`), built on branch
-`feat/background`. Phase 1 done (below); Phases 0, 2-4 not started. Measurements behind it: STB insights §9 and §9.1,
+`feat/background`. Phases 0-3 done and the twin checked end to end (§10); Phase 4 (the other real cases end to end) open. Measurements behind it: STB insights §9 and §9.1,
 `bench/background_study.py`, `bench/rig_survey.py` (all on branch `shake_openptv2`, with the STB-lite plan).
 
 ## 1. Why
@@ -283,3 +283,33 @@ Cython output from it), an example that writes residual and mask TIFFs, and a ma
 So: #78's median is what gets implemented (the 20th percentile, measured slightly better on long runs, stays an
 option), built from the pipeline's own reader (8-bit, splitter, negative), written as one image per camera for the
 existing `masking` settings, with the high-pass skipped when a background is subtracted.
+
+## 10. Built (2026-12-11), following issue #78 and the decisions above
+
+Decisions (user, 2026-12-11): build #78's median on `feat/background` in Cython (nogil), with a GUI checkbox and a
+YAML setting; skip the high-pass whenever a background is subtracted; refuse fewer than 20 frames unless overridden;
+build from the whole recording, not the run's `first..last` (a short test run must work and must not rebuild it).
+
+- `src/openptv2/algorithms/background_kernels.py` (compiled, nogil): `stack_rank` (per-pixel rank of a frame stack by
+  counting the 256 grey levels, 0.47 s for 60 frames of 2560x2048 against ~3 s for `np.median`) and `subtract_clip`.
+- `src/openptv2/background.py`: `recording_frames` (the frames on disk for every camera), `build_backgrounds`,
+  `write_backgrounds` (atomic), `background_is_current` / `ensure_background` (rebuilt when `background.json` no
+  longer matches), `subtract_camera_background`, `background_active`, and the command `openptv2-background`.
+- YAML `masking.median_background` (GUI: Main parameters, "Median background"), `background_frames` (60),
+  `background_percentile` (50), `background_allow_few_frames` (false). Written to `background/bg_cam%d.tif`.
+- The pipeline (`detect_frames`, the parallel workers, the older python sequence loop, the parallel batch runner
+  before its chunks, the GUI's high-pass action) builds it when needed and skips the high-pass via
+  `ptv.detection_image`.
+- Viewer `src/openptv2/gui/background_nb.py`; recipe `docs/recipes/background.md`.
+- Not taken from #78: the 3x3 opening (deletes 51–97 % of tracers), the global noise threshold, residual/mask TIFFs
+  per frame, a new YAML section, the 65520 saturation constant (§9).
+
+**End to end on the aorta twin** (400 frames, `openptv2-batch --mode both`, scored against truth):
+
+| | today | `median_background: true` |
+|---|---|---|
+| ghosts | 7.5 % | **1.2 %** |
+| particles found | 69.5 % | **75.9 %** |
+| clean tracks | 94.8 % | 97.1 % |
+| points per frame on clean tracks of 10+ frames | 905 | **993** |
+| run time (sequence + tracking) | 38 s | 38 s (background included) |
