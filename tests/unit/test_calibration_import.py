@@ -7,17 +7,22 @@ from scipy.spatial.transform import Rotation
 from openptv2.algorithms.calibration import Calibration
 from openptv2.calibration_import import (
     calibration_from_opencv,
+    calibration_from_pycalib,
     myptv_extended_zolof_project,
     myptv_tsai_project,
     opencv_from_calibration,
     points_from_myptv_tsai,
     points_from_proptv_soloff,
+    points_from_pycalib_calib,
     points_from_pyopenlpt,
+    pycalib_camera_dicts,
+    pycalib_project,
     pyopenlpt_project,
     read_myptv_extended_zolof,
     read_myptv_tsai,
     read_opencv_flat15,
     read_proptv_soloff,
+    read_pycalib_calib,
     read_pyopenlpt_camera,
     similarity_from_correspondences,
     soloff_project,
@@ -667,4 +672,202 @@ def test_cli_finders_use_one_indexing_scheme_per_directory(tmp_path):
         (d / f"markers_c{n}.txt").write_text("512 512 0 0 0\n")
     with pytest.raises(FileNotFoundError, match="no points file"):
         mod._find_points_files(d, 4)
+# ---------------------------------------------------------------------------
+# pycalib door (save_calib YAML/JSON)
+# ---------------------------------------------------------------------------
+
+
+def _pycalib_dict(K, d, R, t):
+    return {
+        "K": np.asarray(K, float).tolist(),
+        "d": np.asarray(d, float).tolist(),
+        "R": np.asarray(R, float).tolist(),
+        "t": np.asarray(t, float).reshape(-1, 3, 1).tolist()
+        if np.asarray(R).ndim == 3
+        else np.asarray(t, float).tolist(),
+    }
+
+
+@pytest.mark.unit
+def test_read_pycalib_batched_json_yaml_and_gz(tmp_path):
+    import gzip
+    import json
+
+    K = np.array([[600.0, 0, 320], [0, 600.0, 240], [0, 0, 1]])
+    R = np.eye(3)
+    d = np.zeros(8)
+    data = {
+        "K": [K.tolist(), K.tolist()],
+        "d": [d.tolist(), d.tolist()],
+        "R": [R.tolist(), R.tolist()],
+        "t": [[[0.0], [0.0], [500.0]], [[1.0], [2.0], [500.0]]],
+        "reproj": 0.5,
+    }
+    fj = tmp_path / "ba.json"
+    fj.write_text(json.dumps(data))
+    parsed = read_pycalib_calib(fj)
+    assert parsed["n_cameras"] == 2
+    assert parsed["K"].shape == (2, 3, 3)
+    assert parsed["d"].shape == (2, 8)
+    assert parsed["t"].shape == (2, 3, 1)
+    assert parsed["reproj"] == 0.5
+
+    fz = tmp_path / "ba.json.gz"
+    with gzip.open(fz, "wt") as fh:
+        fh.write(json.dumps(data))
+    assert read_pycalib_calib(fz)["n_cameras"] == 2
+
+    fy = tmp_path / "cam1.yaml"
+    fy.write_text(
+        "K:\n- [600.0, 0.0, 320.0]\n- [0.0, 600.0, 240.0]\n- [0.0, 0.0, 1.0]\n"
+        "R:\n- [1.0, 0.0, 0.0]\n- [0.0, 1.0, 0.0]\n- [0.0, 0.0, 1.0]\n"
+        "t: [0.0, 0.0, 500.0]\n"
+    )
+    parsed_y = read_pycalib_calib(fy)
+    assert parsed_y["n_cameras"] == 1
+    assert parsed_y["d"].shape == (1, 8)  # absent d -> zeros
+
+
+@pytest.mark.unit
+def test_read_pycalib_intrinsics_only_and_broadcast(tmp_path):
+    import json
+
+    K = np.eye(3)
+    f = tmp_path / "in.json"
+    f.write_text(json.dumps({"K": [K.tolist()], "d": [np.zeros(8).tolist()]}))
+    parsed = read_pycalib_calib(f)
+    assert parsed["R"] is None
+    with pytest.raises(ValueError, match="no R/t"):
+        pycalib_camera_dicts(parsed)
+
+    fb = tmp_path / "moving.json"
+    fb.write_text(json.dumps({
+        "K": [K.tolist()], "d": [np.zeros(8).tolist()],
+        "R": [np.eye(3).tolist()] * 3,
+        "t": [[[0.0], [0.0], [1.0]]] * 3,
+    }))
+    parsed_b = read_pycalib_calib(fb)
+    assert parsed_b["n_cameras"] == 3  # shared K broadcast over 3 poses
+    assert parsed_b["K"].shape == (3, 3, 3)
+
+
+@pytest.mark.unit
+def test_pycalib_project_matches_opencv():
+    cv2 = pytest.importorskip("cv2")
+    rng = np.random.default_rng(0)
+    rvec = np.array([0.2, -0.3, 0.1])
+    R = cv2.Rodrigues(rvec)[0]
+    t = np.array([[0.5], [-0.2], [3.0]])
+    K = np.array([[600.0, 0, 320], [0, 590.0, 240], [0, 0, 1]])
+    # rational 8-coeff with nonzero tangential terms: guards the formula
+    dist = np.array([0.1, -0.02, 0.001, -0.002, 0.01, 0.001, 0.0005, 0.0])
+    X = rng.normal(scale=0.5, size=(200, 3))
+    X[:, 2] = np.abs(X[:, 2]) + 0.5
+    uv_cv, _ = cv2.projectPoints(X, rvec, t, K, dist)
+    cam = {"K": K, "d": dist, "R": R, "t": t}
+    uv = pycalib_project(X, cam)
+    np.testing.assert_allclose(uv, uv_cv.reshape(-1, 2), atol=1e-8)
+
+
+@pytest.mark.unit
+def test_pycalib_conversion_roundtrip(tmp_path):
+    from openptv2.calibration_seed import seed_from_lookat
+
+    truth = seed_from_lookat(
+        position=np.array([80.0, 30.0, -500.0]), target=np.zeros(3), focal_mm=60.0
+    )
+    K, dist, rvec, tvec = opencv_from_calibration(
+        truth, imx=1280, imy=1024, pix_x=0.012, pix_y=0.012
+    )
+    R = Rotation.from_rotvec(rvec).as_matrix()
+    data = {
+        "K": [K.tolist()],
+        "d": [np.pad(dist, (0, 3)).tolist()],
+        "R": [R.tolist()],
+        "t": [np.asarray(tvec, float).reshape(3, 1).tolist()],
+    }
+    f = tmp_path / "ba.json"
+    f.write_text(__import__("json").dumps(data))
+    cam = pycalib_camera_dicts(read_pycalib_calib(f))[0]
+    cal, _pix_y = calibration_from_pycalib(
+        cam["K"], cam["d"], cam["R"], cam["t"], imx=1280, imy=1024, pix_x=0.012
+    )
+    np.testing.assert_allclose(cal.get_pos(), truth.get_pos(), atol=1e-6)
+    assert cal.int_par.cc == pytest.approx(truth.int_par.cc, rel=1e-9)
+
+
+@pytest.mark.unit
+def test_pycalib_rational_resample_refine_recovers():
+    from openptv2.autocalibration import calibrate_from_source
+    from openptv2.calibration_registry import CalibrationPointSet
+    from openptv2.calibration_seed import seed_from_dlt, seed_from_lookat
+    from tests.unit.test_synthetic_calibration import make_control_par
+
+    cpar = make_control_par()
+    truth = seed_from_lookat(
+        position=np.array([80.0, 30.0, -500.0]), target=np.zeros(3), focal_mm=60.0
+    )
+    K, _dist, rvec, tvec = opencv_from_calibration(
+        truth, imx=1280, imy=1024, pix_x=0.012, pix_y=0.012
+    )
+    R = Rotation.from_rotvec(rvec).as_matrix()
+    # rational distortion the algebraic converter rejects (nonzero k4)
+    dist8 = np.array([0.05, -0.01, 0.001, -0.001, 0.0, 0.02, 0.0, 0.0])
+    cam = {"K": K, "d": dist8, "R": R, "t": np.asarray(tvec, float).reshape(3, 1)}
+    bounds = (-45, 45, -35, 35, -40, 40)
+    ref, img = points_from_pycalib_calib(cam, bounds, (5, 5, 5), imx=1280, imy=1024)
+    seed = seed_from_dlt(ref, img, cpar)
+    ps = CalibrationPointSet(ref_pts=ref, img_pts=img, seed=seed)
+    res = calibrate_from_source("pycalib", 0, cpar, ps, presorted=True)
+    assert res.rms < 1.0
+    centre_err = np.linalg.norm(res.cal.get_pos() - truth.get_pos())
+    assert centre_err < 10.0, f"centre error {centre_err:.2f} mm"
+
+
+@pytest.mark.unit
+def test_cli_pycalib_import_direct_and_batched(tmp_path):
+    import json
+    from types import SimpleNamespace
+
+    from openptv2.calibration_seed import seed_from_lookat
+
+    mod = _load_import_script()
+    truth = seed_from_lookat(
+        position=np.array([80.0, 30.0, -500.0]), target=np.zeros(3), focal_mm=60.0
+    )
+    K, dist, rvec, tvec = opencv_from_calibration(
+        truth, imx=1280, imy=1024, pix_x=0.012, pix_y=0.012
+    )
+    R = Rotation.from_rotvec(rvec).as_matrix()
+    (tmp_path / "ba.json").write_text(json.dumps({
+        "K": [K.tolist()], "d": [np.pad(dist, (0, 3)).tolist()],
+        "R": [R.tolist()], "t": [np.asarray(tvec, float).reshape(3, 1).tolist()],
+    }))
+    out = tmp_path / "out"
+    args = SimpleNamespace(
+        volume=None, grid=None, mmp=None, scale=1.0, model_dir=tmp_path,
+        points_dir=None, num_cams=1, pix=0.012, pix_y=None, out=out,
+        imx=1280, imy=1024, eps=15, no_refine=True, json_path=None,
+        glass_vec=[0, 0, 1], pixel_origin="corner", source="pycalib",
+    )
+    assert mod._run_pycalib_import(args) == 0
+    cal = Calibration.from_file(str(out / "cam1.ori"), str(out / "cam1.addpar"))
+    np.testing.assert_allclose(cal.get_pos(), truth.get_pos(), atol=1e-4)
+
+
+@pytest.mark.unit
+def test_cli_pycalib_percam_zero_indexed_layout(tmp_path):
+    """0-indexed per-camera pycalib files must not duplicate cam1."""
+    import json
+
+    mod = _load_import_script()
+    for n, cx in ((0, 320.0), (1, 321.0)):
+        (tmp_path / f"cam{n}.json").write_text(json.dumps({
+            "K": [[600.0, 0, cx], [0, 600.0, 240], [0, 0, 1]],
+            "R": np.eye(3).tolist(),
+            "t": [0.0, 0.0, 500.0],
+        }))
+    cams, eff = mod._load_pycalib_cameras(tmp_path, 2)
+    assert eff == 2
+    assert [c["K"][0, 2] for c in cams] == [320.0, 321.0]
 

@@ -164,4 +164,5 @@ OpenPTV2's tracking engines build on (see the credits in the README).
 | separations disagree with MyPTV | frame/scale mismatch between the two calibrations | compare the lab units (mm!) and axis conventions of the two setups before trusting either |
 
 Coming from a different package? [OpenPTV2 for proPTV users](openptv2-for-proptv-users.md) ·
-[OpenPTV2 for pyOpenLPT users](openptv2-for-pyopenlpt-users.md)
+[OpenPTV2 for pyOpenLPT users](openptv2-for-pyopenlpt-users.md) ·
+[OpenPTV2 for pycalib users](openptv2-for-pycalib-users.md)

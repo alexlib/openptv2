@@ -857,9 +857,47 @@ def joint_plate_bundle_adjust(
             res.append((sqrt_w * (pts - nominal_arr)).ravel())
             return np.nan_to_num(np.concatenate(res), nan=1e6, posinf=1e6, neginf=-1e6)
 
+        # Jacobian sparsity: each observation depends only on its own camera
+        # (exterior + active distortion groups) and its own point; each anchor
+        # residual only on its own point. Without this, finite differences
+        # probe every parameter for every residual (dense cost grows with the
+        # square of the problem size). Same maths, same optimum — the solver
+        # just stops evaluating combinations that cannot interact.
+        from scipy.sparse import lil_matrix
+
+        n_obs = int(sum(len(cam_obs[cam][0]) for cam in valid_cams))
+        jac_sp = lil_matrix((2 * n_obs + 3 * n_pts, len(x0)), dtype=int)
+        dist_cols: dict[tuple[int, int], list[int]] = {}
+        _off = n_cam_params
+        for _gi, (_name, _getter, _setter, _n) in enumerate(active_groups):
+            for _ci in range(len(valid_cams)):
+                dist_cols[(_gi, _ci)] = list(range(_off, _off + _n))
+                _off += _n
+        _row = 0
+        for _ci, cam in enumerate(valid_cams):
+            _cols_base = list(range(_ci * 6, _ci * 6 + 6)) + [
+                c
+                for _gi in range(len(active_groups))
+                for c in dist_cols[(_gi, _ci)]
+            ]
+            for _p in cam_obs[cam][0]:
+                _cols = _cols_base + list(range(pts_off + 3 * int(_p), pts_off + 3 * int(_p) + 3))
+                for _c in _cols:
+                    jac_sp[_row, _c] = 1
+                    jac_sp[_row + 1, _c] = 1
+                _row += 2
+        for _p in range(n_pts):
+            for _ax in range(3):
+                jac_sp[2 * n_obs + 3 * _p + _ax, pts_off + 3 * _p + _ax] = 1
+
         try:
             sol = least_squares(
-                _resid, x0, max_nfev=max_nfev, method="trf", verbose=2 if verbose else 0
+                _resid,
+                x0,
+                jac_sparsity=jac_sp.tocsr(),
+                max_nfev=max_nfev,
+                method="trf",
+                verbose=2 if verbose else 0,
             )
         except (ValueError, RuntimeError, np.linalg.LinAlgError):
             return None

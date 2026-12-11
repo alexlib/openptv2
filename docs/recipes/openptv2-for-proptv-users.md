@@ -159,4 +159,5 @@ comparison, which is a different job from this page.
 | RCM grows towards the volume edges | polynomial extrapolation, or the refit family reaching its limit | shrink `--volume` to the fitted region; if you need the edges, re-calibrate with points there |
 
 Coming from a different package? [OpenPTV2 for MyPTV users](openptv2-for-myptv-users.md) ·
-[OpenPTV2 for pyOpenLPT users](openptv2-for-pyopenlpt-users.md)
+[OpenPTV2 for pyOpenLPT users](openptv2-for-pyopenlpt-users.md) ·
+[OpenPTV2 for pycalib users](openptv2-for-pycalib-users.md)

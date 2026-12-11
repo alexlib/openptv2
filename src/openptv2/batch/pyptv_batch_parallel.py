@@ -363,6 +363,14 @@ def main(
                     clear_stale_for_sequence(store, current_run())
                     if "detection" in matching and matching["detection"] != "existing":
                         store.clear_matching(range(seq_first, seq_last + 1))  # once, not in the workers
+                else:
+                    # Create the store once, here, serially: workers opening
+                    # a brand-new store at the same moment race on root/meta
+                    # zarr.json creation (Windows PermissionError), which
+                    # per-write retries in the workers cannot fully prevent.
+                    from openptv2.storage.run_store import store_target
+
+                    RunStore(store_target(yaml_file), mode="a")
                 ranges = chunk_ranges(seq_first, seq_last, n_processes)
                 logger.info(f"Frame chunks: {ranges}")
                 successful_chunks = 0

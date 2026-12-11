@@ -10,6 +10,14 @@
 > Door A also gained a standalone points mode (DLT-seeded, no OpenCV model needed).
 > User-facing pages: `docs/recipes/openptv2-for-{myptv,proptv,pyopenlpt}-users.md`.
 > Still open from the original list: Door D checkerboard, `eps=None` derivation.
+>
+> **Update 2026-12-11 (later):** a fifth door — pycalib `save_calib` YAML/JSON
+> (`--source pycalib`, direct algebraic conversion with resampling fallback for
+> rational distortion, `--scale` for its arbitrary world units) — is built, with
+> `docs/recipes/openptv2-for-pycalib-users.md` documenting the intended flow
+> (import → frame/scale alignment → anchored self-calibration → tracking).
+> BAL benchmark files are explicitly out of scope. See
+> `2026-12-11-pycalib-adoption-assessment.md`.
 
 **Status:** implementation plan, ready to execute. Supersedes the
 2026-08-29/30 draft of this file (phased-roadmap framing), which is folded in

@@ -17,3 +17,4 @@ steps instead of repeating them. Recipes are named for the situation, not for th
 | a rig calibrated in MyPTV (`camN_cal_points`, Tsai or extended-Zolof `camN` files) | OpenPTV2 camera files for the same rig | [OpenPTV2 for MyPTV users](openptv2-for-myptv-users.md) |
 | a rig calibrated in proPTV (`markers_c{N}.txt`, Soloff `soloff_c{N}{x,y}.txt`) | OpenPTV2 camera files for the same rig | [OpenPTV2 for proPTV users](openptv2-for-proptv-users.md) |
 | a rig calibrated in pyOpenLPT (`cam{N}.txt`: PINHOLE, POLYNOMIAL or PINPLATE) | OpenPTV2 camera files for the same rig | [OpenPTV2 for pyOpenLPT users](openptv2-for-pyopenlpt-users.md) |
+| a rig calibrated with pycalib (YAML/JSON `K/d/R/t`) | OpenPTV2 camera files, then anchored self-calibration + tracking | [OpenPTV2 for pycalib users](openptv2-for-pycalib-users.md) |

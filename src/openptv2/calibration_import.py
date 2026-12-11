@@ -9,7 +9,7 @@ Verified facts live in ``docs/plans/2026-08-30-calibration-hub-multi-source.md``
 and ``…-plate-rig-dots-plate-pipeline.md`` — do not re-derive.
 
 The package-model door (proPTV Soloff, MyPTV Tsai/extended-Zolof, pyOpenLPT
-pinhole/polynomial/refractive-pinhole) follows the hub plan's governing idea:
+pinhole/polynomial/refractive-pinhole, pycalib YAML/JSON) follows the hub plan's governing idea:
 land on measurements, then let openptv2 fit its own model.  Those foreign
 models have no exterior orientation in openptv2's terms (the polynomial ones
 have none at all), so they are *evaluated* on a grid over the measurement
@@ -1064,6 +1064,174 @@ def pyopenlpt_project(xyz: Any, cam: dict[str, Any]) -> np.ndarray:
     return _finish_rows(uv, single)
 
 
+# --- pycalib (nbhr/pycalib util.save_calib YAML/JSON) ------------------------
+
+
+def read_pycalib_calib(path: str | Path) -> dict[str, Any]:
+    """Read a pycalib calibration file (``pycalib.util.save_calib`` format).
+
+    JSON or YAML (optionally ``.gz``/``.bz2`` compressed) with keys ``K``
+    (3×3 or batched N×3×3), ``d`` (distortion coefficients, OpenCV order),
+    ``R`` (3×3 or N×3×3), ``t`` (3-vector or batched) and optional
+    ``reproj``.  Intrinsics-only files (pycalib's step-1 output) parse with
+    ``R``/``t`` as ``None``.  Returns batched arrays: ``K (N,3,3)``,
+    ``d (N,8)`` (zero-padded; absent → zeros), ``R (N,3,3)`` or ``None``,
+    ``t (N,3,1)`` or ``None``.  A single shared ``K``/``d`` is broadcast
+    over all ``R`` entries (pycalib's moving-camera files).
+    """
+    import bz2
+    import gzip
+    import json
+
+    p = Path(path)
+    if not p.exists():
+        raise FileNotFoundError(f"pycalib calibration file not found: {p}")
+    name = p.name.lower()
+    if name.endswith(".gz"):
+        with gzip.open(p, "rt", encoding="utf-8") as fh:
+            text = fh.read()
+        stem = name[: -len(".gz")]
+    elif name.endswith(".bz2"):
+        with bz2.open(p, "rt", encoding="utf-8") as fh:
+            text = fh.read()
+        stem = name[: -len(".bz2")]
+    else:
+        text = p.read_text(encoding="utf-8")
+        stem = name
+    if stem.endswith((".yaml", ".yml")):
+        import yaml
+
+        data = yaml.safe_load(text)
+    else:
+        data = json.loads(text)
+    if not isinstance(data, dict) or "K" not in data:
+        raise ValueError(f"{p}: not a pycalib calibration file (no 'K' key)")
+
+    def _batched_mat(value: Any, key: str) -> np.ndarray:
+        arr = np.asarray(value, float)
+        if arr.ndim == 2 and arr.shape == (3, 3):
+            arr = arr[None, :, :]
+        if arr.ndim != 3 or arr.shape[1:] != (3, 3):
+            raise ValueError(f"{p}: '{key}' must be (3,3) or (N,3,3), got {arr.shape}")
+        return arr
+
+    K = _batched_mat(data["K"], "K")
+    n_cam = K.shape[0]
+
+    d_raw = data.get("d")
+    if d_raw is None:
+        d = np.zeros((n_cam, 8))
+    else:
+        d_arr = np.asarray(d_raw, float)
+        if d_arr.ndim == 1:
+            d_arr = d_arr[None, :]
+        if d_arr.ndim != 2 or d_arr.shape[1] > 8:
+            raise ValueError(f"{p}: 'd' must be (8,) or (N,<=8), got {d_arr.shape}")
+        d = np.zeros((d_arr.shape[0], 8))
+        d[:, : d_arr.shape[1]] = d_arr
+
+    R = _batched_mat(data["R"], "R") if data.get("R") is not None else None
+    t = None
+    if data.get("t") is not None:
+        t_arr = np.asarray(data["t"], float)
+        if t_arr.shape == (3,):
+            t_arr = t_arr.reshape(1, 3, 1)
+        elif t_arr.shape == (3, 1):
+            t_arr = t_arr.reshape(1, 3, 1)
+        elif t_arr.ndim == 2 and t_arr.shape[1] == 3:
+            t_arr = t_arr.reshape(-1, 3, 1)
+        if t_arr.ndim != 3 or t_arr.shape[1:] != (3, 1):
+            raise ValueError(f"{p}: 't' must be (3,), (3,1) or (N,3,1), got {t_arr.shape}")
+        t = t_arr
+
+    n_pose = R.shape[0] if R is not None else n_cam
+    if n_cam == 1 and n_pose > 1:
+        K = np.tile(K, (n_pose, 1, 1))
+        d = np.tile(d, (n_pose, 1)) if d.shape[0] == 1 else d
+        n_cam = n_pose
+    if R is not None and (R.shape[0] != n_cam or (t is not None and t.shape[0] != n_cam)):
+        raise ValueError(
+            f"{p}: camera counts disagree (K={K.shape[0]}, "
+            f"R={0 if R is None else R.shape[0]}, t={0 if t is None else t.shape[0]})"
+        )
+    reproj = float(data["reproj"]) if "reproj" in data else -1.0
+    return {"K": K, "d": d, "R": R, "t": t, "reproj": reproj, "n_cameras": int(n_cam)}
+
+
+def pycalib_camera_dicts(parsed: dict[str, Any]) -> list[dict[str, Any]]:
+    """Split a batched :func:`read_pycalib_calib` result into per-camera dicts."""
+    if parsed.get("R") is None or parsed.get("t") is None:
+        raise ValueError(
+            "pycalib file has no R/t (intrinsics only); run the extrinsic/BA "
+            "stage in pycalib first, then import the result file"
+        )
+    return [
+        {"K": parsed["K"][i], "d": parsed["d"][i], "R": parsed["R"][i], "t": parsed["t"][i]}
+        for i in range(parsed["n_cameras"])
+    ]
+
+
+def pycalib_project(xyz: Any, cam: dict[str, Any]) -> np.ndarray:
+    """pycalib/OpenCV forward projection for one camera dict.
+
+    Uses the correct OpenCV rational-distortion formula.  Note pycalib's own
+    ``ba.project`` instead uses `p1·(r²+2x²)` in the v equation where OpenCV
+    requires `p1·(r²+2y²)` (verified against `cv2.projectPoints`: up to
+    0.70 px difference when p1≠0) — the importer deliberately follows OpenCV,
+    and the openptv2 refit absorbs any residual difference.
+    """
+    rows, single = _as_point_rows(xyz)
+    K = np.asarray(cam["K"], float)
+    R = np.asarray(cam["R"], float)
+    t = np.asarray(cam["t"], float).ravel()
+    Xc = rows @ R.T + t
+    with np.errstate(divide="ignore", invalid="ignore"):
+        norm = Xc[:, :2] / Xc[:, 2:3]
+    dist = _pyopenlpt_distort(norm, np.asarray(cam["d"], float).ravel())
+    uv = np.column_stack(
+        [dist[:, 0] * K[0, 0] + K[0, 2], dist[:, 1] * K[1, 1] + K[1, 2]]
+    )
+    return _finish_rows(uv, single)
+
+
+def calibration_from_pycalib(
+    K: Any,
+    d: Any,
+    R: Any,
+    t: Any,
+    *,
+    imx: int,
+    imy: int,
+    pix_x: float,
+    pix_y: float | None = None,
+    scale: float = 1.0,
+    glass_vec: tuple[float, float, float] = (0.0, 0.0, 1.0),
+    pixel_origin: str = "corner",
+    n1: float = 1.0,
+    n2: float = 1.0,
+    n3: float = 1.0,
+    glass_d: float = 1.0,
+) -> tuple[Calibration, float]:
+    """Convert one pycalib camera (K, d, R, t) to an openptv2 ``Calibration``.
+
+    Algebraically the OpenCV door (pycalib's files are OpenCV-convention
+    `x ~ K(RX + t)`), with the world scaled by ``scale`` mm-per-unit applied
+    to the translation (hence to the camera centre) before conversion.
+    Raises like :func:`calibration_from_opencv` when the distortion uses
+    unsupported rational terms — callers fall back to resampling then.
+    """
+    if scale <= 0:
+        raise ValueError(f"scale must be positive, got {scale}")
+    rvec = Rotation.from_matrix(np.asarray(R, float)).as_rotvec()
+    t_scaled = np.asarray(t, float).ravel() * float(scale)
+    return calibration_from_opencv(
+        K, d, rvec, t_scaled,
+        imx=imx, imy=imy, pix_x=pix_x, pix_y=pix_y,
+        glass_vec=glass_vec, pixel_origin=pixel_origin,
+        n1=n1, n2=n2, n3=n3, d=glass_d,
+    )
+
+
 # --- resampling ---------------------------------------------------------------
 
 
@@ -1171,6 +1339,23 @@ def points_from_pyopenlpt(
     return resample_foreign_model(
         lambda xyz: pyopenlpt_project(xyz, cam), bounds, grid, imx=imx, imy=imy
     )
+
+
+def points_from_pycalib_calib(
+    cam: dict[str, Any], bounds: Any, grid: Any = (5, 5, 5),
+    *, scale: float = 1.0, imx: int | None = None, imy: int | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Resample one pycalib camera over ``bounds`` (pycalib world units).
+
+    Returned reference points are multiplied by ``scale`` (mm per pycalib
+    world unit); image points are unchanged.
+    """
+    if scale <= 0:
+        raise ValueError(f"scale must be positive, got {scale}")
+    ref, img = resample_foreign_model(
+        lambda xyz: pycalib_project(xyz, cam), bounds, grid, imx=imx, imy=imy
+    )
+    return ref * float(scale), img
 
 
 # ---------------------------------------------------------------------------
