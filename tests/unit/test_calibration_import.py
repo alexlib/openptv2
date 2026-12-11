@@ -854,3 +854,20 @@ def test_cli_pycalib_import_direct_and_batched(tmp_path):
     cal = Calibration.from_file(str(out / "cam1.ori"), str(out / "cam1.addpar"))
     np.testing.assert_allclose(cal.get_pos(), truth.get_pos(), atol=1e-4)
 
+
+@pytest.mark.unit
+def test_cli_pycalib_percam_zero_indexed_layout(tmp_path):
+    """0-indexed per-camera pycalib files must not duplicate cam1."""
+    import json
+
+    mod = _load_import_script()
+    for n, cx in ((0, 320.0), (1, 321.0)):
+        (tmp_path / f"cam{n}.json").write_text(json.dumps({
+            "K": [[600.0, 0, cx], [0, 600.0, 240], [0, 0, 1]],
+            "R": np.eye(3).tolist(),
+            "t": [0.0, 0.0, 500.0],
+        }))
+    cams, eff = mod._load_pycalib_cameras(tmp_path, 2)
+    assert eff == 2
+    assert [c["K"][0, 2] for c in cams] == [320.0, 321.0]
+

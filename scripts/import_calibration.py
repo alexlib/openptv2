@@ -690,16 +690,19 @@ def _load_pycalib_cameras(model_dir: Path, num_cams: int):
     if model_dir.is_file():
         parsed = read_pycalib_calib(model_dir)
         return pycalib_camera_dicts(parsed), parsed["n_cameras"]
+    # One indexing scheme per directory (see _detect_index_offset): trying
+    # cam{cam+1} then cam{cam} per camera would reuse cam1 for cam 2 in a
+    # 0-indexed layout.
+    offset = _detect_index_offset(
+        lambda n: any((model_dir / f"cam{n}{ext}").exists() for ext in _PYCALIB_EXTS)
+    )
     per_cam: list[Path] = []
     for cam in range(num_cams):
         found = None
-        for base in (f"cam{cam + 1}", f"cam{cam}"):
-            for ext in _PYCALIB_EXTS:
-                p = model_dir / f"{base}{ext}"
-                if p.exists():
-                    found = p
-                    break
-            if found is not None:
+        for ext in _PYCALIB_EXTS:
+            p = model_dir / f"cam{cam + offset}{ext}"
+            if p.exists():
+                found = p
                 break
         if found is None:
             per_cam = []
