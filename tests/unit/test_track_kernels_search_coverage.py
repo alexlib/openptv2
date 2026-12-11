@@ -221,11 +221,12 @@ class TestMultimedRNlay1Layer:
         assert r == 1.0
 
     def test_denom_zero_returns_one(self):
-        # pos_z == ext_z0 → denom = ext_z0 - pos_z = 0
+        # pos_z == ext_z0 → denom = ext_z0 - pos_z = 0 → NaN (invalid);
+        # runtime fallback callers replace NaN with 1.0.
         r = _multimed_r_nlay_1layer(
             5.0, 0.0, 100.0, 0.0, 0.0, 100.0, 1.5, 1.33, 1.0, 2.0
         )
-        assert r == 1.0
+        assert np.isnan(r)
 
     def test_r_zero_returns_one(self):
         # pos_x == ext_x0 and pos_y == ext_y0 → r = 0

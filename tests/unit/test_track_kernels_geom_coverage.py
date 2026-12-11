@@ -145,7 +145,11 @@ def test_multimed_all_n_one_early_return():
 
 
 def test_multimed_denom_zero_returns_one():
-    """pos_z == ext_z0 → denom == 0 → return 1.0."""
+    """pos_z == ext_z0 → denom == 0 → return NaN (invalid).
+
+    Runtime fallback callers replace NaN with 1.0; LUT fills store it as an
+    invalid cell so lookup misses fall back to the iterative solve.
+    """
     # denom = ext_z0 - pos_z = 0
     r = _multimed_r_nlay_1layer(
         1.0,
@@ -159,7 +163,7 @@ def test_multimed_denom_zero_returns_one():
         1.33,
         2.0,
     )
-    assert r == 1.0
+    assert np.isnan(r)
 
 
 def test_multimed_r_zero_returns_one():

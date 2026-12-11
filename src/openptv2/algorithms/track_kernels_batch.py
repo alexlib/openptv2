@@ -8,40 +8,24 @@ import cython
 import numpy as np
 
 if cython.compiled:
-    from cython.cimports.libc.math import (
-        asin as c_asin,
-    )
-    from cython.cimports.libc.math import (
-        atan as c_atan,
-    )
-    from cython.cimports.libc.math import (
-        sin as c_sin,
-    )
-    from cython.cimports.libc.math import (
-        tan as c_tan,
-    )
+    pass
 else:
-    from math import (
-        asin as c_asin,
-    )
-    from math import (
-        atan as c_atan,
-    )
-    from math import (
-        sin as c_sin,
-    )
-    from math import (
-        tan as c_tan,
-    )
+    pass
 
 _M_PI: cython.double = 3.141592653589793
 
 
 if cython.compiled:
+    from cython.cimports.openptv2.algorithms.multimed import (
+        _multimed_r_nlay_glassframe,
+    )
     from cython.cimports.openptv2.algorithms.track_kernels_pixel import (
         _multimed_r_nlay_1layer,
     )
 else:
+    from .multimed import (
+        _multimed_r_nlay_glassframe,
+    )
     from .track_kernels_pixel import (
         _multimed_r_nlay_1layer,
     )
@@ -398,67 +382,16 @@ def _init_mmlut_slice_nlay(
 ) -> cython.void:
     i: cython.int
     j: cython.int
-    k: cython.int
-    it: cython.int
-    R: cython.double
-    Z: cython.double
-    pos_x: cython.double
-    zout: cython.double
-    r: cython.double
-    rq: cython.double
-    beta1: cython.double
-    sin_beta1: cython.double
-    arg: cython.double
-    beta3: cython.double
-    rbeta: cython.double
-    rdiff: cython.double
-    d0: cython.double = d[0]
-    n_iter: cython.int = 40
-    tol: cython.double = 0.001
 
+    # Shared glass-frame solver (multimed._multimed_r_nlay_glassframe):
+    # returns NaN for non-converged cells, which lookup treats as invalid
+    # (caller falls back to the iterative solve) instead of storing 1.0.
     for i in range(i_start, i_end):
-        R = i * rw + cal_t_x0
-        pos_x = R
-        r = pos_x - cal_t_x0
+        r = i * rw
         for j in range(nz):
-            Z = Zmin_t + j * rw
-
-            zout = Z
-            for k in range(1, nlay):
-                zout += d[k]
-
-            rq = r
-            data[i * nz + j] = 1.0
-            for it in range(n_iter):
-                beta1 = c_atan(rq / (cal_t_z0 - Z))
-                sin_beta1 = c_sin(beta1)
-
-                arg = sin_beta1 * mm_n1 / mm_n3
-                if arg > 1.0:
-                    arg = 1.0
-                elif arg < -1.0:
-                    arg = -1.0
-                beta3 = c_asin(arg)
-
-                rbeta = (cal_t_z0 - d0) * c_tan(beta1) - zout * c_tan(beta3)
-                for k in range(nlay):
-                    arg = sin_beta1 * mm_n1 / n2[k]
-                    if arg > 1.0:
-                        arg = 1.0
-                    elif arg < -1.0:
-                        arg = -1.0
-                    rbeta += d[k] * c_tan(c_asin(arg))
-
-                rdiff = r - rbeta
-                rq += rdiff
-                if rdiff < 0.0:
-                    rdiff = -rdiff
-                if rdiff < tol:
-                    if r != 0.0:
-                        data[i * nz + j] = rq / r
-                    break
-            else:
-                data[i * nz + j] = 1.0
+            data[i * nz + j] = _multimed_r_nlay_glassframe(
+                r, Zmin_t + j * rw, cal_t_z0, mm_n1, mm_n3, n2, d, nlay
+            )
 
 
 @cython.ccall

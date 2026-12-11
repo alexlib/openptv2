@@ -300,6 +300,40 @@ def get_extensions():
 
     extra_compile_args, extra_link_args = _platform_compile_args(is_dev)
 
+    # Opt-in OpenMP for the multimed extension (its MMLUT batch lookup uses
+    # cython.parallel.prange). Without the flag the prange loop compiles to
+    # a serial loop, so default wheel builds are unchanged and need no
+    # libomp/libgomp runtime; OPENPTV_OPENMP=1 enables real parallelism for
+    # local/cluster builds (macOS: needs libomp, e.g. `brew install libomp`).
+    openmp = os.environ.get("OPENPTV_OPENMP") == "1"
+    if sys.platform.startswith("win"):
+        omp_compile, omp_link = (["/openmp"], []) if openmp else ([], [])
+    elif sys.platform == "darwin":
+        if openmp:
+            # Apple clang needs libomp's include/lib paths explicitly
+            # (brew install libomp); fall back to no paths if not found.
+            import subprocess
+
+            prefix = ""
+            try:
+                prefix = subprocess.check_output(
+                    ["brew", "--prefix", "libomp"], text=True, timeout=10
+                ).strip()
+            except Exception:
+                for cand in ("/opt/homebrew/opt/libomp", "/usr/local/opt/libomp"):
+                    if os.path.isdir(cand):
+                        prefix = cand
+                        break
+            omp_compile = ["-Xpreprocessor", "-fopenmp"]
+            omp_link = ["-lomp"]
+            if prefix:
+                omp_compile.append(f"-I{prefix}/include")
+                omp_link.append(f"-L{prefix}/lib")
+        else:
+            omp_compile, omp_link = [], []
+    else:
+        omp_compile, omp_link = (["-fopenmp"], ["-fopenmp"]) if openmp else ([], [])
+
     # Cython 3 Pure Python algorithms extensions only
     for mod in ALGORITHMS_MODULES:
         py_file = ROOT / "src" / "openptv2" / "algorithms" / f"{mod}.py"
@@ -309,13 +343,19 @@ def get_extensions():
         c_file = py_file.with_suffix(".c")
         sources = [str(c_file.relative_to(ROOT))]
 
+        mod_compile = list(extra_compile_args)
+        mod_link = list(extra_link_args)
+        if mod == "multimed":
+            mod_compile += omp_compile
+            mod_link += omp_link
+
         extensions.append(
             Extension(
                 f"openptv2.algorithms.{mod}",
                 sources=sources,
                 include_dirs=[numpy.get_include()],
-                extra_compile_args=extra_compile_args,
-                extra_link_args=extra_link_args,
+                extra_compile_args=mod_compile,
+                extra_link_args=mod_link,
                 define_macros=define_macros,
             )
         )
