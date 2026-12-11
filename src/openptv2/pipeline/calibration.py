@@ -14,8 +14,9 @@ from typing import List
 
 import numpy as np
 from scipy import sparse
-from scipy.optimize import least_squares, minimize
+from scipy.optimize import minimize
 
+from openptv2.bundle import observation_sparsity, run_bundle
 from openptv2.calibration import Calibration
 from openptv2.config.parameter_models import default
 from openptv2.parameters import ControlParams
@@ -429,43 +430,37 @@ def dumbbell_ba_jac_sparsity(
     num_active = int(np.sum(active_cams))
     cam_params_len = num_active * 6
 
-    per_frame_cam_residuals = num_cams * 4
-    per_frame_len_residuals = 1 if db_weight > 0 else 0
-    residuals_per_frame = per_frame_cam_residuals + per_frame_len_residuals
-    total_residuals = num_frames * residuals_per_frame
-    total_params = cam_params_len + num_frames * 6
-
-    pattern = sparse.lil_matrix((total_residuals, total_params), dtype=bool)
-
-    active_map = {}
-    active_idx = 0
-    for cam_idx, is_active in enumerate(active_cams):
-        if is_active:
-            active_map[cam_idx] = active_idx
-            active_idx += 1
-
-    row = 0
+    active_index = {int(c): i for i, c in enumerate(np.flatnonzero(active_cams))}
+    cam_cols: list[list[int]] = [
+        list(range(active_index[cam] * 6, active_index[cam] * 6 + 6))
+        if cam in active_index
+        else []
+        for cam in range(num_cams)
+    ]
+    # Residual order in dumbbell_ba_residuals: per frame, per camera, both
+    # endpoints (4 rows), then the length row. Length rows are the helper's
+    # interleaved extras, inserted before the next frame's first observation.
+    obs_cam: list[int] = []
+    obs_pt: list[int] = []
+    extra_rows: list = []
     for frame_idx in range(num_frames):
-        point_base = cam_params_len + frame_idx * 6
-        point_cols = list(range(point_base, point_base + 6))
-
         for cam_idx in range(num_cams):
-            cam_cols = []
-            if cam_idx in active_map:
-                cam_base = active_map[cam_idx] * 6
-                cam_cols = list(range(cam_base, cam_base + 6))
-
-            for _ in range(4):
-                if cam_cols:
-                    pattern[row, cam_cols] = True
-                pattern[row, point_cols] = True
-                row += 1
-
+            for pt in range(2):
+                obs_cam.append(cam_idx)
+                obs_pt.append(2 * frame_idx + pt)
         if db_weight > 0:
-            pattern[row, point_cols] = True
-            row += 1
-
-    return pattern.tocsr()
+            before = len(obs_cam)  # first observation index of the next frame
+            base = cam_params_len + 6 * frame_idx
+            extra_rows.append((before, list(range(base, base + 6))))
+    return observation_sparsity(
+        obs_cam,
+        obs_pt,
+        cam_cols,
+        pt_offset=cam_params_len,
+        pt_width=3,
+        extra_rows=extra_rows,
+        n_params=cam_params_len + num_frames * 6,
+    )
 
 
 def calib_convergence(
@@ -734,9 +729,10 @@ def calib_dumbbell(cal_gui) -> None:
 
     for idx in range(max_rounds):
         xtol, ftol, gtol = tol_steps[min(idx, len(tol_steps) - 1)]
-        res = least_squares(
+        res = run_bundle(
             dumbbell_ba_residuals,
             best_x,
+            jac_sparsity,
             args=(
                 per_frame_metric,
                 cpar,
@@ -749,7 +745,6 @@ def calib_dumbbell(cal_gui) -> None:
             xtol=xtol,
             ftol=ftol,
             gtol=gtol,
-            jac_sparsity=jac_sparsity,
             x_scale="jac",
             max_nfev=nfev_per_round,
             loss=loss,

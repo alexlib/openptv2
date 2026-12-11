@@ -64,8 +64,10 @@ def test_observation_sparsity_covers_numeric_jacobian():
     jac = np.zeros((len(resid(x0)), len(x0)))
     for j in range(len(x0)):
         h = 1e-6 * (abs(x0[j]) + 1.0)
-        xp = x0.copy(); xp[j] += h
-        xm = x0.copy(); xm[j] -= h
+        xp = x0.copy()
+        xp[j] += h
+        xm = x0.copy()
+        xm[j] -= h
         jac[:, j] = (resid(xp) - resid(xm)) / (2 * h)
     numeric = np.abs(jac) > 1e-7
     dense = np.asarray(pattern.todense()) != 0
@@ -75,6 +77,26 @@ def test_observation_sparsity_covers_numeric_jacobian():
     # and this construction is exact: no structural extras either
     held_cols = set(range(12, 18))
     assert not np.any(dense[:, list(held_cols)] & numeric[:, list(held_cols)])
+
+
+def test_observation_sparsity_interleaved_extra_rows():
+    # extra row (length-like) inserted before observation 2, one appended at end
+    pattern = observation_sparsity(
+        obs_cam=[0, 0, 0],
+        obs_pt=[0, 1, 2],
+        cam_cols=[[0, 1, 2]],
+        pt_offset=3,
+        extra_rows=[(2, [3, 4, 5, 6, 7, 8]), [0]],
+        n_params=12,
+    )
+    dense = np.asarray(pattern.todense()) != 0
+    expected = np.zeros((8, 12), bool)
+    expected[0:2, [0, 1, 2, 3, 4, 5]] = True       # obs 0 (pt 0)
+    expected[2:4, [0, 1, 2, 6, 7, 8]] = True       # obs 1 (pt 1)
+    expected[4, [3, 4, 5, 6, 7, 8]] = True         # interleaved extra before obs 2
+    expected[5:7, [0, 1, 2, 9, 10, 11]] = True     # obs 2 (pt 2)
+    expected[7, 0] = True                          # appended extra
+    np.testing.assert_array_equal(dense, expected)
 
 
 def test_run_bundle_recovers_toy_solution_and_catches_errors():

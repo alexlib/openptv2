@@ -64,9 +64,13 @@ def observation_sparsity(
     pt_offset, pt_width:
         Point ``p`` occupies columns ``pt_offset + pt_width*p .. +pt_width-1``.
     extra_rows:
-        One iterable of columns per extra residual row, appended after the
-        observation rows in the given order. Their count must match the
-        caller's residual function exactly.
+        Extra residual rows, in residual order. Each entry is either an
+        iterable of columns (appended after all observation rows, in the
+        order given) or a ``(before_obs_index, cols)`` pair inserting the row
+        before that observation's rows (``before_obs_index == n_obs``
+        appends at the end) — for residuals that interleave extras between
+        observations, like the dumbbell length rows. Their count must match
+        the caller's residual function exactly.
     n_params:
         Total parameter-vector length (columns of the pattern).
     """
@@ -79,25 +83,48 @@ def observation_sparsity(
     cam_cols_arr = [np.asarray(c, dtype=int).ravel() for c in cam_cols]
     n_obs = len(obs_cam)
 
+    # Split extra rows into positioned (interleaved) and appended (at end).
+    positioned: dict[int, list[list[int]]] = {}
+    appended: list[list[int]] = []
+    for entry in extra_rows:
+        if (
+            isinstance(entry, tuple)
+            and len(entry) == 2
+            and isinstance(entry[0], (int, np.integer))
+        ):
+            positioned.setdefault(int(entry[0]), []).append([int(c) for c in entry[1]])
+        else:
+            appended.append([int(c) for c in entry])
+
     ri: list[int] = []
     ci: list[int] = []
+    row = 0
+
+    def _emit_row(cols: list[int]) -> None:
+        nonlocal row
+        ri.extend([row] * len(cols))
+        ci.extend(cols)
+        row += 1
+
     for i in range(n_obs):
+        for cols in positioned.get(i, []):
+            _emit_row(cols)
         cols = cam_cols_arr[int(obs_cam[i])].tolist()
         pt = int(obs_pt[i])
         if pt >= 0:
             base = pt_offset + pt_width * pt
             cols = cols + list(range(base, base + pt_width))
         if not cols:
+            row += 2
             continue
-        r0 = 2 * i
+        r0 = row
         ri.extend([r0] * len(cols) + [r0 + 1] * len(cols))
         ci.extend(cols + cols)
-    row = 2 * n_obs
-    for extra in extra_rows:
-        cols = [int(c) for c in extra]
-        ri.extend([row] * len(cols))
-        ci.extend(cols)
-        row += 1
+        row += 2
+    for cols in positioned.get(n_obs, []):
+        _emit_row(cols)
+    for cols in appended:
+        _emit_row(cols)
     return coo_matrix(
         (np.ones(len(ri), np.int8), (ri, ci)), shape=(row, int(n_params))
     ).tocsr()
@@ -121,9 +148,10 @@ def run_bundle(
     instead of raising — the semantics the joint-plate and tracer drivers
     already had.
     """
+    method = kwargs.pop("method", "trf")
     try:
         return least_squares(
-            residual_fn, x0, jac_sparsity=jac_sparsity, method="trf", **kwargs
+            residual_fn, x0, jac_sparsity=jac_sparsity, method=method, **kwargs
         )
     except (ValueError, RuntimeError, np.linalg.LinAlgError):
         if catch_errors:
