@@ -159,6 +159,87 @@ def _(mo):
     return (mo,)
 
 
+@app.cell(hide_code=True)
+def _(mo, np, ref_pts, truth):
+    mo.md(
+        r"""
+        ## Picture: the camera and the grid in 3D
+
+        Drag to rotate. The dots are the calibration grid, the marker is the
+        camera centre, and the pyramid is its field of view (the frustum
+        through the image corners). Almost everything in calibration is
+        geometry of this picture: where the camera sits, which way it looks,
+        and where the image plane cuts the rays.
+        """
+    )
+    return (mo,)
+
+
+@app.cell
+def _(np, ref_pts, truth):
+    import plotly.graph_objects as go
+
+    _C = truth.get_pos()
+    _dm = np.asarray(truth.ext_par.dm, float)
+    _view = -_dm[:, 2]
+    _right, _up = _dm[:, 0], _dm[:, 1]
+    _d = 350.0
+    _centre = _C + _view * _d
+    _hw = (1280 * 0.012 / 2) * (_d / truth.int_par.cc)
+    _hh = (1024 * 0.012 / 2) * (_d / truth.int_par.cc)
+    _corners = np.array(
+        [
+            _centre - _right * _hw - _up * _hh,
+            _centre + _right * _hw - _up * _hh,
+            _centre + _right * _hw + _up * _hh,
+            _centre - _right * _hw + _up * _hh,
+        ]
+    )
+    _fig = go.Figure()
+    _fig.add_trace(
+        go.Scatter3d(
+            x=ref_pts[:, 0], y=ref_pts[:, 1], z=ref_pts[:, 2],
+            mode="markers", marker={"size": 2.5, "color": "#4C78A8"},
+            name="calibration dots",
+        )
+    )
+    _fig.add_trace(
+        go.Scatter3d(
+            x=[_C[0]], y=[_C[1]], z=[_C[2]], mode="markers",
+            marker={"size": 7, "color": "red", "symbol": "diamond"},
+            name="camera centre",
+        )
+    )
+    for _i in range(4):
+        _a = _corners[_i]
+        _b = _corners[(_i + 1) % 4]
+        _fig.add_trace(
+            go.Scatter3d(
+                x=[_C[0], _a[0], _b[0]], y=[_C[1], _a[1], _b[1]], z=[_C[2], _a[2], _b[2]],
+                mode="lines", line={"color": "rgba(220,60,60,0.55)", "width": 2},
+                showlegend=False,
+            )
+        )
+    _fig.add_trace(
+        go.Scatter3d(
+            x=[0], y=[0], z=[0], mode="markers",
+            marker={"size": 6, "color": "black"},
+            name="origin (look-at target)",
+        )
+    )
+    _fig.update_layout(
+        height=520,
+        scene={
+            "xaxis_title": "X (mm)", "yaxis_title": "Y (mm)", "zaxis_title": "Z (mm)",
+            "aspectmode": "data",
+        },
+        margin={"l": 10, "r": 10, "t": 30, "b": 10},
+        title="Camera, field of view, and calibration grid (drag to rotate)",
+    )
+    _fig
+    return (go,)
+
+
 @app.cell
 def _(copy, np, project_all, rms_px, truth, uv_true):
     guess = copy.deepcopy(truth)
@@ -219,6 +300,49 @@ def _(mo, pos_err, rms_fitted, rms_guess):
         """
     )
     return (mo,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(
+        r"""
+        ## Picture: detected dots vs reprojected dots in the image
+
+        Left: the guessed camera's projections (red rings) miss the detected
+        dots (black) by hundreds of pixels. Right: after fitting, the
+        projections (green) sit on the detections. This overlay — red inside
+        green — is the picture to inspect on real data, per camera.
+        """
+    )
+    return (mo,)
+
+
+@app.cell
+def _(fitted, guess, mo, np, project_all, rms_px, uv_true):
+    import matplotlib.pyplot as plt
+
+    _uv_guess = project_all(guess)
+    _fig, _axes = plt.subplots(1, 2, figsize=(10, 4.2), sharex=True, sharey=True)
+    for _ax, _cal, _title in (
+        (_axes[0], guess, "rough guess"),
+        (_axes[1], fitted, "after fitting"),
+    ):
+        _uv = project_all(_cal)
+        _ax.scatter(uv_true[:, 0], uv_true[:, 1], s=10, c="black", label="detected")
+        _ax.scatter(
+            _uv[:, 0], _uv[:, 1], s=26, facecolors="none",
+            edgecolors="red" if _cal is guess else "green", label="reprojected",
+        )
+        _ax.set_title(f"{_title}: RMS {rms_px(_uv, uv_true):.2f} px")
+        _ax.set_xlim(0, 1280)
+        _ax.set_ylim(1024, 0)
+        _ax.set_xlabel("pixel u")
+        _ax.set_aspect("equal")
+    _axes[0].set_ylabel("pixel v")
+    _axes[0].legend(markerscale=2, fontsize=8)
+    _fig.tight_layout()
+    _fig
+    return (plt,)
 
 
 @app.cell(hide_code=True)
@@ -299,6 +423,54 @@ def _(cc_no_dist, cc_with_dist, mo, rms_no_dist, rms_with_dist):
 def _(mo):
     mo.md(
         r"""
+        ## Picture: what radial distortion does to a straight grid
+
+        Grey: a perfect grid on the sensor. Red: the same grid after the
+        `k1` bending used above. Straight world lines image as curves,
+        increasingly towards the corners — the pattern the `.addpar` terms
+        describe, and the reason calibration dots must reach the corners
+        if the corners are going to be trusted.
+        """
+    )
+    return (mo,)
+
+
+@app.cell
+def _(cpar, distorted_truth, np, plt):
+    _k1 = float(distorted_truth.added_par.k1)
+    _hw, _hh = cpar.imx * cpar.pix_x / 2, cpar.imy * cpar.pix_y / 2
+    _lines = []
+    for _x in np.linspace(-_hw, _hw, 13):
+        _lines.append(np.column_stack([np.full(60, _x), np.linspace(-_hh, _hh, 60)]))
+    for _y in np.linspace(-_hh, _hh, 11):
+        _lines.append(np.column_stack([np.linspace(-_hw, _hw, 60), np.full(60, _y)]))
+
+    def _distort(pts):
+        _r2 = np.sum(pts**2, axis=1)
+        return pts * (1 + _k1 * _r2)[:, None]
+
+    _fig, _ax = plt.subplots(figsize=(7.5, 6))
+    for _pts in _lines:
+        _ax.plot(_pts[:, 0] / cpar.pix_x + cpar.imx / 2, _pts[:, 1] / cpar.pix_y + cpar.imy / 2,
+                 color="0.7", lw=0.8)
+        _d = _distort(_pts)
+        _ax.plot(_d[:, 0] / cpar.pix_x + cpar.imx / 2, _d[:, 1] / cpar.pix_y + cpar.imy / 2,
+                 color="red", lw=0.8)
+    _ax.set_xlim(0, cpar.imx)
+    _ax.set_ylim(cpar.imy, 0)
+    _ax.set_aspect("equal")
+    _ax.set_xlabel("pixel u")
+    _ax.set_ylabel("pixel v")
+    _ax.set_title(f"ideal grid (grey) vs k1={_k1:g} distortion (red)")
+    _fig.tight_layout()
+    _fig
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(
+        r"""
         ## Step 5 — refraction: the part OpenCV-style models don't have
 
         If the cameras look through a glass window into water, the rays bend at
@@ -321,6 +493,106 @@ def _(mo):
         """
     )
     return (mo,)
+
+
+@app.cell
+def _(mo):
+    depth_slider = mo.ui.slider(
+        start=20, stop=150, step=5, value=80,
+        label="Point depth beyond the glass (mm)",
+    )
+    height_slider = mo.ui.slider(
+        start=0, stop=60, step=5, value=35,
+        label="Point height above the axis (mm)",
+    )
+    glass_slider = mo.ui.slider(
+        start=2, stop=20, step=1, value=10,
+        label="Glass thickness (mm)",
+    )
+    mo.vstack(
+        [
+            mo.md(
+                "**Try it:** move the sliders — the ray from the point (in water, "
+                "n=1.33) bends at the glass (n=1.49) and again into air (n=1.0) "
+                "to reach the camera. The dashed line is the straight ray you "
+                "would get with no glass and no water; the orange cross is where "
+                "the point *appears* to be along that straight line."
+            ),
+            depth_slider,
+            height_slider,
+            glass_slider,
+        ]
+    )
+    return depth_slider, glass_slider, height_slider
+
+
+@app.cell
+def _(depth_slider, glass_slider, height_slider, np, plt):
+    from matplotlib.patches import Rectangle
+    from scipy.optimize import brentq
+
+    depth = float(depth_slider.value)
+    h = float(height_slider.value)
+    t = float(glass_slider.value)
+    nw, ng, na = 1.33, 1.49, 1.0
+    x_near = 100.0
+    x_far = x_near + t
+    P = np.array([x_far + depth, h])
+    C = np.array([0.0, 0.0])
+
+    def _heights(theta):
+        y1 = h - depth * np.tan(theta)
+        tg = np.arcsin(min(1.0, (nw / ng) * np.sin(theta)))
+        y2 = y1 - t * np.tan(tg)
+        ta = np.arcsin(min(1.0, (nw / na) * np.sin(theta)))
+        return y1, y2, ta
+
+    def _miss(theta):
+        _y1, y2, ta = _heights(theta)
+        return y2 - x_near * np.tan(ta)
+
+    theta = brentq(_miss, 0.0, 0.95 * np.arcsin(na / nw)) if h > 0 else 0.0
+    y1, y2, _ta = _heights(theta)
+    E1 = np.array([x_far, y1])
+    E2 = np.array([x_near, y2])
+    y_app = y2 * (P[0] / x_near)
+
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    ax.add_patch(Rectangle((x_far, -60), depth + 40, 260, facecolor="#dceefb", zorder=0))
+    ax.add_patch(
+        Rectangle((x_near, -60), t, 260, facecolor="0.88", hatch="///",
+                  edgecolor="0.55", zorder=0)
+    )
+    ax.text(x_far + depth * 0.55, -38, "water\nn = 1.33", ha="center", fontsize=10)
+    ax.text(x_near + t / 2, max(h, y_app) * 1.25 + 14, "glass\n1.49", ha="center", fontsize=9)
+    ax.text(18, -38, "air\nn = 1.0", ha="center", fontsize=10)
+    ax.plot([P[0], E1[0], E2[0], C[0]], [P[1], E1[1], E2[1], C[1]],
+            color="#2060a0", lw=2.5, marker="o", ms=4, label="actual ray (refracted)")
+    ax.plot([C[0], P[0]], [C[1], P[1]], color="0.45", ls="--", lw=1.4,
+            label="straight ray (no glass/water)")
+    ax.scatter([P[0]], [P[1]], s=90, color="#2060a0", zorder=5)
+    ax.scatter([P[0]], [y_app], s=110, marker="x", color="#e06c00", zorder=5)
+    ax.plot([P[0], P[0]], [y_app, P[1]], color="#e06c00", ls=":", lw=1.2)
+    ax.scatter([C[0]], [C[1]], s=160, marker=">", color="red", zorder=5)
+    ax.annotate("camera", (C[0], C[1]), textcoords="offset points", xytext=(6, 8), fontsize=10)
+    ax.annotate("true point", (P[0], P[1]), textcoords="offset points", xytext=(-58, 8), fontsize=10)
+    ax.annotate("apparent point", (P[0], y_app), textcoords="offset points",
+                xytext=(-92, -16), fontsize=10, color="#e06c00")
+    ax.set_xlim(-25, P[0] + 30)
+    _ymax = max(h, y_app) * 1.3 + 12
+    ax.set_ylim(-50, _ymax)
+    ax.set_aspect("equal")
+    ax.set_xlabel("distance from camera along the axis (mm)")
+    ax.set_ylabel("height above the axis (mm)")
+    ax.set_title(
+        f"Refraction through a {t:.0f} mm glass plate: true height {h:.0f} mm "
+        f"appears at {y_app:.1f} mm "
+        f"(at {depth:.0f} mm beyond the glass)"
+    )
+    ax.legend(fontsize=9, loc="upper left")
+    fig.tight_layout()
+    fig
+    return (brentq,)
 
 
 @app.cell(hide_code=True)
