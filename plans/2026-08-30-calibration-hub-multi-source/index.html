@@ -1214,6 +1214,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-myptv-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for MyPTV users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-proptv-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for proPTV users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-pyopenlpt-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for pyOpenLPT users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3577,6 +3661,14 @@
 <h1 id="calibration-hub-multiple-sourcesalgorithms-oriaddpar">Calibration hub: multiple sources/algorithms -&gt; <code>.ori</code>/<code>.addpar</code><a class="headerlink" href="#calibration-hub-multiple-sourcesalgorithms-oriaddpar" title="Permanent link">&para;</a></h1>
 <blockquote>
 <p><strong>Update 2026-09-01:</strong> <code>PR #36</code> merged as <code>6a1e81aa</code> — Part 1 Doors A/B (OpenCV <code>K,dist,rvec,tvec</code> + <code>calibration_import.py</code> <code>angles_from_dm</code>/<code>calibration_from_opencv</code>, <code>presorted</code> bypass, <code>import_calibration.py</code>) and the example rig acceptance are done. Doors C/D (proPTV v19/20 polynomial grid, checkerboard <code>extra</code>), Tier1 standalone <code>dlt_resection</code>, <code>rig.yaml</code> auto-generation, <code>eps=None</code> derivation and zero-<code>cc</code> guard remain open. See <code>archive/2026-09-01-zarr-only-final-cutover-plan.md</code> for storage.</p>
+<p><strong>Update 2026-12-11:</strong> Door C is built for the three package models — proPTV Soloff
+(19-coefficient files zero-padded, trap counted in the reader), MyPTV Tsai and
+extended-Zolof, and pyOpenLPT PINHOLE/POLYNOMIAL/PINPLATE (scalar-Snell resampling) —
+in <code>calibration_import.py</code>, exposed as <code>scripts/import_calibration.py --source
+{proptv,myptv-tsai,myptv-extzolof,pyopenlpt,points,auto}</code> with a required <code>--volume</code>.
+Door A also gained a standalone points mode (DLT-seeded, no OpenCV model needed).
+User-facing pages: <code>docs/recipes/openptv2-for-{myptv,proptv,pyopenlpt}-users.md</code>.
+Still open from the original list: Door D checkerboard, <code>eps=None</code> derivation.</p>
 </blockquote>
 <p><strong>Status:</strong> implementation plan, ready to execute. Supersedes the
 2026-08-29/30 draft of this file (phased-roadmap framing), which is folded in
