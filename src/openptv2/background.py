@@ -242,8 +242,46 @@ def build_backgrounds(pm: Any, allow_few_frames: bool | None = None, log: Callab
     return backgrounds, frames
 
 
-def write_backgrounds(pm: Any, backgrounds: Sequence[np.ndarray], frames: Sequence[int]) -> list[Path]:
-    """Write ``background/bg_cam%d.tif`` and ``background/background.json`` next to the YAML."""
+def suggested_threshold(noise: float) -> int:
+    """A grey threshold for detection after the background: 3 x the camera noise, at least 3. Thresholds chosen for
+    the high-pass are usually much higher; after the background they hide faint particles (a two-rig setup, cameras 1-4:
+    15 -> 4 gave 18 times more particles on long moving tracks; cameras 5-8 matched best at 2-3; the aorta twin
+    found 77.6 % at 3 against 75.7 % at 10; docs/plans/2026-12-11-background-creator.md section 13)."""
+    return int(max(3, np.ceil(3.0 * float(noise))))
+
+
+def camera_noise(pm: Any, backgrounds: Sequence[np.ndarray], frames: Sequence[int], n_frames: int = 5) -> list[float]:
+    """Per camera, the noise left after subtracting the background: the RMS of (frame - background) over the pixels
+    where it is within +-4 grey (particles and edges left out; a median absolute deviation reads 0 for sub-grey
+    noise on 8-bit images), the median over ``n_frames`` of ``frames``."""
+    from openptv2.pipeline.ptv import _ParamView, read_frame_images
+
+    folder = _folder(pm)
+    seq = pm.get_parameter("sequence") or {}
+    bases = [str(b) if str(b) == "---" or Path(str(b)).is_absolute() else str(folder / str(b))
+             for b in seq.get("base_name", [])]
+    view = _ParamView(ptv=pm.get_parameter("ptv") or {}, masking={})
+    per_cam: list[list[float]] = [[] for _ in backgrounds]
+    for frame in sample_frames(frames, n_frames):
+        for c, image in enumerate(read_frame_images(view, bases, len(backgrounds), frame)):
+            d = np.asarray(image, np.float32) - np.asarray(backgrounds[c], np.float32)
+            quiet = d[np.abs(d) <= 4.0]
+            per_cam[c].append(float(np.sqrt(np.mean(quiet**2))) if quiet.size else 0.0)
+    return [round(float(np.median(v)), 2) if v else 0.0 for v in per_cam]
+
+
+def noise_report(pm: Any, noise: Sequence[float]) -> str:
+    """One line: the camera noise, the YAML's thresholds and the suggested thresholds with the background."""
+    thresholds = [int(t) for t in (pm.get_parameter("targ_rec") or {}).get("gvthres", [])][: len(noise)]
+    return (f"camera noise after the background: {', '.join(f'{n:.2f}' for n in noise)} grey; detection threshold "
+            f"targ_rec.gvthres {thresholds}; suggested with the background: "
+            f"{[suggested_threshold(n) for n in noise]} (3 x noise, at least 3)")
+
+
+def write_backgrounds(pm: Any, backgrounds: Sequence[np.ndarray], frames: Sequence[int],
+                      noise: Sequence[float] | None = None) -> list[Path]:
+    """Write ``background/bg_cam%d.tif`` and ``background/background.json`` next to the YAML (with the camera noise
+    and suggested thresholds when ``noise`` is given)."""
     from imageio.v3 import imwrite
 
     folder = _folder(pm)
@@ -253,7 +291,10 @@ def write_backgrounds(pm: Any, backgrounds: Sequence[np.ndarray], frames: Sequen
         tmp = path.with_name(path.name + ".part")
         imwrite(tmp, np.asarray(bg, np.uint8), extension=".tif")
         os.replace(tmp, path)
-    info = {"settings": background_settings(pm), "frames_used": [int(f) for f in frames]}
+    info: dict[str, Any] = {"settings": background_settings(pm), "frames_used": [int(f) for f in frames]}
+    if noise is not None:
+        info["noise_grey"] = [float(n) for n in noise]
+        info["suggested_threshold"] = [suggested_threshold(n) for n in noise]
     tmp = paths[0].parent / (INFO_NAME + ".part")
     tmp.write_text(json.dumps(info, indent=1))
     os.replace(tmp, paths[0].parent / INFO_NAME)
@@ -279,8 +320,10 @@ def ensure_background(pm: Any, log: Callable[[str], None] = print) -> bool:
     if not median_background_on(pm.get_parameter("masking")) or background_is_current(pm):
         return False
     backgrounds, frames = build_backgrounds(pm, log=log)
-    paths = write_backgrounds(pm, backgrounds, frames)
+    noise = camera_noise(pm, backgrounds, frames)
+    paths = write_backgrounds(pm, backgrounds, frames, noise)
     log(f"median background written: {paths[0].parent} ({len(paths)} cameras, {len(frames)} frames)")
+    log(noise_report(pm, noise))
     return True
 
 
@@ -302,10 +345,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    paths = write_backgrounds(pm, backgrounds, frames)
+    noise = camera_noise(pm, backgrounds, frames)
+    paths = write_backgrounds(pm, backgrounds, frames, noise)
     for path, bg in zip(paths, backgrounds, strict=True):
         p1, p50, p99 = np.percentile(bg, [1, 50, 99])
         print(f"{path}: grey p1 {p1:.0f}, median {p50:.0f}, p99 {p99:.0f}")
+    print(noise_report(pm, noise))
     if not median_background_on(pm.get_parameter("masking")):
         print("to use it, set masking.median_background: true (GUI: Main parameters, 'Median background')")
     return 0
