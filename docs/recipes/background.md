@@ -94,7 +94,35 @@ The tracks were as smooth as before, 76–87 % of the old long tracks were still
 static spot would). Matching takes longer with more particles. Check the dropped blobs by eye first:
 `notebooks/two_rig_setup_bubble_review.py` circles in orange what the limits remove.
 
-## 5. Look at it first
+## 5. Faint spots cut in two: the `soap_bubble` detector
+
+After the background, a far particle is a faint spot a few grey levels above the noise. Where the middle of the spot
+sits right at the threshold, the standard detector (which grows a blob only over pixels *above* the threshold) finds
+two blobs 1–3 px apart for one particle. Both are matched and tracked, and the track switches between them.
+
+The `soap_bubble` detection plugin runs the standard detector and joins blobs closer than `group_radius` into one
+target:
+
+```yaml
+plugins:
+  selected_detection: soap_bubble
+soap_bubble:
+  group_radius: 3      # px; 0 = the standard detector
+  centre: weighted     # weighted | midpoint | brightest | box
+```
+
+On the two-rig setup (frames 1901–2100, the limits of §4):
+
+| | points on tracks of 10+ frames, per frame | jitter | run time |
+|---|---|---|---|
+| cameras 1–4, standard → `soap_bubble` | 1,768 → 1,790 | 0.119 → 0.107 | 141 → 121 s |
+| cameras 5–8, standard → `soap_bubble` | 1,533 → 1,548 | 0.116 → 0.094 | 737 → 524 s |
+
+Keep `group_radius` small: 5 px joined different bubbles and lost up to 38 % of the long tracks. On dense, round
+tracer particles (the aorta twin), 3 px already merged real neighbours (75.7 → 68.8 % found); use 2 px or less there,
+or the standard detector.
+
+## 6. Look at it first
 
 ```bash
 uv run --extra viz marimo edit src/openptv2/gui/background_nb.py -- --yaml parameters_Run1.yaml
@@ -104,7 +132,7 @@ Build the background with the sliders, pick a camera and a frame, and compare th
 high-pass with those detected after the background (red circles). **Save** writes `background/` and switches the
 YAML to it.
 
-## 6. When it does not work
+## 7. When it does not work
 
 - **A recording of fewer than 20 frames.** A median of a few frames still contains particles, and subtracting it
   removes them (`test_data/test_cavity` has 4 frames: half of its matches were lost). The run stops with a message.
