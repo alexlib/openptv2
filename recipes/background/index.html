@@ -1183,10 +1183,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-look-at-it-first" class="md-nav__link">
+  <a href="#4-relax-the-size-and-grey-sum-limits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Look at it first
+        4. Relax the size and grey-sum limits
       
     </span>
   </a>
@@ -1194,10 +1194,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-when-it-does-not-work" class="md-nav__link">
+  <a href="#5-look-at-it-first" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. When it does not work
+        5. Look at it first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-when-it-does-not-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. When it does not work
       
     </span>
   </a>
@@ -3855,7 +3866,7 @@ real particles, and become ghosts.</p>
 <td>1.3 % / 75.7 %</td>
 </tr>
 <tr>
-<td>Ilmenau cameras 5–8: blobs per camera / how far cameras disagree (median, px)</td>
+<td>two-rig setup, cameras 5–8: blobs per camera / how far cameras disagree (median, px)</td>
 <td>4,250 / 1.9</td>
 <td>2,995 / 1.4</td>
 </tr>
@@ -3892,16 +3903,52 @@ same way.</p>
 <h2 id="3-lower-the-detection-threshold">3. Lower the detection threshold<a class="headerlink" href="#3-lower-the-detection-threshold" title="Permanent link">&para;</a></h2>
 <p>The grey threshold (<code>targ_rec.gvthres</code>) was usually chosen high enough to hide what the high-pass leaves of the
 scene. After the background, only camera noise remains (often 0.5–1 grey), so a much lower threshold finds the
-faint particles too. On Ilmenau cameras 1–4, going from 15 to 4 after the background gave 18 times more particles on
+faint particles too. On a two-rig setup, cameras 1–4, going from 15 to 4 after the background gave 18 times more particles on
 moving tracks of 10+ frames, and the cameras agreed better (1.5 instead of 2.6 px), which noise would not do.
-Lower it step by step and watch the number of particles matched in all cameras and on long tracks.</p>
-<h2 id="4-look-at-it-first">4. Look at it first<a class="headerlink" href="#4-look-at-it-first" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>viz<span class="w"> </span>marimo<span class="w"> </span>edit<span class="w"> </span>src/openptv2/gui/background_nb.py<span class="w"> </span>--<span class="w"> </span>--yaml<span class="w"> </span>parameters_Run1.yaml
+Lower it step by step and watch the number of particles matched in all cameras and on long tracks. When the
+background is built, openptv2 prints each camera's noise after the subtraction and a suggested threshold (3 x
+the noise, at least 3; also in <code>background/background.json</code>), next to the YAML's thresholds, for example:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>camera noise after the background: 0.83, 0.79, 0.77, 0.80 grey; detection threshold targ_rec.gvthres
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>[15, 15, 15, 15]; suggested with the background: [3, 3, 3, 3] (3 x noise, at least 3)
+</span></code></pre></div>
+<p>The threshold is not changed for you.</p>
+<h2 id="4-relax-the-size-and-grey-sum-limits">4. Relax the size and grey-sum limits<a class="headerlink" href="#4-relax-the-size-and-grey-sum-limits" title="Permanent link">&para;</a></h2>
+<p>The smallest blob (<code>targ_rec.nnmin</code>, <code>nxmin</code>, <code>nymin</code>) and the smallest sum of grey values (<code>targ_rec.sumg_min</code>) were
+also chosen for the images before the background. After it, a far particle can be 1–3 px with a peak of 5 grey: a
+grey sum of about 20. Limits such as <code>nnmin</code> 3 and <code>sumg_min</code> 50 then throw real particles away.</p>
+<p>On a two-rig setup with soap bubbles (frames 1901–2100), <code>nnmin</code> 1, <code>nxmin</code>/<code>nymin</code> 1 and <code>sumg_min</code> 10 instead of
+<code>nnmin</code> 3–5 and <code>sumg_min</code> 50 gave:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>points on tracks of 10+ frames, per frame</th>
+<th>jitter (step change / step)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cameras 1–4</td>
+<td>809 → 1,768</td>
+<td>0.12 → 0.11</td>
+</tr>
+<tr>
+<td>cameras 5–8</td>
+<td>855 → 1,533</td>
+<td>0.11 → 0.11</td>
+</tr>
+</tbody>
+</table>
+<p>The tracks were as smooth as before, 76–87 % of the old long tracks were still found, and no track stood still (a
+static spot would). Matching takes longer with more particles. Check the dropped blobs by eye first:
+<code>notebooks/two_rig_setup_bubble_review.py</code> circles in orange what the limits remove.</p>
+<h2 id="5-look-at-it-first">5. Look at it first<a class="headerlink" href="#5-look-at-it-first" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>viz<span class="w"> </span>marimo<span class="w"> </span>edit<span class="w"> </span>src/openptv2/gui/background_nb.py<span class="w"> </span>--<span class="w"> </span>--yaml<span class="w"> </span>parameters_Run1.yaml
 </span></code></pre></div>
 <p>Build the background with the sliders, pick a camera and a frame, and compare the particles detected after today's
 high-pass with those detected after the background (red circles). <strong>Save</strong> writes <code>background/</code> and switches the
 YAML to it.</p>
-<h2 id="5-when-it-does-not-work">5. When it does not work<a class="headerlink" href="#5-when-it-does-not-work" title="Permanent link">&para;</a></h2>
+<h2 id="6-when-it-does-not-work">6. When it does not work<a class="headerlink" href="#6-when-it-does-not-work" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A recording of fewer than 20 frames.</strong> A median of a few frames still contains particles, and subtracting it
   removes them (<code>test_data/test_cavity</code> has 4 frames: half of its matches were lost). The run stops with a message.
