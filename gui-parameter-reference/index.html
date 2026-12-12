@@ -1087,6 +1087,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../recipes/background/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Walls, wires, reflections detected as particles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../recipes/dense-seeding/" class="md-nav__link">
         
   
@@ -4286,6 +4314,11 @@
 <td>Size of the crosses that mark detected particles [px].</td>
 </tr>
 <tr>
+<td>Median background</td>
+<td><code>masking.median_background</code></td>
+<td>Remove the scene that does not move (walls, wires, reflections): per pixel, the median of 60 frames spread through the whole recording is subtracted before detection, and the high-pass is skipped. Built automatically into background/, also for a short test run (the recording needs at least 20 frames).</td>
+</tr>
+<tr>
 <td>Subtract mask</td>
 <td><code>masking.mask_flag</code></td>
 <td>Subtract a fixed background image from every frame before detection (walls, reflections that never move).</td>
@@ -4293,7 +4326,7 @@
 <tr>
 <td>Base name for the mask</td>
 <td><code>masking.mask_base_name</code></td>
-<td>The background images, with %d for the camera number (e.g. img/background_%d.tif).</td>
+<td>The background images, with %d for the camera number 1..n (# for 0..n-1 in older parameter sets), relative to the YAML folder (e.g. img/background_%d.tif).</td>
 </tr>
 <tr>
 <td>High pass filter</td>

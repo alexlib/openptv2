@@ -1,0 +1,4418 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Particle Tracking Velocimetry in 3D from several cameras. One pure-Python code base, compiled with Cython.">
+      
+      
+        <meta name="author" content="OpenPTV Community">
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Background creator: remove the static scene before detection (plan) - OpenPTV2 Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#background-creator-remove-the-static-scene-before-detection-plan" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="OpenPTV2 Documentation" class="md-header__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenPTV2 Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Background creator: remove the static scene before detection (plan)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../course/" class="md-tabs__link">
+          
+  
+  
+  Course (the basics)
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../recipes/" class="md-tabs__link">
+          
+  
+  
+  Recipes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation & Setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../first_steps/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  First Steps
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../tutorials/getting_started_tutorial/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../gui-parameters-guide/" class="md-tabs__link">
+          
+  
+  
+  User Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../recipes/plate-calibration-two-rigs/" class="md-tabs__link">
+          
+  
+  
+  Calibration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../calibration-rms-vs-rcm/" class="md-tabs__link">
+          
+  
+  
+  Reference and research
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../benchmarking_guide/" class="md-tabs__link">
+          
+  
+  
+  Benchmarks
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Running Tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../developer_guide/building/" class="md-tabs__link">
+          
+  
+  
+  Developer Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../algorithms/tracking/" class="md-tabs__link">
+          
+  
+  
+  Algorithms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../decisions/ADR-001-cython-optimization-plan/" class="md-tabs__link">
+          
+  
+  
+  Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="OpenPTV2 Documentation" class="md-nav__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OpenPTV2 Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Course (the basics)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Course (the basics)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/01-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/02-your-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Your data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/03-cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Cameras and calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/04-detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Find the particles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/05-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Match across cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/06-track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Track in time
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/07-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Is the result good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/08-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Is the calibration good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/09-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Use the results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Recipes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What to do in your situation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/camera-set-changes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracks break when the set of cameras changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/water-cell-two-sides/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras on both sides of a water cell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/background/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Walls, wires, reflections detected as particles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/dense-seeding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dense seeding, merged blobs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/accuracy-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Noisy velocities, jumps in the tracks (costs time)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/many-runs-and-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Many runs with one calibration, and servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/calibration-known-target/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One rig, a target with known 3D points
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/dumbbell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell, fix or check the scale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-myptv-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for MyPTV users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-proptv-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for proPTV users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-pyopenlpt-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for pyOpenLPT users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-pycalib-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for pycalib users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation & Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first_steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First Steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/getting_started_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your First Tracking (GUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/cavity_flow_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lid-Driven Cavity Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aorta_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aorta Flow (cloud-native)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/four_view_splitter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4-View Image Splitter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sequence & Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/parameters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/vfc_getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started with the Spatial Consensus (VFC)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../zarr-hdf5-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zarr & HDF5 Storage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Pipeline & Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_parameters_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Parameters (what to measure, how to set)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_advice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Advice (measure your data, get the values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Point Quality and Ghost Marks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracker-tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracker Engines & Parameters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which Tracker to Use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../two-phase-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The two_phase Tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../two-phase-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial Consensus & Cold-Start Bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../lagrangian_turbulence_quality_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lagrangian Turbulence Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/batch_processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command-Line Batch Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cloud-batch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cloud-like Batch Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../multi-folder-runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Folder Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tracking_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Visualization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/trackcorr_candidate_viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    trackcorr Candidate Viewer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tracking_debug_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug Visualization (broken, GUI panel)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../browser-gui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop GUI in a Browser (Xpra, Docker)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Calibration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/plate-calibration-two-rigs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two Rigs with a Hand-Held Plate (recipe)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plate-calibration-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration How-To (reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plate-calibration-worked-example/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration, Worked Example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../dual-rig-processing-chain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two-Rig Processing Chain (worked example)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration_best_practices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Best Practices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/particle_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Particle-Based Refinement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/dumbbell_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/warmup_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-Calibration (warmup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference and research
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference and research
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-rms-vs-rcm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reprojection RMS vs Ray Convergence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-bundle-adjustment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bundle Adjustment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracer-self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-consistency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Consistency Check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration-scale-bias/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration Scale Bias
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration-cavity-synthetic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration on a Synthetic Cavity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../synthetic-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Synthetic Truth Rig
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ray-tracing-vs-radial-shift/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray Tracing vs Radial Shift
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../holistic-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Holistic Tracking (merged blobs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration (API and scripts)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../camera-subset-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera-Subset Alignment (opt-in)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Benchmarks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking & Tracker Selection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking-benchmark-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Engine Benchmark Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developer Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/cython_and_pure_python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cython & Pure Python Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/free_threading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Free-Threaded Python (no-GIL)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/custom_tracking_plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/pipeline-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipeline Migration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/documentation_workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation Workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/writing_course_pages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing Course Pages and Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/packaging_and_releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging & Releases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../HOW_TO_TEST_GUI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Testing Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software_map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software Map (Trackers & Strategy)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/correspondence-eps0-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correspondence eps0 Semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/burgers_gap_relinking_case_study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Burgers Gap Relinking Case Study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/ADR-001-cython-optimization-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 Cython Optimization Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/ADR-002-pipeline-and-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Pipeline and Context
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="background-creator-remove-the-static-scene-before-detection-plan">Background creator: remove the static scene before detection (plan)<a class="headerlink" href="#background-creator-remove-the-static-scene-before-detection-plan" title="Permanent link">&para;</a></h1>
+<p>Status: approved 2026-12-11 as step 1 of the STB-lite plan (<code>docs/plans/2026-12-11-stb-lite-plan.md</code> on branch <code>shake_openptv2</code>), built on branch
+<code>feat/background</code>. Phases 0-4 done (§10, §11). The median background stays <strong>optional</strong> (<code>masking.median_background</code>, default off; user, 2026-12-12). Open: §12. Measurements behind it: STB insights §9 and §9.1,
+<code>bench/background_study.py</code>, <code>bench/rig_survey.py</code> (all on branch <code>shake_openptv2</code>, with the STB-lite plan).</p>
+<h2 id="1-why">1. Why<a class="headerlink" href="#1-why" title="Permanent link">&para;</a></h2>
+<p>Today openptv2 removes the scene with a high-pass filter: it subtracts a 25 px box average from every image. That
+keeps anything sharper than the box: wires, fittings, stent struts, reflections, edges. The detector then finds
+them as particles. They match with each other or with real particles, and the result is ghosts.</p>
+<p>The scene behind the particles barely changes during a run. Taking, at every pixel, the middle value (median)
+over frames spread through the run gives the scene without the particles, because a particle sits on a given
+pixel in only a few frames. Subtracting that image leaves the particles and the camera noise.</p>
+<p>What this did when measured:</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>today (high-pass)</th>
+<th>median background subtracted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aorta twin, regular PTV, 1 px band (truth known)</td>
+<td>7.4 % ghosts, 70.6 % of particles found</td>
+<td>0.7 % ghosts, 77.4 % found</td>
+</tr>
+<tr>
+<td>aorta twin, false blobs away from particles, per frame</td>
+<td>835</td>
+<td>21</td>
+</tr>
+<tr>
+<td>Ilmenau cameras 1–4</td>
+<td>blob count 100 %</td>
+<td>55–74 % (the rest were scene)</td>
+</tr>
+<tr>
+<td>Ilmenau cameras 5–8</td>
+<td>7–9 % of blobs larger than 50 px</td>
+<td>~0 %</td>
+</tr>
+<tr>
+<td>Ilmenau cameras 5–8, camera agreement (median / p90 px)</td>
+<td>1.9 / 8.2</td>
+<td>1.4 / 5.4</td>
+</tr>
+</tbody>
+</table>
+<p>On Ilmenau the scene was steady over 500 frames: the frame brightness varied by ≤ 0.16 %, and the background
+moved by 0.1–0.2 grey levels between the first and second half of the run.</p>
+<h2 id="2-what-exists-today-and-what-is-broken-in-it">2. What exists today, and what is broken in it<a class="headerlink" href="#2-what-exists-today-and-what-is-broken-in-it" title="Permanent link">&para;</a></h2>
+<p>There is already a way to subtract one image per camera: <code>masking.mask_flag</code> and <code>masking.mask_base_name</code>. Nobody
+builds the image for the user, and the subtraction itself has bugs:</p>
+<ol>
+<li><strong>Dark pixels wrap around to bright.</strong> Every reader does <code>np.clip(img - background, 0, 255)</code> on two <code>uint8</code>
+   arrays. The subtraction wraps before the clip, so a pixel 10 grey levels darker than the background becomes 246.
+   Camera noise is darker than the median at about half of all pixels, so today's subtraction turns half the
+   image into bright speckle. Checked: <code>uint8(10) - uint8(20)</code> gives <code>246</code>. Places:</li>
+<li><code>src/openptv2/pipeline/ptv.py:1022</code> (<code>read_frame_images</code>, also used by the parallel path);</li>
+<li><code>src/openptv2/pipeline/ptv.py:1451</code> (sequence loop);</li>
+<li><code>src/openptv2/gui/pyptv_gui.py:777</code>.</li>
+</ol>
+<p>A background saved as 16-bit makes the result <code>uint16</code> and wraps the same way.
+2. <strong>Three naming conventions.</strong>
+   - The pipeline replaces <code>%d</code> with camera 1..n.
+   - The GUI replaces <code>#</code> with camera <strong>0</strong>..n−1.
+   - The run log and preview use <code>%d</code> (1..n), resolved against the YAML folder.</p>
+<p>The pipeline reads relative to the working directory, which the batch runners set to the experiment folder
+   (<code>batch/pyptv_batch.py:249</code>) but other entry points may not.
+3. <strong>A failed read is silent.</strong> It prints "failed to read the mask" and the run continues without subtraction.
+4. <strong>The native image store skips it.</strong> Frames read from <code>res/images.zarr</code> are not subtracted
+   (<code>_read_frame_from_native_zarr</code> says so in its docstring).
+5. <strong>The sequence step always high-passes.</strong> Both sequence paths call <code>simple_highpass</code> without looking at
+   <code>ptv.hp_flag</code> (<code>ptv.py:255</code>, <code>ptv.py:1455</code>); only the GUI's preprocessing step reads it. This needs checking:
+   with the background removed, the high-pass may no longer be wanted (see §4, question 2).</p>
+<h2 id="3-design">3. Design<a class="headerlink" href="#3-design" title="Permanent link">&para;</a></h2>
+<h3 id="31-what-gets-built-per-camera">3.1 What gets built, per camera<a class="headerlink" href="#31-what-gets-built-per-camera" title="Permanent link">&para;</a></h3>
+<p>The work is done per camera, or per view for a splitter recording, from the same reader the pipeline uses: file →
+8-bit → splitter split → negative. The background is therefore subtracted from exactly the pixels detection sees.</p>
+<ul>
+<li><strong>Background</strong> (<code>bg_cam%d.tif</code>, 8-bit): the per-pixel median over N frames spread evenly through first..last
+  (default N = 50).</li>
+<li>Dense seeding: where particles cover a pixel in more than a few percent of frames, the median is pulled up.
+    The tool measures this coverage: the share of frames in which a pixel is above the detection threshold after
+    subtraction.</li>
+<li>Where the coverage is high it warns, and it offers a lower percentile instead of the median (<code>--percentile 20</code>).</li>
+<li><strong>Noise</strong> (<code>noise_cam%d.tif</code>, 32-bit float, grey levels): per pixel, the spread of the sampled frames around the
+  background (1.4826 × median absolute deviation), smoothed over 15 px.</li>
+<li>Bright parts of the scene are noisier. Ilmenau's leftover speckle sat exactly there.</li>
+<li><strong>Report</strong> (<code>background_report.json</code>), per camera:</li>
+<li>frame brightness flicker (%);</li>
+<li>drift (first half vs second half, p50 / p99);</li>
+<li>particle coverage (p99);</li>
+<li>noise p10 / p50 / p90 against the camera's detection threshold;</li>
+<li>a warning line for each check that fails.</li>
+</ul>
+<p>If the drift is larger than the noise, a single background is not enough for that run. The tool says so and
+  does not write the YAML (a moving background is not part of this plan).</p>
+<h3 id="32-how-it-is-used">3.2 How it is used<a class="headerlink" href="#32-how-it-is-used" title="Permanent link">&para;</a></h3>
+<p>One function, <code>subtract_background(img, bg, noise=None, k=0.0, gvthres=0)</code>, replaces the three copies of the
+subtraction above:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>out = clip(int(img) - int(bg) - extra, 0, 255) as uint8
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>extra = max(0, k * noise - gvthres)        # only where the noise is above what the threshold already covers
+</span></code></pre></div>
+<ul>
+<li><strong>The background part fixes bug 1</strong>: signed arithmetic, then clip.</li>
+<li><strong>The <code>extra</code> part is a local detection threshold.</strong></li>
+<li>Where the noise is low, <code>extra</code> is 0 and nothing changes.</li>
+<li>Where it is high, the pixel must rise <code>k</code> noise levels above the background to be detected.</li>
+</ul>
+<p>Raising the image floor this way, instead of passing a threshold map, leaves the compiled detector
+  (<code>segmentation.py</code>, a single <code>gvthres</code> per camera) untouched. Inside a 3–5 px spot the noise map is nearly flat,
+  so blob centres shift by a negligible amount. Phase 0 measures that shift.
+- <strong>All readers call it</strong>: <code>read_frame_images</code>, the sequence loop, the GUI and the native image store. A missing
+  or wrongly sized background is an error, not a printed line.</p>
+<h3 id="33-yaml">3.3 YAML<a class="headerlink" href="#33-yaml" title="Permanent link">&para;</a></h3>
+<p>The existing keys are kept, and two are added:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">masking</span><span class="p">:</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">mask_flag</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">mask_base_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">background/bg_cam%d.tif</span><span class="w">      </span><span class="c1"># %d = camera 1..n, resolved against the YAML folder</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">noise_base_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">background/noise_cam%d.tif</span><span class="w">  </span><span class="c1"># new; "" = no noise map</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">noise_k</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4.0</span><span class="w">                                 </span><span class="c1"># new; 0 = no local threshold</span>
+</span></code></pre></div>
+<p><code>#</code> (camera 0..n−1, the GUI's convention) keeps working for old parameter sets (see §4, question 1).</p>
+<h3 id="34-tools">3.4 Tools<a class="headerlink" href="#34-tools" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>src/openptv2/background.py</code>: computation only. It contains <code>estimate_background</code>, <code>subtract_background</code>,
+  <code>write_background</code> and <code>background_report</code>, and is tested.</li>
+<li>A command, <code>openptv2-background &lt;yaml&gt; [--first --last] [--samples 50] [--percentile 50] [--k 4] [--out background]</code>.</li>
+<li>It writes the images and the report.</li>
+<li>With <code>--set-yaml</code> it also writes the <code>masking</code> keys into the YAML, so the run is reproducible from the YAML.</li>
+<li>A marimo viewer, <code>src/openptv2/gui/background_nb.py</code>.</li>
+<li>Camera and frame pickers.</li>
+<li>Panels: raw, background, noise map, today (high-pass), subtracted, subtracted with the local threshold.</li>
+<li>Each panel shows the detected blobs drawn on it and their count.</li>
+<li>Sliders for <code>k</code>, the percentile and the number of frames.</li>
+<li>A button that writes the files.</li>
+</ul>
+<h2 id="4-questions-phase-0-answers-by-measurement">4. Questions Phase 0 answers by measurement<a class="headerlink" href="#4-questions-phase-0-answers-by-measurement" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Which <code>k</code> (noise levels) gives the best result? Tried values: 0, 3, 4, 5.</li>
+<li><strong>Background with or without the high-pass after it?</strong> The high-pass after subtraction is gentle on small spots
+   but reshapes them (it was ×1.6 of the leftover light in the STB work).</li>
+<li><strong>Median or a lower percentile?</strong> This matters at dense seeding (test_STB, high-ppp twin).</li>
+<li><strong>How many frames?</strong> 20 vs 50 vs 100.</li>
+<li><strong>How far does the local threshold move blob centres?</strong> Measured against truth on the twin.</li>
+</ol>
+<h2 id="5-phases">5. Phases<a class="headerlink" href="#5-phases" title="Permanent link">&para;</a></h2>
+<p><strong>Phase 0: measure (bench only, no product code).</strong> Extend <code>bench/background_study.py</code> with:
+- background + high-pass;
+- the noise map and <code>k</code>;
+- the percentile;
+- the frame count;
+- the blob-centre shift (twin, with truth).</p>
+<p>Run on:</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>rig</th>
+<th>what it shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aorta twin</td>
+<td>splitter, refraction, truth</td>
+<td>ghosts / found with regular PTV</td>
+</tr>
+<tr>
+<td>wp2 (CompleteTest-e2e)</td>
+<td>splitter, real</td>
+<td>track lengths, realism metrics</td>
+</tr>
+<tr>
+<td>test_cavity</td>
+<td>4 cameras, opposite views</td>
+<td>a clean case must not get worse</td>
+</tr>
+<tr>
+<td>Ilmenau 1–4, 5–8</td>
+<td>4 cameras each, cluttered</td>
+<td>blobs, big blobs, matches at a tight band</td>
+</tr>
+<tr>
+<td>allCam</td>
+<td>4 cameras, legacy</td>
+<td>reproduces legacy; must not get worse</td>
+</tr>
+<tr>
+<td>test_STB</td>
+<td>synthetic, dense</td>
+<td>percentile choice at high seeding</td>
+</tr>
+</tbody>
+</table>
+<p>The YAML is unchanged except for the background. Results go into this plan.</p>
+<p><strong>Phase 0 results (2026-12-11, <code>bench/background_phase0.py</code>, 3 test frames per case not among the sampled ones).</strong>
+Matched points with the YAML's band; "all cams" = matched in every camera; agreement = how far a fully matched point
+projects from its blobs (median / p90, px). Only the twin has truth.</p>
+<table>
+<thead>
+<tr>
+<th>case (frames in run)</th>
+<th>today (high-pass)</th>
+<th>background (median of 100)</th>
+<th>median, then high-pass</th>
+<th>20th percentile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aorta twin (400), truth: ghosts / found</td>
+<td>7.8 % / 68.8 %</td>
+<td><strong>1.3 % / 75.7 %</strong></td>
+<td>1.2 % / 70.1 %</td>
+<td><strong>1.0 % / 76.4 %</strong></td>
+</tr>
+<tr>
+<td>wp2 (1072): matched / all cams / big blobs</td>
+<td>1123 / 682 / 0.24 %</td>
+<td>1217 / 710 / 0.04 %</td>
+<td>1153 / 691 / 0.02 %</td>
+<td>1220 / 717 / 0.24 %</td>
+</tr>
+<tr>
+<td>LV wp4 (25)</td>
+<td>1003 / 500 / 0.13 %</td>
+<td>925 / 443 / 0.01 %</td>
+<td>874 / 424 / 0 %</td>
+<td>1014 / 501 / 0.05 %</td>
+</tr>
+<tr>
+<td>Ilmenau 1–4 (500): matched / all cams / agreement</td>
+<td>627 / 187 / 2.73</td>
+<td>487 / 179 / 2.57</td>
+<td>460 / 159 / 2.64</td>
+<td>529 / 202 / 2.60</td>
+</tr>
+<tr>
+<td>Ilmenau 5–8 (500)</td>
+<td>3208 / 2324 / 1.92 (p90 8.1)</td>
+<td>2323 / 1756 / 1.39 (5.3)</td>
+<td>2322 / 1760 / 1.39 (5.3)</td>
+<td>2588 / 2015 / 1.31 (4.9)</td>
+</tr>
+<tr>
+<td>test_cavity (4): matched / all cams / agreement</td>
+<td>1680 / 457 / 0.76 (3.4)</td>
+<td>805 / 257 / 0.60 (2.0)</td>
+<td>669 / 214 / 0.57 (1.9)</td>
+<td>1390 / 470 / 0.71 (2.2)</td>
+</tr>
+<tr>
+<td>allCam (5)</td>
+<td>537 / 537 / 0.59</td>
+<td>469 / 469 / 0.63</td>
+<td>460 / 460 / 0.63</td>
+<td>532 / 532 / 0.61</td>
+</tr>
+<tr>
+<td>test_STB (100, synthetic, no scene)</td>
+<td>10380 / 6238</td>
+<td>10393 / 6242</td>
+<td>10375 / 6226</td>
+<td>10396 / 6249</td>
+</tr>
+<tr>
+<td>case 352 (145, synthetic, no scene)</td>
+<td>200 / 200</td>
+<td>198 / 198</td>
+<td>200 / 200</td>
+<td>198 / 198</td>
+</tr>
+</tbody>
+</table>
+<p>Answers to §4:
+1. <strong>Noise-scaled threshold (<code>k</code>): no gain anywhere.</strong> On every case it only removed matches (wp2 1217 → 1065 at
+   k = 4; Ilmenau 5–8 1756 → 1662 in all cameras) without better agreement; the camera noise is 0.4–1.1 grey (p90)
+   against thresholds of 3–30. Blob centres moved &lt; 0.04 px. Drop it from Phase 2; the report still prints the noise.
+2. <strong>High-pass after the background: no.</strong> It never helped and cost 5 points of found particles on the twin
+   (75.7 → 70.1 %). With a background, the sequence step should not high-pass.
+3. <strong>Median or 20th percentile:</strong> the 20th percentile was as good or better wherever the run is long: on the twin
+   (truth) fewer ghosts and more found, on Ilmenau 5–8 15 % more points in all cameras with better agreement. Where
+   particles cover a pixel often (twin, wp2, LV: up to 30–45 % of frames at the busiest pixels), the median keeps
+   some particle light in the background. It leaves slightly more large blobs on wp2 (0.24 %, as today).
+4. <strong>Frames:</strong> 20, 50 and 100 frames gave the same results on every long run. <strong>Short runs are the problem:</strong>
+   test_cavity (4 frames) and allCam (5) have particles in their background, so subtraction removes half the matches
+   on test_cavity. The creator must ask for at least ~20 frames spread through the run, and say so when there are
+   fewer.
+5. Centre shift from the local threshold: &lt; 0.04 px (moot, see 1).</p>
+<p>Neutral where there is no scene (test_STB, case 352): the change does no harm on clean synthetic images.</p>
+<p><strong>Phase 1: fix today's subtraction (tests first).</strong>
+- A failing test reproduces the wrap-around.
+- One <code>subtract_background</code> replaces the three copies.
+- One naming rule, resolved against the YAML folder.
+- The native image store subtracts too.
+- A failed read is an error.
+- Decide <code>hp_flag</code> in the sequence step.</p>
+<p>This phase is useful alone: anyone who already supplies a background image gets a correct result.</p>
+<p><strong>Phase 1 done (2026-12-11).</strong> <code>src/openptv2/background.py</code> (<code>background_path</code>, <code>read_background</code>,
+<code>subtract_background</code>, <code>subtract_camera_background</code>, <code>apply_backgrounds</code>) is used by <code>read_frame_images</code> (and so the
+parallel workers), the serial sequence loop, the native image store, the GUI's high-pass action, the run log and the
+preview. Tests: <code>tests/unit/test_background.py</code>; on the old code 6 of its 7 tests failed (a pixel 10 grey levels
+below the background came out as 246; a 16-bit background gave 255). Behaviour changes: a missing or wrongly sized
+background stops the run; <code>#</code> now counts cameras from 0 everywhere (it was GUI-only); relative names are read from
+the YAML folder when the reader knows it (the parallel workers still read from the working directory, which the
+batch runners set to the experiment folder). Not changed: the native image store still skips the ROI mask; the
+sequence step still always high-passes (<code>hp_flag</code> is left to Phase 0's measurement, since changing it changes every
+case's results).</p>
+<p><strong>Phase 2: the creator.</strong>
+- <code>estimate_background</code>, the noise map, the report, <code>write_background</code>, and the command with <code>--set-yaml</code>.
+- The two new YAML keys in <code>parameter_models.py</code>, the GUI parameter tips and the run log, which already hashes
+  the mask files (<code>run_log.py:112</code>) and will hash the noise files too.</p>
+<p><strong>Phase 3: the marimo viewer.</strong></p>
+<p><strong>Phase 4: whole-run check and documentation.</strong>
+- Detection → matching → tracking on the Phase 0 cases, before vs after, with the realism metrics.
+- A user page <code>docs/background.md</code>: when to use the creator, how to read the report, and what to do when the
+  drift check fails.</p>
+<h2 id="6-success-criteria">6. Success criteria<a class="headerlink" href="#6-success-criteria" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Twin, regular PTV at the YAML band:</strong> ghosts ≤ 1 % and found ≥ 75 % (measured by hand: 0.7 %, 77.4 %).</li>
+<li><strong>Ilmenau, both rigs:</strong></li>
+<li>large blobs (&gt; 50 px) ≤ 1 %;</li>
+<li>no fewer four-camera matches at the YAML band than today;</li>
+<li>camera agreement not worse.</li>
+<li><strong>test_cavity, allCam, wp2:</strong> found particles and median track length within 1 % of today, or better.</li>
+<li><strong>The local threshold</strong> moves blob centres by &lt; 0.05 px median on the twin.</li>
+<li><strong>Tests:</strong></li>
+<li>the wrap-around test passes;</li>
+<li>pytest, mypy and ruff stay clean;</li>
+<li>the pure-Python fallback run passes, as for any change touching <code>algorithms/</code> (Phase 1 should not need to
+    touch it).</li>
+</ul>
+<h2 id="7-not-in-this-plan">7. Not in this plan<a class="headerlink" href="#7-not-in-this-plan" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A background that moves over the run (running median). The report detects that case; it gets built when a
+  real case needs it.</li>
+<li>A spatially varying spot model, or calibrating on the particles. Those are in
+  the STB-lite plan and
+  the rig and calibration plan (both on branch <code>shake_openptv2</code>). The background is their prerequisite
+  (STB-lite plan, §4).</li>
+<li>Keeping more than 8 bits. Measured: no gain on cameras 5–8, +5–17 % faint blobs on cameras 1–4. Revisit only
+  if faint particles turn out to be missing.</li>
+</ul>
+<h2 id="8-decisions-for-the-user">8. Decisions for the user<a class="headerlink" href="#8-decisions-for-the-user" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Keep <code>#</code> (0-based) for old GUI parameter sets?</strong> Recommended: yes, read both; write only <code>%d</code>.</li>
+<li><strong>Where to build.</strong> The background is independent of Shake-The-Box. Recommended: its own branch from <code>main</code>
+   (<code>feat/background</code>), in a separate worktree, so it can be merged alone. The plan document stays here as well.</li>
+<li><strong>Default <code>k</code>.</strong> Recommended: decide from Phase 0; until then <code>noise_k: 0</code> (off), so a plain background
+   behaves exactly as described in §3.2 with no local threshold.</li>
+</ol>
+<h2 id="9-issue-78-median-background-removal-in-cython-what-to-take">9. Issue #78 ("median background removal in Cython"): what to take<a class="headerlink" href="#9-issue-78-median-background-removal-in-cython-what-to-take" title="Permanent link">&para;</a></h2>
+<p><a href="https://github.com/alexlib/openptv2/issues/78">Issue #78</a> attaches <code>openptv_bgsub.py</code> (numpy/scipy; the <code>.c</code> file is
+Cython output from it), an example that writes residual and mask TIFFs, and a marimo demo, all set up on Ilmenau
+<code>Messung_1</code>. Compared with this plan and its Phase 0 measurements:</p>
+<table>
+<thead>
+<tr>
+<th>#78 does</th>
+<th>measured / decided here</th>
+<th>take?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>temporal median from N frames spread evenly through the run (default 60)</td>
+<td>the core of this plan; 20 frames were as good as 100 on every long run</td>
+<td><strong>yes</strong> (default 60 is safe)</td>
+</tr>
+<tr>
+<td>reads the file's own bit depth (16-bit, float32)</td>
+<td>openptv2 reads 8-bit; Phase 0 earlier: 4x finer grey levels gave +5–17 % faint blobs on cameras 1–4, noise only on 5–8</td>
+<td>later, if faint particles are missing</td>
+</tr>
+<tr>
+<td>marks background pixels at 65520 (Ilmenau's 12-bit saturation, shifted) and zeroes them</td>
+<td>subtracting with a clip already gives 0 wherever the background is saturated; 65520 is Ilmenau-specific</td>
+<td>no (already covered)</td>
+</tr>
+<tr>
+<td>one global noise level from differences of consecutive sampled frames (MAD / 0.6745), threshold = 4 x noise</td>
+<td>a noise-scaled threshold gave no gain on any case (§5 Phase 0, answer 1); a frame difference has sqrt(2) x the noise of one frame, and sampled frames are far apart, so particles enter the estimate</td>
+<td>no; openptv2's per-camera <code>gvthres</code> stays</td>
+</tr>
+<tr>
+<td>its own detection: threshold, 3x3 binary opening, connected components</td>
+<td>the opening deletes small particles: on the twin 51–54 % of the particles openptv2's detector finds after median subtraction (median blob 9 px), on Ilmenau 1–4 82–97 % (median blob 4–6 px). Suited to large bubbles, not tracers. openptv2's <code>target_recognition</code> already splits and centres blobs</td>
+<td>no</td>
+</tr>
+<tr>
+<td>writes residual (int16-offset) and mask TIFFs for every frame</td>
+<td>a second copy of every image on disk; Phase 1 subtracts in memory where every reader gets its images</td>
+<td>no; write only the background image per camera</td>
+</tr>
+<tr>
+<td>new YAML section <code>background_subtraction</code></td>
+<td><code>masking.mask_flag</code> / <code>mask_base_name</code> already exist and are fixed (Phase 1)</td>
+<td>no new section for the subtraction; the creator's own settings (frames, statistic) can live under <code>masking</code></td>
+</tr>
+<tr>
+<td>Cython</td>
+<td>the work is <code>np.median</code> and one subtraction per frame; Cython adds a build step without speed-up</td>
+<td>no</td>
+</tr>
+<tr>
+<td>marimo demo: frame slider, background, residual, mask, zoom</td>
+<td>the viewer of §3.4</td>
+<td><strong>yes</strong>, as <code>gui/background_nb.py</code>, without hard-coded paths and with openptv2's detector</td>
+</tr>
+</tbody>
+</table>
+<p>So: #78's median is what gets implemented (the 20th percentile, measured slightly better on long runs, stays an
+option), built from the pipeline's own reader (8-bit, splitter, negative), written as one image per camera for the
+existing <code>masking</code> settings, with the high-pass skipped when a background is subtracted.</p>
+<h2 id="10-built-2026-12-11-following-issue-78-and-the-decisions-above">10. Built (2026-12-11), following issue #78 and the decisions above<a class="headerlink" href="#10-built-2026-12-11-following-issue-78-and-the-decisions-above" title="Permanent link">&para;</a></h2>
+<p>Decisions (user, 2026-12-11): build #78's median on <code>feat/background</code> in Cython (nogil), with a GUI checkbox and a
+YAML setting; skip the high-pass whenever a background is subtracted; refuse fewer than 20 frames unless overridden;
+build from the whole recording, not the run's <code>first..last</code> (a short test run must work and must not rebuild it).</p>
+<ul>
+<li><code>src/openptv2/algorithms/background_kernels.py</code> (compiled, nogil): <code>stack_rank</code> (per-pixel rank of a frame stack by
+  counting the 256 grey levels, 0.47 s for 60 frames of 2560x2048 against ~3 s for <code>np.median</code>) and <code>subtract_clip</code>.</li>
+<li><code>src/openptv2/background.py</code>: <code>recording_frames</code> (the frames on disk for every camera), <code>build_backgrounds</code>,
+  <code>write_backgrounds</code> (atomic), <code>background_is_current</code> / <code>ensure_background</code> (rebuilt when <code>background.json</code> no
+  longer matches), <code>subtract_camera_background</code>, <code>background_active</code>, and the command <code>openptv2-background</code>.</li>
+<li>YAML <code>masking.median_background</code> (GUI: Main parameters, "Median background"), <code>background_frames</code> (60),
+  <code>background_percentile</code> (50), <code>background_allow_few_frames</code> (false). Written to <code>background/bg_cam%d.tif</code>.</li>
+<li>The pipeline (<code>detect_frames</code>, the parallel workers, the older python sequence loop, the parallel batch runner
+  before its chunks, the GUI's high-pass action) builds it when needed and skips the high-pass via
+  <code>ptv.detection_image</code>.</li>
+<li>Viewer <code>src/openptv2/gui/background_nb.py</code>; recipe <code>docs/recipes/background.md</code>.</li>
+<li>Not taken from #78: the 3x3 opening (deletes 51–97 % of tracers), the global noise threshold, residual/mask TIFFs
+  per frame, a new YAML section, the 65520 saturation constant (§9).</li>
+</ul>
+<p><strong>End to end on the aorta twin</strong> (400 frames, <code>openptv2-batch --mode both</code>, scored against truth):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>today</th>
+<th><code>median_background: true</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ghosts</td>
+<td>7.5 %</td>
+<td><strong>1.2 %</strong></td>
+</tr>
+<tr>
+<td>particles found</td>
+<td>69.5 %</td>
+<td><strong>75.9 %</strong></td>
+</tr>
+<tr>
+<td>clean tracks</td>
+<td>94.8 %</td>
+<td>97.1 %</td>
+</tr>
+<tr>
+<td>points per frame on clean tracks of 10+ frames</td>
+<td>905</td>
+<td><strong>993</strong></td>
+</tr>
+<tr>
+<td>run time (sequence + tracking)</td>
+<td>38 s</td>
+<td>38 s (background included)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="11-real-cases-end-to-end-and-the-ilmenau-study-2026-12-12">11. Real cases end to end, and the Ilmenau study (2026-12-12)<a class="headerlink" href="#11-real-cases-end-to-end-and-the-ilmenau-study-2026-12-12" title="Permanent link">&para;</a></h2>
+<p>Whole pipeline (<code>openptv2-batch --mode both</code>) on scratch copies, today against <code>median_background: true</code>. No truth:
+"moving / motionless" = points per frame on tracks of 10+ frames whose median step is above / below 10 % of the
+median step of all such tracks (motionless long tracks are the scene matched in every camera).</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>today</th>
+<th>median background</th>
+<th>note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>aorta twin (truth)</td>
+<td>ghosts 7.5 %, found 69.5 %, 905 on clean 10+ tracks</td>
+<td>ghosts 1.2 %, found 75.9 %, 993</td>
+<td>§10</td>
+</tr>
+<tr>
+<td>wp2 (1,072 frames)</td>
+<td>moving 907, motionless 5</td>
+<td>moving 948, motionless 1</td>
+<td></td>
+</tr>
+<tr>
+<td>LV wp4 (25 of 3,732 frames)</td>
+<td>77 points/frame</td>
+<td>83</td>
+<td>neither run makes tracks (separate issue)</td>
+</tr>
+<tr>
+<td>allCam (5 frames)</td>
+<td>—</td>
+<td>refused, as designed</td>
+<td></td>
+</tr>
+<tr>
+<td>Ilmenau 1–4, threshold 15</td>
+<td>moving 38, motionless 10</td>
+<td>moving 36, motionless 0</td>
+<td></td>
+</tr>
+<tr>
+<td>Ilmenau 1–4, <strong>threshold 4</strong></td>
+<td>high-pass: moving 548, 2,864 points/frame</td>
+<td><strong>moving 671</strong>, 2,215 points/frame</td>
+<td>18x today's 38</td>
+</tr>
+<tr>
+<td>Ilmenau 5–8 (threshold 3, frames 1901–2332)</td>
+<td>moving 681, motionless 12, 3,151 points/frame</td>
+<td><strong>moving 865</strong>, motionless 0, 2,298</td>
+<td>+27 %</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What the background removes on Ilmenau</strong> (<code>bench/background_lost_blobs.py</code>, frames 2151 and 2276): the blobs the
+high-pass finds and the subtracted image does not are (a) static: 9–28 px, on bright structure, and (b) blobs whose
+position jitters along static structure (wire edges, the mottled pattern of cameras 5–8). Crops of every one of 24
+per rig show the scene, unchanged in the background, and only noise after subtraction; the real bubbles in the same
+crops survive. No moving bubble was seen removed.</p>
+<p><strong>Why Ilmenau seemed to have few bubbles: the threshold.</strong> Cameras 1–4 use grey threshold 15, high enough to keep
+the high-pass's scene leftovers down; after subtraction the camera noise is 0.4–1 grey. Detection after subtraction
+at lower thresholds, frames 2151 and 2276, per camera and frame:</p>
+<table>
+<thead>
+<tr>
+<th>rig 1–4</th>
+<th>blobs</th>
+<th>matched</th>
+<th>in all 4 cameras</th>
+<th>disagreement p50 / p90 (px)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>high-pass, 15 (today)</td>
+<td>1,659</td>
+<td>634</td>
+<td>192</td>
+<td>2.64 / 5.07</td>
+</tr>
+<tr>
+<td>background, 15</td>
+<td>1,134</td>
+<td>496</td>
+<td>190</td>
+<td>2.49 / 4.86</td>
+</tr>
+<tr>
+<td>background, 6</td>
+<td>2,378</td>
+<td>1,564</td>
+<td>774</td>
+<td>2.06 / 4.62</td>
+</tr>
+<tr>
+<td>background, 3</td>
+<td>3,175</td>
+<td>2,326</td>
+<td>1,395</td>
+<td>1.53 / 4.13</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>rig 5–8</th>
+<th>blobs</th>
+<th>matched</th>
+<th>in all 4 cameras</th>
+<th>disagreement p50 / p90 (px)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>high-pass, 3 (today)</td>
+<td>4,202</td>
+<td>3,144</td>
+<td>2,238</td>
+<td>1.94 / 8.15</td>
+</tr>
+<tr>
+<td>background, 3</td>
+<td>2,942</td>
+<td>2,249</td>
+<td>1,689</td>
+<td>1.41 / 5.42</td>
+</tr>
+<tr>
+<td>background, 2</td>
+<td>3,181</td>
+<td>2,504</td>
+<td>1,940</td>
+<td>1.32 / 4.84</td>
+</tr>
+</tbody>
+</table>
+<p>The cameras agree better as the threshold drops, which noise would not do: the new matches are real, faint bubbles,
+and the tracks confirm it (moving points on long tracks 38 -&gt; 671 on rig 1–4). With the high-pass, a threshold of 4
+also finds more (548) but with a third more points and fewer long tracks: the scene comes back.</p>
+<p><strong>Data problem found:</strong> <code>Messung_8/00002333.tiff</code> is truncated (3 MB of 10 MB); it is the first frame of the rig 5–8
+YAML (2333..2400), so that run fails with or without the background ("failed to read 10485760 bytes").</p>
+<p><strong>Run time:</strong> rig 5–8 took 1,953 s with the background against 1,117 s without (432 frames, sequence + tracking);
+rig 1–4 at threshold 4 was faster (168 s vs 222 s). Not yet explained (tracking of more, longer tracks?).</p>
+<h2 id="12-next">12. Next<a class="headerlink" href="#12-next" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Threshold with a background.</strong> The YAML threshold was tuned for the high-pass; after subtraction it can come
+   down to a few times the camera noise. Options: document it (recipe, done), print the noise per camera when the
+   background is built so users can choose, or a threshold relative to the measured noise. Decide after a second
+   real case with truth (the aorta twin is already at threshold 10 with noise ~1).</li>
+<li>Explain the slower rig 5–8 run with the background.</li>
+<li>Ilmenau's calibration (cameras 1.3–2.6 px apart even with the background): recalibrate or self-calibrate (step 2 of
+   the STB-lite plan).</li>
+<li>Report the truncated <code>Messung_8/00002333.tiff</code> to whoever holds the data.</li>
+<li><strong>Soap bubbles need their own detector</strong> (user, 2026-12-12). On Ilmenau each bubble shows as two or three glints
+   (seen in <code>notebooks/ilmenau_background_review.py</code>), so blob detection counts one bubble as two or three particles;
+   the matching then has more wrong partners. A separate step, not part of the background work.</li>
+</ol>
+<p>Wiring (2026-12-12): the main GUI's <em>High pass filter / background</em> entry builds and subtracts the background and skips
+the high-pass, and <em>Image coord</em> detects on the result (checked on Ilmenau 1–4: 1,819 / 1,983 / 977 / 1,146 blobs per
+camera with the high-pass at threshold 15, 3,563 / 3,431 / 2,640 / 2,563 with the background at threshold 4); batch and
+the GUI's <em>Sequence</em> go through <code>detect_frames</code>. The bubble detection plugin skips its own background when one is
+already subtracted.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
