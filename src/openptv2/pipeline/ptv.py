@@ -940,8 +940,13 @@ def _frame_image_name(base_name, frame: int) -> Path:
 
 
 def _read_gray_uint8(imname: Path) -> np.ndarray:
-    """Read an image as 2D uint8 grayscale."""
-    img = imread(imname)
+    """Read an image as 2D uint8 grayscale. An unreadable file (truncated, corrupt) is a ValueError naming it."""
+    try:
+        img = imread(imname)
+    except FileNotFoundError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"cannot read image {imname}: {exc}") from exc
     if img.ndim > 2:
         img = rgb2gray(img[:, :, :3])
     if img.dtype != np.uint8:

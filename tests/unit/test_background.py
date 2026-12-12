@@ -242,3 +242,29 @@ def test_only_frames_every_camera_has_count(tmp_path):
     _run(tmp_path, 25)
     (tmp_path / "img" / "cam2.7.tif").unlink()
     assert 7 not in bgm.recording_frames(_PM(tmp_path, 25))
+
+
+def test_an_unreadable_image_names_its_file(tmp_path, monkeypatch):
+    """A truncated TIFF (as one frame of a real recording was) stops the run with the file's name in the message."""
+    monkeypatch.chdir(tmp_path)
+    bases = _case(tmp_path, "bg/bg_cam%d.tif")
+    good = (tmp_path / "img" / "cam2.1.tif").read_bytes()
+    (tmp_path / "img" / "cam2.1.tif").write_bytes(good[: len(good) // 3])
+    pm = _Params(tmp_path, ptv={}, masking={})
+    with pytest.raises(ValueError, match="cam2.1.tif"):
+        ptv.read_frame_images(pm, bases, 2, 1)
+
+
+def test_building_records_the_camera_noise_and_suggests_a_threshold(tmp_path):
+    """background.json holds each camera's noise after subtraction; the suggestion is 3 x noise, at least 3."""
+    import json
+
+    _run(tmp_path, 25)
+    pm = _PM(tmp_path, 25)
+    messages = []
+    bgm.ensure_background(pm, log=messages.append)
+    info = json.loads((tmp_path / "background" / "background.json").read_text())
+    assert len(info["noise_grey"]) == 2 and all(n >= 0 for n in info["noise_grey"])
+    assert info["suggested_threshold"] == [3, 3]  # a scene with no noise: the floor
+    assert any("suggested" in m and "gvthres" in m for m in messages)
+    assert bgm.suggested_threshold(0.8) == 3 and bgm.suggested_threshold(1.6) == 5
