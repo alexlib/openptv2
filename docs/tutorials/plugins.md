@@ -29,6 +29,7 @@ A run has three stages, and each is a plugin you can swap. Only the run store pa
 | --- | --- | --- |
 | `default` | detection | Threshold and size limits. Splits four-view splitter images when `ptv.splitter` is on (see the [4-view splitter tutorial](four_view_splitter/README.md)). |
 | `bubble` | detection | Faint bubbles and glare points: local contrast, glare spots merged. Options in `bubble_detection:`. |
+| `soap_bubble` | detection | The standard detector, then blobs closer than `soap_bubble.group_radius` (default 3 px) joined into one target: a faint spot the threshold cut in two. For soap bubbles after the [median background](../recipes/background.md). |
 | `contour` | detection | Masks each frame to its largest smooth contour first. |
 | `rembg`, `rembg_contour` | detection | Removes the background with [rembg](https://github.com/danielgatis/rembg) first; `rembg_contour` also writes the mask area per frame to `res/mask_areas.csv`. Requires `openptv2[rembg]`. |
 | `existing` | detection | Detects nothing: match the particles already in the store. |

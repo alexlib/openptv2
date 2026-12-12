@@ -1,4 +1,4 @@
-"""The soap_bubble detection plugin: glints closer than the group radius become one bubble."""
+"""The soap_bubble detection plugin: blobs closer than the join radius become one target."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from openptv2.plugins.loader import BUILTIN_DETECTION_PLUGINS, resolve_plugin_mo
 from openptv2.plugins.soap_bubble_detection import (
     SoapBubbleParams,
     bubble_centres,
-    group_glints,
     group_targets,
+    join_blobs,
 )
 
 
@@ -26,18 +26,18 @@ def _targets(rows):
     return out
 
 
-def test_group_glints_joins_close_glints_and_chains():
+def test_join_blobs_joins_close_blobs_and_chains():
     x = np.array([10.0, 13.0, 16.0, 50.0, 80.0])
     y = np.array([10.0, 10.0, 10.0, 50.0, 80.0])
-    labels = group_glints(x, y, radius=5.0)
+    labels = join_blobs(x, y, radius=5.0)
     # 10-13-16 is a chain within 5 px, the other two stand alone
     assert labels[0] == labels[1] == labels[2]
     assert len({labels[0], labels[3], labels[4]}) == 3
-    assert list(group_glints(x, y, radius=0)) == [0, 1, 2, 3, 4]
-    assert len(group_glints(np.zeros(0), np.zeros(0), 5.0)) == 0
+    assert list(join_blobs(x, y, radius=0)) == [0, 1, 2, 3, 4]
+    assert len(join_blobs(np.zeros(0), np.zeros(0), 5.0)) == 0
 
 
-def test_centres_of_a_two_glint_bubble():
+def test_centres_of_a_two_blob_spot():
     x, y = np.array([10.0, 14.0]), np.array([20.0, 20.0])
     sumg, labels = np.array([30, 10]), np.array([0, 0])
     assert bubble_centres(x, y, sumg, labels, "midpoint") == (pytest.approx([12.0]), pytest.approx([20.0]))
@@ -52,7 +52,7 @@ def test_brightest_picks_per_group():
     x = np.array([0.0, 3.0, 40.0, 43.0, 46.0])
     y = np.zeros(5)
     sumg = np.array([5, 9, 7, 2, 8])
-    labels = group_glints(x, y, 5.0)
+    labels = join_blobs(x, y, 5.0)
     cx, _ = bubble_centres(x, y, sumg, labels, "brightest")
     assert sorted(cx) == [3.0, 46.0]
 
@@ -68,7 +68,7 @@ def test_group_targets_adds_pixels_and_grey():
 
 def test_params_defaults():
     p = SoapBubbleParams()
-    assert p.group_radius == 5.0 and p.centre == "midpoint"
+    assert p.group_radius == 3.0 and p.centre == "weighted"
     with pytest.raises(Exception):
         SoapBubbleParams(centre="middle")
 

@@ -1,16 +1,19 @@
-"""Soap-bubble detection: one target per bubble, from the glints the standard detector finds.
+"""Soap-bubble detection: one target per faint spot, even where the threshold cuts the spot in two.
 
-A helium-filled soap bubble, once the static background is subtracted (``masking.median_background``),
-shows as two or three small glints a few pixels apart: the light reflected at the front and the back of
-the soap film. The standard detector counts each glint as a particle. This plugin runs the standard
-detector (threshold and size limits under Particle recognition), then joins glints closer than
-``group_radius`` into one bubble and gives it one position. docs/plans/2026-12-12-soap-bubble-detector.md.
+Once the static background is subtracted (``masking.median_background``), a far helium-filled soap bubble
+is a faint spot of a few pixels, a few grey levels above the noise. Where the spot's middle sits right at
+the grey threshold, the standard detector (which grows a blob only over pixels above the threshold) finds
+two blobs 1-3 px apart for one bubble. This plugin runs the standard detector (threshold and size limits
+under Particle recognition), then joins blobs closer than ``group_radius`` into one target. Measured on a
+two-rig setup: as many long tracks, 6-15 % smoother, fewer wrong matches; 5 px and more joins different
+bubbles. On dense round tracers, 3 px merges real neighbours: use 2 px or less there.
+docs/plans/2026-12-12-soap-bubble-detector.md.
 
     plugins:
       selected_detection: soap_bubble
     soap_bubble:
-      group_radius: 5      # glints closer than this [px] are one bubble; 0 = no grouping
-      centre: midpoint     # midpoint | weighted | brightest | box
+      group_radius: 3      # blobs closer than this [px] are one spot; 0 = no joining
+      centre: weighted     # weighted | midpoint | brightest | box
 """
 
 from __future__ import annotations
@@ -28,27 +31,30 @@ from openptv2.algorithms.tracking_frame_buf import Target, TargetArray
 
 _GROUP: JsonDict = {"group": "Soap bubbles"}
 
-Centre = Literal["midpoint", "weighted", "brightest", "box"]
+Centre = Literal["weighted", "midpoint", "brightest", "box"]
 
 
 class SoapBubbleParams(BaseModel):
     """The ``soap_bubble:`` section."""
 
-    group_radius: float = Field(5.0, ge=0, title="Glint group radius [px] (0 = off)", json_schema_extra=_GROUP,
-                                description="Glints closer than this are the reflections of one bubble and "
-                                            "become one target. 0 keeps every glint (the standard detector).")
+    group_radius: float = Field(3.0, ge=0, title="Join radius [px] (0 = off)", json_schema_extra=_GROUP,
+                                description="Blobs closer than this are one spot that the threshold cut in two, "
+                                            "and become one target. 0 keeps every blob (the standard detector). "
+                                            "5 px and more joins different bubbles. Images of dense, round "
+                                            "tracer particles: 2 px or less (3 px merged real neighbours on a "
+                                            "synthetic case).")
     centre: Centre = Field(
-        "midpoint", title="Bubble position",
+        "weighted", title="Position of a joined spot",
         json_schema_extra={**_GROUP, "choices": {
-            "midpoint": "Mean of the glint centres", "weighted": "Brightness-weighted centre",
-            "brightest": "Brightest glint", "box": "Middle of the group's box"}},
-        description="Where a group of glints puts its bubble. The mean of the glint centres is the bubble's "
-                    "centre for two glints and is the same point in every camera.")
+            "weighted": "Brightness-weighted centre", "midpoint": "Mean of the blob centres",
+            "brightest": "Brightest blob", "box": "Middle of the blobs' box"}},
+        description="Where joined blobs put their target. The brightness-weighted centre is what one blob "
+                    "would give; the mean of the blob centres is about as good.")
 
 
-def group_glints(x: np.ndarray, y: np.ndarray, radius: float) -> np.ndarray:
-    """Label each glint with its group: glints closer than ``radius`` (directly or through a chain of
-    glints) share a label. Labels are 0..n_groups-1."""
+def join_blobs(x: np.ndarray, y: np.ndarray, radius: float) -> np.ndarray:
+    """Label each blob with its group: blobs closer than ``radius`` (directly or through a chain of
+    blobs) share a label. Labels are 0..n_groups-1."""
     n = len(x)
     if n == 0:
         return np.zeros(0, dtype=np.int64)
@@ -56,7 +62,8 @@ def group_glints(x: np.ndarray, y: np.ndarray, radius: float) -> np.ndarray:
         return np.arange(n, dtype=np.int64)
     pairs = cKDTree(np.column_stack([x, y])).query_pairs(radius, output_type="ndarray")
     graph = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n))
-    return connected_components(graph, directed=False)[1].astype(np.int64)
+    labels: np.ndarray = connected_components(graph, directed=False)[1]
+    return labels.astype(np.int64)
 
 
 def bubble_centres(x: np.ndarray, y: np.ndarray, sumg: np.ndarray, labels: np.ndarray,
@@ -84,8 +91,8 @@ def bubble_centres(x: np.ndarray, y: np.ndarray, sumg: np.ndarray, labels: np.nd
     raise ValueError(f"unknown centre {centre!r}: midpoint, weighted, brightest or box")
 
 
-def group_targets(targs: Any, radius: float, centre: str) -> TargetArray:
-    """One target per group of glints: the position by ``centre``; pixel counts and grey sums added up."""
+def group_targets(targs: TargetArray, radius: float, centre: str) -> TargetArray:
+    """One target per group of blobs: the position by ``centre``; pixel counts and grey sums added up."""
     t = list(targs)
     if radius <= 0 or len(t) < 2:
         return targs
@@ -95,7 +102,7 @@ def group_targets(targs: Any, radius: float, centre: str) -> TargetArray:
     nx = np.array([g.nx for g in t])
     ny = np.array([g.ny for g in t])
     sumg = np.array([g.sumg for g in t])
-    labels = group_glints(x, y, radius)
+    labels = join_blobs(x, y, radius)
     cx, cy = bubble_centres(x, y, sumg, labels, centre)
     k = len(cx)
     n_sum, g_sum = np.bincount(labels, n, k), np.bincount(labels, sumg, k)
@@ -113,9 +120,9 @@ class Detection:
     """Connection to the ptv module is given via ``self.ptv`` and connection to the active experiment via
     ``self.exp``, both injected by the loader."""
 
-    label = "Soap bubbles: standard detection, glints joined"
-    description = ("For helium-filled soap bubbles after the background is subtracted: the standard detector "
-                   "finds the glints, and glints closer than the group radius become one bubble.")
+    label = "Soap bubbles: standard detection, split spots joined"
+    description = ("For faint soap bubbles after the background is subtracted: the standard detector, then blobs "
+                   "closer than the join radius (one spot the threshold cut in two) become one target.")
     params_section = "soap_bubble"
     Params = SoapBubbleParams
 

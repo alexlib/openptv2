@@ -127,6 +127,21 @@ Options, in the `bubble_detection:` section:
 | Low-pass box [px] (1 = off) | `lowpass_dim` | `1` | Box filter before detection; 3 suppresses single-pixel sensor noise and steadies the centres of small bubbles. Allowed: >= 1. |
 | High-pass mode | `filter_hp` | `0` | High-pass mode of the image preprocessing (0 = default). Allowed: >= 0. |
 
+### Soap bubbles: standard detection, split spots joined
+
+Name in the YAML: `plugins.selected_detection: soap_bubble`.
+
+For faint soap bubbles after the background is subtracted: the standard detector, then blobs closer than the join radius (one spot the threshold cut in two) become one target.
+
+Options, in the `soap_bubble:` section:
+
+*Soap bubbles*
+
+| Field | YAML key | Default | What it does, when to change it |
+|---|---|---|---|
+| Join radius [px] (0 = off) | `group_radius` | `3.0` | Blobs closer than this are one spot that the threshold cut in two, and become one target. 0 keeps every blob (the standard detector). 5 px and more joins different bubbles. Images of dense, round tracer particles: 2 px or less (3 px merged real neighbours on a synthetic case). Allowed: >= 0. |
+| Position of a joined spot | `centre` | `weighted` | Where joined blobs put their target. The brightness-weighted centre is what one blob would give; the mean of the blob centres is about as good. Allowed: one of `weighted` (Brightness-weighted centre), `midpoint` (Mean of the blob centres), `brightest` (Brightest blob), `box` (Middle of the blobs' box). |
+
 ### Contour mask: keep only the largest smooth region
 
 Name in the YAML: `plugins.selected_detection: contour`.
