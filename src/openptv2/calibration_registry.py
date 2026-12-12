@@ -146,6 +146,117 @@ DLT_RESECTION_INFO = CalibrationSourceInfo(
 )
 CALIBRATION_SOURCE_REGISTRY[DLT_RESECTION_INFO.name] = DLT_RESECTION_INFO
 
+PROPTV_SOLOFF_INFO = CalibrationSourceInfo(
+    name="proptv_soloff",
+    display_name="proPTV Soloff polynomial (soloff_c{N}{x,y}.txt)",
+    short_description="proPTV cubic mapping → resampled points → bundle adjust",
+    algorithm_summary=(
+        "proPTV calibrates with a Soloff cubic (19 coefficients v1.0 / 20 v1.1 "
+        "per axis, one float per line) that has no camera centre or rotation "
+        "to convert. The foreign model is evaluated on a grid over the "
+        "measurement volume supplied by the user, regenerating (XYZ, uv) "
+        "pairs; a DLT seed + presorted full_calibration then fit openptv2's "
+        "physical model. Valid only inside the fitted volume — a cubic "
+        "diverges fast outside it."
+    ),
+    requires=(
+        "Per-camera soloff_c{N}x.txt / soloff_c{N}y.txt, the measurement "
+        "volume bounds (mm) the polynomial was fitted over, sensor size and "
+        "pixel pitch."
+    ),
+    produces_seed=False,
+    best_for="A rig calibrated in proPTV with only its Soloff files surviving.",
+    avoid_when="The volume bounds are unknown, or proPTV marker points (door A) are available instead.",
+    citation="RobinBarta/proPTV (Soloff polynomial, code/main/functions/soloff.py)",
+)
+CALIBRATION_SOURCE_REGISTRY[PROPTV_SOLOFF_INFO.name] = PROPTV_SOLOFF_INFO
+
+MYPTV_TSAI_INFO = CalibrationSourceInfo(
+    name="myptv_tsai",
+    display_name="MyPTV Tsai model (camN)",
+    short_description="MyPTV Tsai pinhole+correction → resampled points → bundle adjust",
+    algorithm_summary=(
+        "MyPTV's Tsai camera file (centre O, angles theta, focal length in "
+        "pixels, principal-point offsets, 3x5/3x9 correction matrix E) is "
+        "evaluated exactly as MyPTV evaluates it — correction solve included "
+        "— on a grid over the supplied measurement volume, then DLT-seeded "
+        "and bundle-adjusted into openptv2's model. Resampling sidesteps "
+        "MyPTV's pixel-unit focal length and absolute-pixel correction basis."
+    ),
+    requires="Per-camera MyPTV Tsai files (cam1, cam2, ...), volume bounds, pixel pitch.",
+    produces_seed=False,
+    best_for="A rig calibrated with MyPTV's Tsai model.",
+    avoid_when="MyPTV camN_cal_points are available (door A points file is more direct), or the volume bounds are unknown.",
+    citation="ronshnapp/MyPTV (myptv/TsaiModel/camera.py)",
+)
+CALIBRATION_SOURCE_REGISTRY[MYPTV_TSAI_INFO.name] = MYPTV_TSAI_INFO
+
+MYPTV_EXTZOLOF_INFO = CalibrationSourceInfo(
+    name="myptv_extended_zolof",
+    display_name="MyPTV extended-Zolof model (camN)",
+    short_description="MyPTV cubic forward polynomial → resampled points → bundle adjust",
+    algorithm_summary=(
+        "MyPTV's extended-Zolof camera file carries a cubic lab->image "
+        "polynomial A (17/19/20 terms by per-axis order) plus ray-direction "
+        "polynomials B/C. Only A defines the forward projection, so it is "
+        "evaluated on a grid over the supplied volume and refit with "
+        "openptv2's physical model (DLT seed + presorted bundle adjust). "
+        "Valid only inside the fitted volume."
+    ),
+    requires="Per-camera MyPTV extendedZolof files, volume bounds, sensor size and pixel pitch.",
+    produces_seed=False,
+    best_for="A rig calibrated with MyPTV's extended-Zolof model.",
+    avoid_when="The volume bounds are unknown, or MyPTV camN_cal_points are available instead.",
+    citation="ronshnapp/MyPTV (myptv/extendedZolof/camera.py)",
+)
+CALIBRATION_SOURCE_REGISTRY[MYPTV_EXTZOLOF_INFO.name] = MYPTV_EXTZOLOF_INFO
+
+PYOPENLPT_INFO = CalibrationSourceInfo(
+    name="pyopenlpt",
+    display_name="pyOpenLPT camera (PINHOLE/POLYNOMIAL/PINPLATE)",
+    short_description="pyOpenLPT pinhole/polynomial/refractive models → resampled points",
+    algorithm_summary=(
+        "pyOpenLPT's sectioned camera files: PINHOLE (OpenCV-style K/dist/"
+        "rvec/R/tvec, shipped with negative fy), POLYNOMIAL (per-axis "
+        "power tables), and PINPLATE (pinhole + parallel-plate refractive "
+        "stack). Each is evaluated with pyOpenLPT's own forward projection "
+        "— scalar-Snell ray trace for PINPLATE — on a grid over the "
+        "supplied volume, then DLT-seeded and bundle-adjusted. Resampling "
+        "preserves the negative-fy and refraction conventions exactly "
+        "inside the volume instead of converting them coefficient by "
+        "coefficient."
+    ),
+    requires="Per-camera pyOpenLPT camN.txt files, volume bounds and pixel pitch (sensor size is in the files).",
+    produces_seed=False,
+    best_for="A rig calibrated in pyOpenLPT/OpenLPT, refractive setups included.",
+    avoid_when="The foreign fit absorbed refraction into a pinhole model and real optics (--mmp) are then switched on — that double-counts refraction; refit in air or supply the real media deliberately.",
+    citation="Shiyong-Tan/pyOpenLPT (inc/libMath/Camera.h, Camera.cpp)",
+)
+CALIBRATION_SOURCE_REGISTRY[PYOPENLPT_INFO.name] = PYOPENLPT_INFO
+
+PYCALIB_INFO = CalibrationSourceInfo(
+    name="pycalib",
+    display_name="pycalib YAML/JSON (K, d, R, t)",
+    short_description="nbhr/pycalib save_calib files → .ori seed, then refit",
+    algorithm_summary=(
+        "pycalib (Nobuhara) saves batched or per-camera YAML/JSON with OpenCV"
+        "-convention K, 8-coefficient rational distortion d, R and t. When d"
+        " is representable (k4.. zero) the camera converts algebraically via"
+        " calibration_from_opencv; rational cameras (e.g. wide-angle GoPro"
+        " fits) are resampled on a grid over the supplied volume and refit"
+        " into openptv2's model. The pycalib world scale is arbitrary:"
+        " --scale converts units to mm, and tracer self-calibration anchored"
+        " to a known body/dumbbell then fixes scale and frame in openptv2's"
+        " lab convention before tracking."
+    ),
+    requires="pycalib save_calib file(s) with R/t (BA result, not intrinsics-only), sensor size, pixel pitch, and (for rational distortion or refit without points) volume bounds in pycalib world units.",
+    produces_seed=True,
+    best_for="A rig calibrated with pycalib notebooks (ChAruCo intrinsics + BA extrinsics) whose files should seed openptv2 tracking.",
+    avoid_when="The pycalib fit is intrinsics-only (no R/t), or its world scale/frame is unknown and no anchor (known body/dumbbell) is available to fix them afterwards.",
+    citation="nbhr/pycalib (pycalib/util.py save_calib/load_calib, pycalib/ba.py)",
+)
+CALIBRATION_SOURCE_REGISTRY[PYCALIB_INFO.name] = PYCALIB_INFO
+
 
 def get_source_info(name: str) -> CalibrationSourceInfo:
     """Look up a calibration source's metadata by name."""

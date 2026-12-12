@@ -25,9 +25,8 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from scipy import sparse
-from scipy.optimize import least_squares
 
+from openptv2.bundle import observation_sparsity, run_bundle
 from openptv2.loco import project_pixels
 
 # parameter groups: name -> (getter, setter, prior sigma)
@@ -421,36 +420,42 @@ def joint_self_calibrate(
             out.append((np.linalg.norm(pts[db_a] - pts[db_b], axis=1) - dumbbell.length_mm) / length_sigma_mm)
         return np.nan_to_num(np.concatenate(out), nan=1e3, posinf=1e3, neginf=-1e3)
 
-    # sparsity: an observation row depends on its camera's parameters and its own point
-    ri, ci = [], []
-    base = 0
-    for c in range(n_cams):
-        r = rows_of[c]
-        cols_cam = np.concatenate([np.arange(g[0].start, g[0].stop) for g in layout[c]]) if layout[c] else np.zeros(0, int)
-        cols_cam = np.concatenate([cols_cam, mm_cols])
-        for k, pt in enumerate(r):
-            rr = base + 2 * k
-            for dr in (0, 1):
-                ri.extend([rr + dr] * (len(cols_cam) + 3))
-                ci.extend(cols_cam.tolist() + [n_par + 3 * pt, n_par + 3 * pt + 1, n_par + 3 * pt + 2])
-        base += 2 * len(r)
-    ri.extend((n_res_obs + np.arange(n_par)).tolist())
-    ci.extend(np.arange(n_par).tolist())
-    row = n_res_obs + n_par
+    # sparsity via the shared builder: observation rows depend on their
+    # camera's parameter groups (+ shared multimedia columns) and their own
+    # point; extra rows (priors, known-body anchors, dumbbell lengths) follow
+    # in residual order.
+    _cam_cols = [
+        (
+            np.concatenate(
+                [np.arange(g[0].start, g[0].stop) for g in layout[c]]
+            ).tolist()
+            if layout[c]
+            else []
+        )
+        + mm_cols.tolist()
+        for c in range(n_cams)
+    ]
+    _extra_rows: list[list[int]] = [[i] for i in range(n_par)]
     if body_idx is not None:
-        for pt in body_idx:
-            for d in range(3):
-                ri.append(row)
-                ci.append(n_par + 3 * int(pt) + d)
-                row += 1
+        _extra_rows += [[n_par + 3 * int(pt) + d] for pt in body_idx for d in range(3)]
     if db_a is not None:
         assert db_b is not None
-        for a_, b_ in zip(db_a, db_b):
-            for d in range(3):
-                ri.extend([row, row])
-                ci.extend([n_par + 3 * int(a_) + d, n_par + 3 * int(b_) + d])
-            row += 1
-    sp = sparse.coo_matrix((np.ones(len(ri), np.int8), (ri, ci)), shape=(row, n_par + 3 * n)).tocsr()
+        _extra_rows += [
+            [n_par + 3 * int(a_) + d for d in range(3)]
+            + [n_par + 3 * int(b_) + d for d in range(3)]
+            for a_, b_ in zip(db_a, db_b)
+        ]
+    sp = observation_sparsity(
+        np.concatenate([np.full(len(rows_of[c]), c, int) for c in range(n_cams)])
+        if n_cams
+        else np.zeros(0, int),
+        np.concatenate([rows_of[c] for c in range(n_cams)]) if n_cams else np.zeros(0, int),
+        _cam_cols,
+        pt_offset=n_par,
+        pt_width=3,
+        extra_rows=_extra_rows,
+        n_params=n_par + 3 * n,
+    )
 
     def length_rms(x: Any) -> Any:
         pts_ = x[n_par:].reshape(n, 3)
@@ -463,8 +468,8 @@ def joint_self_calibrate(
     # stalls; start with a wide one (``anneal`` = multiples of ``huber_px``, the last is the final loss) and narrow it.
     x_cur, nfev_total = x_start, 0
     for k, mult in enumerate(anneal or (1.0,)):
-        sol = least_squares(resid, x_cur, jac_sparsity=sp, method="trf", x_scale="jac", loss="huber", f_scale=huber_px * mult,
-                            max_nfev=max_nfev, tr_solver="lsmr", verbose=verbose)
+        sol = run_bundle(resid, x_cur, sp, x_scale="jac", loss="huber", f_scale=huber_px * mult,
+                         max_nfev=max_nfev, tr_solver="lsmr", verbose=verbose)
         x_cur, nfev_total = sol.x, nfev_total + int(sol.nfev)
     r1 = resid(sol.x)[:n_res_obs]
     apply(sol.x)
