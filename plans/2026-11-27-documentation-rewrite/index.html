@@ -3719,7 +3719,7 @@
 <p>The docs today are written by the people who built the code, for people who already understand it. Pages mix three things in
 one text: what a step means, how to run it, and what we found out while building it. A new user cannot tell where to start,
 cannot run the steps (most examples need data that is not in the repository), and cannot tell whether the result is right.
-Some pages are named after one dataset (<code>illmenau-4cam-calibration.md</code>), so a user with a different rig does not look there.</p>
+Some pages are named after one dataset (the page now called <code>plate-calibration-worked-example.md</code>), so a user with a different rig does not look there.</p>
 <h2 id="what-we-build">What we build<a class="headerlink" href="#what-we-build" title="Permanent link">&para;</a></h2>
 <p>Two separate parts, and a third that keeps the existing deep material out of the way.</p>
 <h3 id="part-a-learn-the-basics-slow-runnable">Part A. Learn (the basics, slow, runnable)<a class="headerlink" href="#part-a-learn-the-basics-slow-runnable" title="Permanent link">&para;</a></h3>
@@ -3803,7 +3803,7 @@ of repeating them. Names describe the situation.</p>
 <tbody>
 <tr>
 <td>Two rigs of four cameras each, calibrated with a hand-held plate (OpenCV-style free pose)</td>
-<td><code>illmenau-4cam-calibration.md</code>, <code>illmenau-pipeline.md</code>, <code>plate-calibration-howto.md</code></td>
+<td><code>plate-calibration-worked-example.md</code>, <code>dual-rig-processing-chain.md</code>, <code>plate-calibration-howto.md</code> (the first two were then named after the dataset)</td>
 </tr>
 <tr>
 <td>One rig, a plate or target held at known positions (the classic multi-plane calibration)</td>
@@ -3863,7 +3863,7 @@ research", each starting with a 5-line summary and a link to the basic page it e
 <li><strong>Part A pages 0-3</strong> (install, data, cameras): the foundation, including the ray-tracing notebook linked from page 3.</li>
 <li><strong>Part A pages 4-7</strong> (detect, match, track, check) with figures made from the bundled data.</li>
 <li><strong>Part A pages 8-9</strong> (calibration check, use results).</li>
-<li><strong>Recipe 1</strong> (two 4-camera rigs with plates), rewritten from the Illmenau material, plus renaming scripts with the old names kept as aliases.</li>
+<li><strong>Recipe 1</strong> (two 4-camera rigs with plates), rewritten from the two-rig setup material, plus renaming scripts with the old names kept as aliases.</li>
 <li><strong>Recipes 2-8</strong>, one at a time, each from the existing material.</li>
 <li><strong>Part C</strong>: summaries added to the long pages, nav moved.</li>
 <li>Cold-read pass over everything; fix; publish.</li>
@@ -3875,8 +3875,8 @@ research", each starting with a 5-line summary and a link to the basic page it e
    reader see an error against the truth?</li>
 <li><strong>GUI or command line first?</strong> The current docs lead with the GUI. Proposal: each step shows the command line and the GUI
    route side by side, command line first (it is the one we can test in CI).</li>
-<li><strong>Renames:</strong> scripts and the environment variable carry the dataset name (<code>calibrate_illmenau_4cam.py</code>,
-   <code>ILLMENAU_NO_HINT</code>). Proposal: new neutral names, old names kept for one release as aliases (same policy as retired code).</li>
+<li><strong>Renames:</strong> scripts and the environment variable carry the dataset name (<code>calibrate_&lt;dataset&gt;_4cam.py</code>,
+   <code>&lt;DATASET&gt;_NO_HINT</code>). Proposal: new neutral names, old names kept for one release as aliases (same policy as retired code).</li>
 <li><strong>Language of the recipe title:</strong> "Two rigs of four cameras, calibrated with plates" is the working title; say if you prefer another.</li>
 </ol>
 
