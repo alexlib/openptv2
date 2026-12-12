@@ -1,11 +1,11 @@
-"""Illmenau barrel: trajectories of both rigs in ONE barrel-frame dataset.
+"""Two-rig setup: trajectories of both rigs in ONE test-section-frame dataset.
 
-Reads one of the merged datasets built by scripts/illmenau/merge_dual_rig.py:
+Reads one of the merged datasets built by scripts/plate_rigs/merge_dual_rig.py:
   * merged_fulldiam_marked.zarr -- EVERY trajectory of both rigs; rig 5-8 tracks
     that duplicate a rig 1-4 track are kept and marked (track_info/duplicate),
   * merged_fulldiam.zarr -- the same with those duplicates removed.
 Both are both rigs' cleaned trajectories in metres,
-barrel frame (origin on the axis at mid-height, +Y up; floor at Y = -1.79 m).
+test-section frame (origin on the axis at mid-height, +Y up; floor at Y = -1.79 m).
 Rig 5-8 was mapped into rig 1-4's frame with the rig transform the merge
 MEASURED from bubbles both rigs see (stored in the store's attributes), and
 track_info gives each trajectory its rig, its partner in the other rig (the
@@ -18,7 +18,7 @@ images; the stores' vel/accel are computed at that 10 fps).
 Display: plotly's 3D axes are right-handed, so world (X, Z, Y) is drawn with the
 Z axis reversed; the view is true and hover values are world coordinates.
 
-Open with:  uv run marimo edit notebooks/illmenau_barrel_trajectories_marimo.py
+Open with:  uv run marimo edit notebooks/two_rig_setup_trajectories_marimo.py
 """
 
 import marimo
@@ -37,9 +37,9 @@ def _():
     import plotly.graph_objects as go
     import zarr
 
-    RAW = Path(os.environ.get("ILLMENAU_RAW", "/Users/alex/Downloads/Ilmenau"))
-    R_WALL, H_BARREL = 3.575, 3.58  # m
-    return H_BARREL, Path, RAW, R_WALL, go, mo, np, zarr
+    RAW = Path(os.environ.get("PLATE_RIG_RAW", "."))
+    R_WALL, H_SECTION = 3.575, 3.58  # m
+    return H_SECTION, Path, RAW, R_WALL, go, mo, np, zarr
 
 
 @app.cell
@@ -62,7 +62,7 @@ def _(RAW, dataset, np, zarr):
     _t = _g["trajectories"]
     trajid = np.asarray(_t["trajid"][:]).astype(np.int64)
     ttime = np.asarray(_t["time"][:]).astype(np.int64)
-    tpos = np.asarray(_t["pos"][:], float)  # m, barrel frame
+    tpos = np.asarray(_t["pos"][:], float)  # m, test-section frame
     _ti = _g["track_info"]
     _ids = np.asarray(_ti["trajid"][:])
     _o = np.argsort(_ids)
@@ -89,8 +89,8 @@ def _(RAW, attrs, np):
     _shift = np.array(attrs["barrel_from_rig14_mm"])
     _M = np.array(attrs["rig58_to_rig14"]["matrix"])
     _off = np.array(attrs["rig58_to_rig14"]["offset_mm"])
-    cams14 = (_centres("openptv_illmenau_4cam", (1, 2, 3, 4)) + _shift) / 1000.0
-    cams58 = (_centres("openptv_illmenau_5678", (5, 6, 7, 8)) @ _M.T - _off + _shift) / 1000.0
+    cams14 = (_centres("openptv_rig_a_4cam", (1, 2, 3, 4)) + _shift) / 1000.0
+    cams58 = (_centres("openptv_rig_b_4cam", (5, 6, 7, 8)) @ _M.T - _off + _shift) / 1000.0
     return cams14, cams58
 
 
@@ -101,7 +101,7 @@ def _(MERGED, attrs, cat_of, mo, np, rig_of, trajid, ttime):
     _c = np.bincount(cat_of[_first], minlength=5)
     mo.md(
         f"""
-        # Illmenau barrel — trajectories of both rigs
+        # Two-rig setup — trajectories of both rigs
 
         `{MERGED.name}`: **{len(_u):,}** trajectories,
         {len(trajid):,} points, frames {ttime.min()}–{ttime.max()};
@@ -139,11 +139,11 @@ def _(mo, ttime):
                                "unpaired only"], value="all", label="show")
     width = mo.ui.slider(1, 8, value=3, label="line width", show_value=True)
     show_cams = mo.ui.checkbox(True, label="cameras")
-    show_barrel = mo.ui.checkbox(True, label="barrel")
+    show_section = mo.ui.checkbox(True, label="test section")
     mo.vstack([frame_range,
                mo.hstack([n_traj, min_len, width]),
-               mo.hstack([rigs, show_set, color_by, show_cams, show_barrel])])
-    return (color_by, frame_range, min_len, n_traj, rigs, show_barrel, show_cams,
+               mo.hstack([rigs, show_set, color_by, show_cams, show_section])])
+    return (color_by, frame_range, min_len, n_traj, rigs, show_section, show_cams,
             show_set, width)
 
 
@@ -195,7 +195,7 @@ def _(
 
 @app.cell
 def _(
-    H_BARREL,
+    H_SECTION,
     R_WALL,
     cams14,
     cams58,
@@ -208,7 +208,7 @@ def _(
     sel_speed,
     sel_t,
     sel_tid,
-    show_barrel,
+    show_section,
     show_cams,
     width,
 ):
@@ -229,17 +229,17 @@ def _(
         return P, V, T
 
     fig = go.Figure()
-    if show_barrel.value:
+    if show_section.value:
         _th = np.linspace(0, 2 * np.pi, 120)
-        for _y in (-H_BARREL / 2, H_BARREL / 2):
+        for _y in (-H_SECTION / 2, H_SECTION / 2):
             _ring = np.column_stack([R_WALL * np.cos(_th), np.full_like(_th, _y),
                                      R_WALL * np.sin(_th)])
             fig.add_trace(go.Scatter3d(**xyz(_ring), mode="lines",
                                        line=dict(color="black", width=3),
                                        hoverinfo="skip", showlegend=False))
         for _a in np.linspace(0, 2 * np.pi, 12, endpoint=False):
-            _s = np.array([[R_WALL * np.cos(_a), -H_BARREL / 2, R_WALL * np.sin(_a)],
-                           [R_WALL * np.cos(_a), H_BARREL / 2, R_WALL * np.sin(_a)]])
+            _s = np.array([[R_WALL * np.cos(_a), -H_SECTION / 2, R_WALL * np.sin(_a)],
+                           [R_WALL * np.cos(_a), H_SECTION / 2, R_WALL * np.sin(_a)]])
             fig.add_trace(go.Scatter3d(**xyz(_s), mode="lines",
                                        line=dict(color="gray", width=1), opacity=0.3,
                                        hoverinfo="skip", showlegend=False))
@@ -284,8 +284,8 @@ def _(
         scene=dict(
             xaxis=dict(title="X [m]", range=[-4, 4]),
             yaxis=dict(title="Z [m]", range=[4, -4]),  # reversed: right-handed view
-            zaxis=dict(title="Y up [m]", range=[-H_BARREL / 2, H_BARREL / 2]),
-            aspectmode="manual", aspectratio=dict(x=1, y=1, z=H_BARREL / 8),
+            zaxis=dict(title="Y up [m]", range=[-H_SECTION / 2, H_SECTION / 2]),
+            aspectmode="manual", aspectratio=dict(x=1, y=1, z=H_SECTION / 8),
             camera=dict(eye=dict(x=1.3, y=1.3, z=0.7))))
     fig
     return

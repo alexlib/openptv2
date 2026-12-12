@@ -15,7 +15,7 @@ def _():
     import plotly.graph_objects as go
 
     sys.path.insert(
-        0, str(Path(__file__).resolve().parents[1] / "scripts" / "illmenau")
+        0, str(Path(__file__).resolve().parents[1] / "scripts" / "plate_rigs")
     )
     import reconstruct_plates_barrel as rp
 
@@ -25,12 +25,12 @@ def _():
 @app.cell
 def _(mo):
     mo.md(r"""
-    # Ilmenau calibration plates, interactive 3D
+    # Two-rig setup: calibration plates, interactive 3D
 
     Every labelled plate view is **triangulated with the current `.ori`/`.addpar`**
-    (not the bundle poses it was fitted from), then both rigs are drawn in one barrel
+    (not the bundle poses it was fitted from), then both rigs are drawn in one test section
     frame: origin on the axis at mid-height, +Y up. Each rig's origin dot is on the axis,
-    so a rig is moved into the barrel by a vertical shift only.
+    so a rig is moved into the test section by a vertical shift only.
 
     **Orange = cams 1-4, blue = cams 5-8.** Rotate with the mouse; pick a frame to
     highlight it with point ids.
@@ -78,7 +78,7 @@ def _(mo, res, rp):
         for p in res[n]["plates"]
     }
     frame_sel = mo.ui.dropdown(frame_opts, value="(none)", label="highlight frame")
-    show_cyl = mo.ui.checkbox(True, label="barrel")
+    show_cyl = mo.ui.checkbox(True, label="test section")
     show_cams = mo.ui.checkbox(True, label="cameras + sight lines")
     psize = mo.ui.slider(1, 6, value=2, step=0.5, label="dot size")
     mo.hstack([rig_sel, max_rms, frame_sel], justify="start", gap=2)
@@ -170,7 +170,7 @@ def _(
                     name=f"cameras {n}",
                 )
             )
-            o = np.array([0.0, 0.0, rp.Y_DATUM_BARREL])  # origin dot, barrel frame
+            o = np.array([0.0, 0.0, rp.Y_DATUM_BARREL])  # origin dot, test-section frame
             for c in C:
                 fig.add_trace(
                     go.Scatter3d(
