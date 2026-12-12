@@ -51,7 +51,15 @@ To build it without running anything else:
 openptv2-background parameters_Run1.yaml
 ```
 
-## 3. Look at it first
+## 3. Lower the detection threshold
+
+The grey threshold (`targ_rec.gvthres`) was usually chosen high enough to hide what the high-pass leaves of the
+scene. After the background, only camera noise remains (often 0.5–1 grey), so a much lower threshold finds the
+faint particles too. On Ilmenau cameras 1–4, going from 15 to 4 after the background gave 18 times more particles on
+moving tracks of 10+ frames, and the cameras agreed better (1.5 instead of 2.6 px), which noise would not do.
+Lower it step by step and watch the number of particles matched in all cameras and on long tracks.
+
+## 4. Look at it first
 
 ```bash
 uv run --extra viz marimo edit src/openptv2/gui/background_nb.py -- --yaml parameters_Run1.yaml
@@ -61,7 +69,7 @@ Build the background with the sliders, pick a camera and a frame, and compare th
 high-pass with those detected after the background (red circles). **Save** writes `background/` and switches the
 YAML to it.
 
-## 4. When it does not work
+## 5. When it does not work
 
 - **A recording of fewer than 20 frames.** A median of a few frames still contains particles, and subtracting it
   removes them (`test_data/test_cavity` has 4 frames: half of its matches were lost). The run stops with a message.

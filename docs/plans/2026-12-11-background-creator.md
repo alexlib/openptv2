@@ -1,7 +1,7 @@
 # Background creator: remove the static scene before detection (plan)
 
 Status: approved 2026-12-11 as step 1 of the STB-lite plan (`docs/plans/2026-12-11-stb-lite-plan.md` on branch `shake_openptv2`), built on branch
-`feat/background`. Phases 0-3 done and the twin checked end to end (§10); Phase 4 (the other real cases end to end) open. Measurements behind it: STB insights §9 and §9.1,
+`feat/background`. Phases 0-4 done (§10, §11). The median background stays **optional** (`masking.median_background`, default off; user, 2026-12-12). Open: §12. Measurements behind it: STB insights §9 and §9.1,
 `bench/background_study.py`, `bench/rig_survey.py` (all on branch `shake_openptv2`, with the STB-lite plan).
 
 ## 1. Why
@@ -313,3 +313,63 @@ build from the whole recording, not the run's `first..last` (a short test run mu
 | clean tracks | 94.8 % | 97.1 % |
 | points per frame on clean tracks of 10+ frames | 905 | **993** |
 | run time (sequence + tracking) | 38 s | 38 s (background included) |
+
+## 11. Real cases end to end, and the Ilmenau study (2026-12-12)
+
+Whole pipeline (`openptv2-batch --mode both`) on scratch copies, today against `median_background: true`. No truth:
+"moving / motionless" = points per frame on tracks of 10+ frames whose median step is above / below 10 % of the
+median step of all such tracks (motionless long tracks are the scene matched in every camera).
+
+| case | today | median background | note |
+|---|---|---|---|
+| aorta twin (truth) | ghosts 7.5 %, found 69.5 %, 905 on clean 10+ tracks | ghosts 1.2 %, found 75.9 %, 993 | §10 |
+| wp2 (1,072 frames) | moving 907, motionless 5 | moving 948, motionless 1 | |
+| LV wp4 (25 of 3,732 frames) | 77 points/frame | 83 | neither run makes tracks (separate issue) |
+| allCam (5 frames) | — | refused, as designed | |
+| Ilmenau 1–4, threshold 15 | moving 38, motionless 10 | moving 36, motionless 0 | |
+| Ilmenau 1–4, **threshold 4** | high-pass: moving 548, 2,864 points/frame | **moving 671**, 2,215 points/frame | 18x today's 38 |
+| Ilmenau 5–8 (threshold 3, frames 1901–2332) | moving 681, motionless 12, 3,151 points/frame | **moving 865**, motionless 0, 2,298 | +27 % |
+
+**What the background removes on Ilmenau** (`bench/background_lost_blobs.py`, frames 2151 and 2276): the blobs the
+high-pass finds and the subtracted image does not are (a) static: 9–28 px, on bright structure, and (b) blobs whose
+position jitters along static structure (wire edges, the mottled pattern of cameras 5–8). Crops of every one of 24
+per rig show the scene, unchanged in the background, and only noise after subtraction; the real bubbles in the same
+crops survive. No moving bubble was seen removed.
+
+**Why Ilmenau seemed to have few bubbles: the threshold.** Cameras 1–4 use grey threshold 15, high enough to keep
+the high-pass's scene leftovers down; after subtraction the camera noise is 0.4–1 grey. Detection after subtraction
+at lower thresholds, frames 2151 and 2276, per camera and frame:
+
+| rig 1–4 | blobs | matched | in all 4 cameras | disagreement p50 / p90 (px) |
+|---|---|---|---|---|
+| high-pass, 15 (today) | 1,659 | 634 | 192 | 2.64 / 5.07 |
+| background, 15 | 1,134 | 496 | 190 | 2.49 / 4.86 |
+| background, 6 | 2,378 | 1,564 | 774 | 2.06 / 4.62 |
+| background, 3 | 3,175 | 2,326 | 1,395 | 1.53 / 4.13 |
+
+| rig 5–8 | blobs | matched | in all 4 cameras | disagreement p50 / p90 (px) |
+|---|---|---|---|---|
+| high-pass, 3 (today) | 4,202 | 3,144 | 2,238 | 1.94 / 8.15 |
+| background, 3 | 2,942 | 2,249 | 1,689 | 1.41 / 5.42 |
+| background, 2 | 3,181 | 2,504 | 1,940 | 1.32 / 4.84 |
+
+The cameras agree better as the threshold drops, which noise would not do: the new matches are real, faint bubbles,
+and the tracks confirm it (moving points on long tracks 38 -> 671 on rig 1–4). With the high-pass, a threshold of 4
+also finds more (548) but with a third more points and fewer long tracks: the scene comes back.
+
+**Data problem found:** `Messung_8/00002333.tiff` is truncated (3 MB of 10 MB); it is the first frame of the rig 5–8
+YAML (2333..2400), so that run fails with or without the background ("failed to read 10485760 bytes").
+
+**Run time:** rig 5–8 took 1,953 s with the background against 1,117 s without (432 frames, sequence + tracking);
+rig 1–4 at threshold 4 was faster (168 s vs 222 s). Not yet explained (tracking of more, longer tracks?).
+
+## 12. Next
+
+1. **Threshold with a background.** The YAML threshold was tuned for the high-pass; after subtraction it can come
+   down to a few times the camera noise. Options: document it (recipe, done), print the noise per camera when the
+   background is built so users can choose, or a threshold relative to the measured noise. Decide after a second
+   real case with truth (the aorta twin is already at threshold 10 with noise ~1).
+2. Explain the slower rig 5–8 run with the background.
+3. Ilmenau's calibration (cameras 1.3–2.6 px apart even with the background): recalibrate or self-calibrate (step 2 of
+   the STB-lite plan).
+4. Report the truncated `Messung_8/00002333.tiff` to whoever holds the data.
