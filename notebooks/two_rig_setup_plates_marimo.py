@@ -1,4 +1,4 @@
-"""Illmenau calibration plates, reconstructed in 3D inside the barrel.
+"""Two-rig setup: calibration plates, reconstructed in 3D inside the test section.
 
 For both rigs (cameras 1-4 and 5-8) every labelled plate view is triangulated
 with the DELIVERED .ori/.addpar, so what is drawn is what the calibration
@@ -7,7 +7,7 @@ ideal rigid 6x7 plate is drawn at the pose the joint bundle solved for that
 frame (cal/bundle_plate_poses.npz), so the two can be compared.
 
 Frames: each rig is its own world whose origin is the datum dot of plate frame
-00000000, on the barrel axis.  A rig moves into the barrel frame by a pure y
+00000000, on the test section axis.  A rig moves into the test-section frame by a pure y
 shift (plate.yaml datum barrel_frame: y = -1175 mm, origin at mid-height); no
 rotation is assumed.  +Y is up.
 
@@ -20,7 +20,7 @@ Display: plotly's 3D axes are right-handed, so drawing world (X, Z, Y) as
 plotly (x, y, z) would mirror the scene.  The Z axis is drawn reversed instead,
 which keeps the view true and the hover values in world coordinates.
 
-Open with:  uv run marimo edit notebooks/illmenau_plates_barrel_marimo.py
+Open with:  uv run marimo edit notebooks/two_rig_setup_plates_marimo.py
 """
 
 import marimo
@@ -49,20 +49,20 @@ def _():
         triangulate_plate,
     )
 
-    RAW = Path(os.environ.get("ILLMENAU_RAW", "/Users/alex/Downloads/Ilmenau"))
+    RAW = Path(os.environ.get("PLATE_RIG_RAW", "."))
     RIGS = {
-        "1-4": (RAW / "openptv_illmenau_4cam", [1, 2, 3, 4], "#ff7f0e"),
-        "5-8": (RAW / "openptv_illmenau_5678", [5, 6, 7, 8], "#1f77b4"),
+        "1-4": (RAW / "openptv_rig_a_4cam", [1, 2, 3, 4], "#ff7f0e"),
+        "5-8": (RAW / "openptv_rig_b_4cam", [5, 6, 7, 8], "#1f77b4"),
     }
     IMX, IMY, PIX = 2560, 2048, 0.005
     _plate = yaml.safe_load((RIGS["1-4"][0] / "plate.yaml").read_text())["plate"]
     R_WALL = float(_plate["test_section"]["radius"])
-    H_BARREL = float(_plate["test_section"]["height"])
-    Y_SHIFT = float(_plate["datum"]["barrel_frame"][1])  # datum dot, barrel y
+    H_SECTION = float(_plate["test_section"]["height"])
+    Y_SHIFT = float(_plate["datum"]["barrel_frame"][1])  # datum dot, test section y
     return (
         Calibration,
         ControlPar,
-        H_BARREL,
+        H_SECTION,
         IMX,
         IMY,
         MmNp,
@@ -110,7 +110,7 @@ def _(
     rodrigues,
     triangulate_plate,
 ):
-    def to_barrel(P):
+    def to_section(P):
         P = np.atleast_2d(np.asarray(P, float))
         return P + [0.0, Y_SHIFT, 0.0]
 
@@ -178,7 +178,7 @@ def _(
                         frame=fr,
                         kind=kind,
                         ids=tri.ids,
-                        P=to_barrel(tri.pos),
+                        P=to_section(tri.pos),
                         rcm=tri.rcm,
                         grid_dev=m.grid_dev,
                         planarity=m.planarity_rms,
@@ -188,11 +188,11 @@ def _(
                         ),
                     )
                 )
-        cam_C = to_barrel([[c.ext_par.x0, c.ext_par.y0, c.ext_par.z0] for c in cals])
+        cam_C = to_section([[c.ext_par.x0, c.ext_par.y0, c.ext_par.z0] for c in cals])
         corners = grid.object_points(
             [1, grid.nx, grid.n_points, grid.n_points - grid.nx + 1, 1]
         )
-        outlines = {fr: to_barrel(corners @ R.T + t) for fr, (R, t) in bundle.items()}
+        outlines = {fr: to_section(corners @ R.T + t) for fr, (R, t) in bundle.items()}
         return dict(
             cams=cams,
             cam_C=cam_C,
@@ -227,13 +227,13 @@ def _(mo, rigs):
     )
     show_outline = mo.ui.checkbox(True, label="bundle-fitted plate outlines")
     show_cams = mo.ui.checkbox(True, label="cameras")
-    show_barrel = mo.ui.checkbox(True, label="barrel wireframe")
+    show_section = mo.ui.checkbox(True, label="test section wireframe")
     psize = mo.ui.slider(1, 6, value=2.5, step=0.5, label="dot size")
     mo.vstack(
         [
             mo.hstack([rig_sel, color_by, psize]),
             frame_sel,
-            mo.hstack([only_used, show_outline, show_cams, show_barrel]),
+            mo.hstack([only_used, show_outline, show_cams, show_section]),
         ]
     )
     return (
@@ -242,7 +242,7 @@ def _(mo, rigs):
         only_used,
         psize,
         rig_sel,
-        show_barrel,
+        show_section,
         show_cams,
         show_outline,
     )
@@ -250,7 +250,7 @@ def _(mo, rigs):
 
 @app.cell
 def _(
-    H_BARREL,
+    H_SECTION,
     RIGS,
     R_WALL,
     color_by,
@@ -261,7 +261,7 @@ def _(
     psize,
     rig_sel,
     rigs,
-    show_barrel,
+    show_section,
     show_cams,
     show_outline,
 ):
@@ -272,9 +272,9 @@ def _(
     frames = set(frame_sel.value)
     fig = go.Figure()
 
-    if show_barrel.value:
+    if show_section.value:
         th = np.linspace(0, 2 * np.pi, 200)
-        for y in (-H_BARREL / 2, H_BARREL / 2):
+        for y in (-H_SECTION / 2, H_SECTION / 2):
             ring = np.stack(
                 [R_WALL * np.cos(th), np.full_like(th, y), R_WALL * np.sin(th)], 1
             )
@@ -290,8 +290,8 @@ def _(
         for a in np.linspace(0, 2 * np.pi, 12, endpoint=False):
             seg = np.array(
                 [
-                    [R_WALL * np.cos(a), -H_BARREL / 2, R_WALL * np.sin(a)],
-                    [R_WALL * np.cos(a), H_BARREL / 2, R_WALL * np.sin(a)],
+                    [R_WALL * np.cos(a), -H_SECTION / 2, R_WALL * np.sin(a)],
+                    [R_WALL * np.cos(a), H_SECTION / 2, R_WALL * np.sin(a)],
                 ]
             )
             fig.add_trace(
@@ -395,9 +395,9 @@ def _(
             xaxis=dict(title="X [mm]", range=[-4000, 4000]),
             # reversed so (X, Z, Y) displays right-handed, i.e. not mirrored
             yaxis=dict(title="Z [mm]", range=[4000, -4000]),
-            zaxis=dict(title="Y up [mm]", range=[-H_BARREL / 2, H_BARREL / 2]),
+            zaxis=dict(title="Y up [mm]", range=[-H_SECTION / 2, H_SECTION / 2]),
             aspectmode="manual",
-            aspectratio=dict(x=1, y=1, z=H_BARREL / 8000),
+            aspectratio=dict(x=1, y=1, z=H_SECTION / 8000),
             camera=dict(eye=dict(x=1.2, y=1.4, z=0.8)),
         ),
         legend=dict(x=0.01, y=0.99),
