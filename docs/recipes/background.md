@@ -45,6 +45,14 @@ next to the YAML, with `background/background.json` (what it was built from), an
 rebuilt only when those settings, the recording or the way images are read change.
 **The high-pass is skipped** when a background is subtracted: after the background it only removed particles.
 
+To check the detections by hand in the GUI: tick **Median background** (and lower the grey threshold, section 3),
+save, then *Start → Init / Reload*, *Preprocess → High pass filter / background* (it builds the background the first
+time, subtracts it and skips the high-pass) and *Image coord*: the crosses are the particles detected after the
+background. Untick it and repeat the three steps to compare with the high-pass.
+
+A batch run (`openptv2-batch parameters_Run1.yaml --mode both`, or *Sequence* in the GUI) builds and subtracts it the
+same way.
+
 To build it without running anything else:
 
 ```bash

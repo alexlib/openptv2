@@ -373,3 +373,12 @@ rig 1–4 at threshold 4 was faster (168 s vs 222 s). Not yet explained (trackin
 3. Ilmenau's calibration (cameras 1.3–2.6 px apart even with the background): recalibrate or self-calibrate (step 2 of
    the STB-lite plan).
 4. Report the truncated `Messung_8/00002333.tiff` to whoever holds the data.
+5. **Soap bubbles need their own detector** (user, 2026-12-12). On Ilmenau each bubble shows as two or three glints
+   (seen in `notebooks/ilmenau_background_review.py`), so blob detection counts one bubble as two or three particles;
+   the matching then has more wrong partners. A separate step, not part of the background work.
+
+Wiring (2026-12-12): the main GUI's *High pass filter / background* entry builds and subtracts the background and skips
+the high-pass, and *Image coord* detects on the result (checked on Ilmenau 1–4: 1,819 / 1,983 / 977 / 1,146 blobs per
+camera with the high-pass at threshold 15, 3,563 / 3,431 / 2,640 / 2,563 with the background at threshold 4); batch and
+the GUI's *Sequence* go through `detect_frames`. The bubble detection plugin skips its own background when one is
+already subtracted.

@@ -1246,7 +1246,7 @@ menu_bar = MenuBar(
     Menu(Action(name="Init / Reload", action="init_action"), name="Start"),
     Menu(
         Action(
-            name="High pass filter",
+            name="High pass filter / background",
             action="highpass_action",
             enabled_when="pass_init",
         ),
