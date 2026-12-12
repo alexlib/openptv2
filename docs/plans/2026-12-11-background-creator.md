@@ -20,11 +20,11 @@ What this did when measured:
 |---|---|---|
 | aorta twin, regular PTV, 1 px band (truth known) | 7.4 % ghosts, 70.6 % of particles found | 0.7 % ghosts, 77.4 % found |
 | aorta twin, false blobs away from particles, per frame | 835 | 21 |
-| Ilmenau cameras 1–4 | blob count 100 % | 55–74 % (the rest were scene) |
-| Ilmenau cameras 5–8 | 7–9 % of blobs larger than 50 px | ~0 % |
-| Ilmenau cameras 5–8, camera agreement (median / p90 px) | 1.9 / 8.2 | 1.4 / 5.4 |
+| two-rig setup, cameras 1–4 | blob count 100 % | 55–74 % (the rest were scene) |
+| two-rig setup, cameras 5–8 | 7–9 % of blobs larger than 50 px | ~0 % |
+| two-rig setup, cameras 5–8, camera agreement (median / p90 px) | 1.9 / 8.2 | 1.4 / 5.4 |
 
-On Ilmenau the scene was steady over 500 frames: the frame brightness varied by ≤ 0.16 %, and the background
+On the two-rig setup the scene was steady over 500 frames: the frame brightness varied by ≤ 0.16 %, and the background
 moved by 0.1–0.2 grey levels between the first and second half of the run.
 
 ## 2. What exists today, and what is broken in it
@@ -70,7 +70,7 @@ The work is done per camera, or per view for a splitter recording, from the same
   - Where the coverage is high it warns, and it offers a lower percentile instead of the median (`--percentile 20`).
 - **Noise** (`noise_cam%d.tif`, 32-bit float, grey levels): per pixel, the spread of the sampled frames around the
   background (1.4826 × median absolute deviation), smoothed over 15 px.
-  - Bright parts of the scene are noisier. Ilmenau's leftover speckle sat exactly there.
+  - Bright parts of the scene are noisier. The two-rig setup's leftover speckle sat exactly there.
 - **Report** (`background_report.json`), per camera:
   - frame brightness flicker (%);
   - drift (first half vs second half, p50 / p99);
@@ -155,7 +155,7 @@ Run on:
 | aorta twin | splitter, refraction, truth | ghosts / found with regular PTV |
 | wp2 (CompleteTest-e2e) | splitter, real | track lengths, realism metrics |
 | test_cavity | 4 cameras, opposite views | a clean case must not get worse |
-| Ilmenau 1–4, 5–8 | 4 cameras each, cluttered | blobs, big blobs, matches at a tight band |
+| two-rig setup, rigs 1–4 and 5–8 | 4 cameras each, cluttered | blobs, big blobs, matches at a tight band |
 | allCam | 4 cameras, legacy | reproduces legacy; must not get worse |
 | test_STB | synthetic, dense | percentile choice at high seeding |
 
@@ -170,8 +170,8 @@ projects from its blobs (median / p90, px). Only the twin has truth.
 | aorta twin (400), truth: ghosts / found | 7.8 % / 68.8 % | **1.3 % / 75.7 %** | 1.2 % / 70.1 % | **1.0 % / 76.4 %** |
 | wp2 (1072): matched / all cams / big blobs | 1123 / 682 / 0.24 % | 1217 / 710 / 0.04 % | 1153 / 691 / 0.02 % | 1220 / 717 / 0.24 % |
 | LV wp4 (25) | 1003 / 500 / 0.13 % | 925 / 443 / 0.01 % | 874 / 424 / 0 % | 1014 / 501 / 0.05 % |
-| Ilmenau 1–4 (500): matched / all cams / agreement | 627 / 187 / 2.73 | 487 / 179 / 2.57 | 460 / 159 / 2.64 | 529 / 202 / 2.60 |
-| Ilmenau 5–8 (500) | 3208 / 2324 / 1.92 (p90 8.1) | 2323 / 1756 / 1.39 (5.3) | 2322 / 1760 / 1.39 (5.3) | 2588 / 2015 / 1.31 (4.9) |
+| two-rig setup 1–4 (500): matched / all cams / agreement | 627 / 187 / 2.73 | 487 / 179 / 2.57 | 460 / 159 / 2.64 | 529 / 202 / 2.60 |
+| two-rig setup 5–8 (500) | 3208 / 2324 / 1.92 (p90 8.1) | 2323 / 1756 / 1.39 (5.3) | 2322 / 1760 / 1.39 (5.3) | 2588 / 2015 / 1.31 (4.9) |
 | test_cavity (4): matched / all cams / agreement | 1680 / 457 / 0.76 (3.4) | 805 / 257 / 0.60 (2.0) | 669 / 214 / 0.57 (1.9) | 1390 / 470 / 0.71 (2.2) |
 | allCam (5) | 537 / 537 / 0.59 | 469 / 469 / 0.63 | 460 / 460 / 0.63 | 532 / 532 / 0.61 |
 | test_STB (100, synthetic, no scene) | 10380 / 6238 | 10393 / 6242 | 10375 / 6226 | 10396 / 6249 |
@@ -179,12 +179,12 @@ projects from its blobs (median / p90, px). Only the twin has truth.
 
 Answers to §4:
 1. **Noise-scaled threshold (`k`): no gain anywhere.** On every case it only removed matches (wp2 1217 → 1065 at
-   k = 4; Ilmenau 5–8 1756 → 1662 in all cameras) without better agreement; the camera noise is 0.4–1.1 grey (p90)
+   k = 4; two-rig setup 5–8: 1756 → 1662 in all cameras) without better agreement; the camera noise is 0.4–1.1 grey (p90)
    against thresholds of 3–30. Blob centres moved < 0.04 px. Drop it from Phase 2; the report still prints the noise.
 2. **High-pass after the background: no.** It never helped and cost 5 points of found particles on the twin
    (75.7 → 70.1 %). With a background, the sequence step should not high-pass.
 3. **Median or 20th percentile:** the 20th percentile was as good or better wherever the run is long: on the twin
-   (truth) fewer ghosts and more found, on Ilmenau 5–8 15 % more points in all cameras with better agreement. Where
+   (truth) fewer ghosts and more found, on the two-rig setup 5–8 15 % more points in all cameras with better agreement. Where
    particles cover a pixel often (twin, wp2, LV: up to 30–45 % of frames at the busiest pixels), the median keeps
    some particle light in the background. It leaves slightly more large blobs on wp2 (0.24 %, as today).
 4. **Frames:** 20, 50 and 100 frames gave the same results on every long run. **Short runs are the problem:**
@@ -231,7 +231,7 @@ case's results).
 ## 6. Success criteria
 
 - **Twin, regular PTV at the YAML band:** ghosts ≤ 1 % and found ≥ 75 % (measured by hand: 0.7 %, 77.4 %).
-- **Ilmenau, both rigs:**
+- **Two-rig setup, both rigs:**
   - large blobs (> 50 px) ≤ 1 %;
   - no fewer four-camera matches at the YAML band than today;
   - camera agreement not worse.
@@ -265,16 +265,16 @@ case's results).
 ## 9. Issue #78 ("median background removal in Cython"): what to take
 
 [Issue #78](https://github.com/alexlib/openptv2/issues/78) attaches `openptv_bgsub.py` (numpy/scipy; the `.c` file is
-Cython output from it), an example that writes residual and mask TIFFs, and a marimo demo, all set up on Ilmenau
-`Messung_1`. Compared with this plan and its Phase 0 measurements:
+Cython output from it), an example that writes residual and mask TIFFs, and a marimo demo, all set up on the two-rig setup's
+first camera. Compared with this plan and its Phase 0 measurements:
 
 | #78 does | measured / decided here | take? |
 |---|---|---|
 | temporal median from N frames spread evenly through the run (default 60) | the core of this plan; 20 frames were as good as 100 on every long run | **yes** (default 60 is safe) |
 | reads the file's own bit depth (16-bit, float32) | openptv2 reads 8-bit; Phase 0 earlier: 4x finer grey levels gave +5–17 % faint blobs on cameras 1–4, noise only on 5–8 | later, if faint particles are missing |
-| marks background pixels at 65520 (Ilmenau's 12-bit saturation, shifted) and zeroes them | subtracting with a clip already gives 0 wherever the background is saturated; 65520 is Ilmenau-specific | no (already covered) |
+| marks background pixels at 65520 (the setup's 12-bit saturation, shifted) and zeroes them | subtracting with a clip already gives 0 wherever the background is saturated; 65520 is specific to that setup | no (already covered) |
 | one global noise level from differences of consecutive sampled frames (MAD / 0.6745), threshold = 4 x noise | a noise-scaled threshold gave no gain on any case (§5 Phase 0, answer 1); a frame difference has sqrt(2) x the noise of one frame, and sampled frames are far apart, so particles enter the estimate | no; openptv2's per-camera `gvthres` stays |
-| its own detection: threshold, 3x3 binary opening, connected components | the opening deletes small particles: on the twin 51–54 % of the particles openptv2's detector finds after median subtraction (median blob 9 px), on Ilmenau 1–4 82–97 % (median blob 4–6 px). Suited to large bubbles, not tracers. openptv2's `target_recognition` already splits and centres blobs | no |
+| its own detection: threshold, 3x3 binary opening, connected components | the opening deletes small particles: on the twin 51–54 % of the particles openptv2's detector finds after median subtraction (median blob 9 px), on the two-rig setup 1–4 82–97 % (median blob 4–6 px). Suited to large bubbles, not tracers. openptv2's `target_recognition` already splits and centres blobs | no |
 | writes residual (int16-offset) and mask TIFFs for every frame | a second copy of every image on disk; Phase 1 subtracts in memory where every reader gets its images | no; write only the background image per camera |
 | new YAML section `background_subtraction` | `masking.mask_flag` / `mask_base_name` already exist and are fixed (Phase 1) | no new section for the subtraction; the creator's own settings (frames, statistic) can live under `masking` |
 | Cython | the work is `np.median` and one subtraction per frame; Cython adds a build step without speed-up | no |
@@ -314,7 +314,7 @@ build from the whole recording, not the run's `first..last` (a short test run mu
 | points per frame on clean tracks of 10+ frames | 905 | **993** |
 | run time (sequence + tracking) | 38 s | 38 s (background included) |
 
-## 11. Real cases end to end, and the Ilmenau study (2026-12-12)
+## 11. Real cases end to end, and the two-rig setup study (2026-12-12)
 
 Whole pipeline (`openptv2-batch --mode both`) on scratch copies, today against `median_background: true`. No truth:
 "moving / motionless" = points per frame on tracks of 10+ frames whose median step is above / below 10 % of the
@@ -326,17 +326,17 @@ median step of all such tracks (motionless long tracks are the scene matched in 
 | wp2 (1,072 frames) | moving 907, motionless 5 | moving 948, motionless 1 | |
 | LV wp4 (25 of 3,732 frames) | 77 points/frame | 83 | neither run makes tracks (separate issue) |
 | allCam (5 frames) | — | refused, as designed | |
-| Ilmenau 1–4, threshold 15 | moving 38, motionless 10 | moving 36, motionless 0 | |
-| Ilmenau 1–4, **threshold 4** | high-pass: moving 548, 2,864 points/frame | **moving 671**, 2,215 points/frame | 18x today's 38 |
-| Ilmenau 5–8 (threshold 3, frames 1901–2332) | moving 681, motionless 12, 3,151 points/frame | **moving 865**, motionless 0, 2,298 | +27 % |
+| two-rig setup 1–4, threshold 15 | moving 38, motionless 10 | moving 36, motionless 0 | |
+| two-rig setup 1–4, **threshold 4** | high-pass: moving 548, 2,864 points/frame | **moving 671**, 2,215 points/frame | 18x today's 38 |
+| two-rig setup 5–8 (threshold 3, frames 1901–2332) | moving 681, motionless 12, 3,151 points/frame | **moving 865**, motionless 0, 2,298 | +27 % |
 
-**What the background removes on Ilmenau** (`bench/background_lost_blobs.py`, frames 2151 and 2276): the blobs the
+**What the background removes on the two-rig setup** (`bench/background_lost_blobs.py`, frames 2151 and 2276): the blobs the
 high-pass finds and the subtracted image does not are (a) static: 9–28 px, on bright structure, and (b) blobs whose
 position jitters along static structure (wire edges, the mottled pattern of cameras 5–8). Crops of every one of 24
 per rig show the scene, unchanged in the background, and only noise after subtraction; the real bubbles in the same
 crops survive. No moving bubble was seen removed.
 
-**Why Ilmenau seemed to have few bubbles: the threshold.** Cameras 1–4 use grey threshold 15, high enough to keep
+**Why the two-rig setup seemed to have few bubbles: the threshold.** Cameras 1–4 use grey threshold 15, high enough to keep
 the high-pass's scene leftovers down; after subtraction the camera noise is 0.4–1 grey. Detection after subtraction
 at lower thresholds, frames 2151 and 2276, per camera and frame:
 
@@ -357,7 +357,7 @@ The cameras agree better as the threshold drops, which noise would not do: the n
 and the tracks confirm it (moving points on long tracks 38 -> 671 on rig 1–4). With the high-pass, a threshold of 4
 also finds more (548) but with a third more points and fewer long tracks: the scene comes back.
 
-**Data problem found:** `Messung_8/00002333.tiff` is truncated (3 MB of 10 MB); it is the first frame of the rig 5–8
+**Data problem found:** one frame file of camera 8 is truncated (3 MB of 10 MB); it is the first frame of the rig 5–8
 YAML (2333..2400), so that run fails with or without the background ("failed to read 10485760 bytes").
 
 **Run time:** rig 5–8 took 1,953 s with the background against 1,117 s without (432 frames, sequence + tracking);
@@ -370,15 +370,46 @@ rig 1–4 at threshold 4 was faster (168 s vs 222 s). Not yet explained (trackin
    background is built so users can choose, or a threshold relative to the measured noise. Decide after a second
    real case with truth (the aorta twin is already at threshold 10 with noise ~1).
 2. Explain the slower rig 5–8 run with the background.
-3. Ilmenau's calibration (cameras 1.3–2.6 px apart even with the background): recalibrate or self-calibrate (step 2 of
+3. The two-rig setup's calibration (cameras 1.3–2.6 px apart even with the background): recalibrate or self-calibrate (step 2 of
    the STB-lite plan).
-4. Report the truncated `Messung_8/00002333.tiff` to whoever holds the data.
-5. **Soap bubbles need their own detector** (user, 2026-12-12). On Ilmenau each bubble shows as two or three glints
-   (seen in `notebooks/ilmenau_background_review.py`), so blob detection counts one bubble as two or three particles;
+4. Report the truncated camera-8 frame to whoever holds the data.
+5. **Soap bubbles need their own detector** (user, 2026-12-12). On the two-rig setup each bubble shows as two or three glints
+   (seen in `notebooks/two_rig_setup_background_review.py`), so blob detection counts one bubble as two or three particles;
    the matching then has more wrong partners. A separate step, not part of the background work.
 
 Wiring (2026-12-12): the main GUI's *High pass filter / background* entry builds and subtracts the background and skips
-the high-pass, and *Image coord* detects on the result (checked on Ilmenau 1–4: 1,819 / 1,983 / 977 / 1,146 blobs per
+the high-pass, and *Image coord* detects on the result (checked on the two-rig setup 1–4: 1,819 / 1,983 / 977 / 1,146 blobs per
 camera with the high-pass at threshold 15, 3,563 / 3,431 / 2,640 / 2,563 with the background at threshold 4); batch and
 the GUI's *Sequence* go through `detect_frames`. The bubble detection plugin skips its own background when one is
 already subtracted.
+
+## 13. Follow-ups (2026-12-12, branch `feat/background-followups`)
+
+1. **Rig 5–8 was not slower.** Timed stage by stage, 100 frames, nothing else running: detection 11 -> 5 s, matching
+   237 -> 134 s, tracking 3 -> 2 s with the background (fewer blobs to match; the rig's band gives ~90 candidates per
+   particle). The 1,953 s run in §11 shared the machine with the two-rig setup studies.
+2. **Threshold after the background.** Aorta twin, against truth (frames 102, 201, 301):
+
+   | images, threshold | ghosts | found |
+   |---|---|---|
+   | high-pass, 10 (YAML) | 7.8 % | 68.8 % |
+   | background, 10 | 1.2 % | 75.7 % |
+   | background, 6 | 1.7 % | 76.8 % |
+   | background, 3 | 1.7 % | 77.6 % |
+   | background, 2 | 1.9 % | 77.5 % |
+
+   A small gain on the twin (bright spots), a large one on the two-rig setup (§11). Camera noise after the subtraction (RMS of
+   frame - background within +-4 grey; a median absolute deviation reads 0 for sub-grey noise on 8-bit images):
+   two-rig setup 0.77–0.84, twin 0.50–0.56 grey. **Built:** the background reports each camera's noise and a suggested
+   threshold, 3 x noise and at least 3 (= 3 on all three cases, the best measured values), in the log, the command's
+   output and `background.json`. The YAML threshold is not changed (a user decision; automatic thresholds left open).
+3. **An unreadable image now names its file** (`cannot read image .../00002333.tiff: failed to read ...`); before,
+   the run stopped with tifffile's message only. The truncated file itself is a data problem.
+4. Soap-bubble detector and two-rig setup recalibration: their own plans, `2026-12-12-soap-bubble-detector.md` (the
+   existing bubble detector merges glints but tracks fewer bubbles: brightness-weighted centres differ between
+   cameras) and `2026-12-12-two-rig-setup-recalibration.md`.
+5. **Relax the size and grey-sum limits too** (2026-12-12, later). The setup's `targ_rec.nnmin` 3–5 and `sumg_min` 50
+   dropped about 40 % of the blobs after the background, mostly faint real bubbles. With `nnmin` 1 and `sumg_min` 10,
+   points on tracks of 10+ frames over 1901–2100 went 809 → 1,768 (cameras 1–4) and 855 → 1,533 (cameras 5–8), equally
+   smooth, no motionless tracks. Added to the recipe (§4); the soap-bubble plan now starts from this baseline and
+   proposes a separate `soap_bubble` detection plugin.
