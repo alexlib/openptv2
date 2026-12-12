@@ -279,7 +279,11 @@ def _point_to_pixel_packed(pos, pc, imx_half, imy_half, inv_pix_x, inv_pix_y, ch
     pos_t_2 = dist_point_glas
 
     # === mmlut lookup + multimed_nlay (inlined) ===
-    radial_shift = 1.0
+    # radial_shift < 0 = no valid LUT entry (miss / invalid cell); a LUT
+    # value of exactly 1.0 is a hit. Fallback below is single-layer: for
+    # multi-layer rigs the LUT (built over the whole volume + margin) is
+    # the accurate path, this only covers out-of-volume search points.
+    radial_shift = -1.0
     if mmlut_data is not None:
         tx = pos_t_0 - mmlut_origin[0]
         ty = -mmlut_origin[1]
@@ -287,7 +291,7 @@ def _point_to_pixel_packed(pos, pc, imx_half, imy_half, inv_pix_x, inv_pix_y, ch
         mmf = _mmlut_lookup_core(tx, ty, tz, mmlut_nr, mmlut_nz, mmlut_rw, mmlut_data)
         if mmf > 0:
             radial_shift = mmf
-    if radial_shift == 1.0:
+    if radial_shift < 0.0:
         radial_shift = _multimed_r_nlay_iterative(
             pos_t_0,
             0.0,

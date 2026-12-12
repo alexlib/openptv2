@@ -472,7 +472,9 @@ def test_init_mmlut_nlay1_fast_path():
         patch("openptv2.algorithms.trafo.pixel_to_metric", side_effect=_mock_p2m),
         patch("openptv2.algorithms.trafo.correct_brown_affin", side_effect=_mock_cba),
     ):
-        cal = init_mmlut(vpar, cpar, cal)
+        # Explicit rw: historical fixed-spacing behaviour (the adaptive
+        # default is covered by tests/unit/test_mmlut_adaptive.py).
+        cal = init_mmlut(vpar, cpar, cal, rw=2.0)
 
     assert cal.mmlut.data is not None
     assert cal.mmlut.nr > 0
