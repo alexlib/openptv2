@@ -4,6 +4,7 @@ These pages are kept out of the navigation on purpose: they are dated, often sup
 
 ## Plans (dated ones newest first, then undated)
 
+* [Background creator: remove the static scene before detection](2026-12-11-background-creator.md) — `plans/2026-12-11-background-creator.md`
 * [The YAML file is the run: output store, run log, overrides, toolkit-free core](2026-12-04-yaml-source-of-truth.md) — `plans/2026-12-04-yaml-source-of-truth.md`
 * [What our plugins and GUI could take from TrackNTrace](2026-12-04-plugin-design-from-trackntrace.md) — `plans/2026-12-04-plugin-design-from-trackntrace.md`
 * [Going past 20,000 targets per camera: what stops us today](2026-12-04-beyond-20k-targets.md) — `plans/2026-12-04-beyond-20k-targets.md`

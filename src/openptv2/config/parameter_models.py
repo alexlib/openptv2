@@ -252,6 +252,11 @@ class TrackParams(SectionModel):
 class MaskingParams(SectionModel):
     mask_flag: bool = False
     mask_base_name: str = ""
+    # the median background (openptv2.background): built from the run's own frames, subtracted before detection
+    median_background: bool = False
+    background_frames: int = 60
+    background_percentile: float = 50.0
+    background_allow_few_frames: bool = False
 
 
 class PluginsParams(SectionModel):

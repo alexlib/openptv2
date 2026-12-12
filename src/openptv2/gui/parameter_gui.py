@@ -231,6 +231,7 @@ class ParamHandler(Handler):
                 {
                     "mask_flag": main_params.Subtr_Mask,
                     "mask_base_name": main_params.Base_Name_Mask,
+                    "median_background": main_params.Median_Background,
                 }
             )
 
@@ -793,6 +794,7 @@ class Main_Params(HasTraits):
     Size_Cross = Int(label="Size of crosses (px)", tooltip=tip("Size_Cross"))
     Subtr_Mask = Bool(label="Subtract mask", tooltip=tip("Subtr_Mask"))
     Base_Name_Mask = Str(label="Base name for the mask", tooltip=tip("Base_Name_Mask"))
+    Median_Background = Bool(label="Median background", tooltip=tip("Median_Background"))
     Negative = Bool(label="Negative images?", tooltip=tip("Negative"))
 
     # New panel 3: Sequence
@@ -902,6 +904,7 @@ class Main_Params(HasTraits):
             orientation="horizontal",
         ),
         Group(
+            Item(name="Median_Background"),
             Item(name="Subtr_Mask"),
             Item(name="Base_Name_Mask"),
             Item(name="HighPass"),
@@ -1117,6 +1120,7 @@ class Main_Params(HasTraits):
         masking_params = pm.get_section("masking")
         self.Subtr_Mask = masking_params["mask_flag"]
         self.Base_Name_Mask = masking_params["mask_base_name"]
+        self.Median_Background = bool(masking_params.get("median_background", False))
 
     def __init__(self, experiment: Experiment):
         HasTraits.__init__(self)

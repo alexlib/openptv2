@@ -18,6 +18,12 @@ from skimage.color import rgb2gray
 from skimage.util import img_as_ubyte
 
 # Backend imports from openptv2 (dual-engine: optv or algorithms)
+from openptv2.background import (
+    apply_backgrounds,
+    background_active,
+    ensure_background,
+    subtract_camera_background,
+)
 from openptv2.calibration import Calibration
 from openptv2.config.parameter_manager import ParameterManager
 from openptv2.config.parameter_models import default, require
@@ -208,8 +214,9 @@ def _ensure_target_output_writable(short_file_bases: List[str]) -> None:
 class _ParamView:
     """The parameter sections ``read_frame_images`` reads, for worker processes (they get plain dicts)."""
 
-    def __init__(self, **sections):
+    def __init__(self, exp_path=None, **sections):
         self._sections = sections
+        self.exp_path = exp_path
 
     def get_parameter(self, name):
         return self._sections.get(name) or {}
@@ -231,6 +238,7 @@ def _process_frame_worker(args: Tuple) -> int:
         negative_flag,
         masking_params,
         zarr_store_path,
+        exp_path,
     ) = args
 
     # Recreate the ControlParams and TargetParams objects inside the worker
@@ -248,12 +256,15 @@ def _process_frame_worker(args: Tuple) -> int:
     # The images come from the same reader as the serial loop (splitter mode, native
     # Zarr images, negative, background mask, ROI mask), so both paths see the same pixels.
     frame_images = read_frame_images(
-        _ParamView(ptv=ptv_params, masking=masking_params), img_base_names, num_cams, frame
+        _ParamView(exp_path=exp_path, ptv=ptv_params, masking=masking_params),
+        img_base_names,
+        num_cams,
+        frame,
     )
     for i_cam in range(num_cams):
         img = frame_images[i_cam]
-        high_pass = simple_highpass(
-            img, cpar, ptv_params.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE)
+        high_pass = detection_image(
+            img, cpar, ptv_params.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE), masking_params
         )
         targs = target_recognition(high_pass, tpar, i_cam, cpar)
 
@@ -297,6 +308,8 @@ def preprocess_and_detect_all_parallel(
     else:
         raise ValueError("Object must have either pm or exp1.pm attribute")
 
+    ensure_background(pm)
+    exp_path = getattr(pm, "exp_path", None)
     first_frame = spar.get_first()
     last_frame = spar.get_last()
     img_base_names = [spar.get_img_base_name(i) for i in range(num_cams)]
@@ -358,6 +371,7 @@ def preprocess_and_detect_all_parallel(
             negative_flag,
             masking_params_dict,
             zarr_store_path,
+            exp_path,
         )
         for frame in range(first_frame, last_frame + 1)
     ]
@@ -620,6 +634,15 @@ def py_start_proc_c(
 
     except IOError as e:
         raise IOError(f"Failed to read parameter files: {e}")
+
+
+def detection_image(img: np.ndarray, cpar: Any, highpass_size: int, masking: Any = None) -> np.ndarray:
+    """The image detection runs on: the high-pass of ``img``, or ``img`` itself when a background was subtracted
+    (``masking.median_background`` or ``masking.mask_flag``; measured: a high-pass after the background only lost
+    particles, docs/plans/2026-12-11-background-creator.md)."""
+    if background_active(masking):
+        return img
+    return simple_highpass(img, cpar, highpass_size)
 
 
 def py_pre_processing_c(
@@ -929,9 +952,9 @@ def _read_gray_uint8(imname: Path) -> np.ndarray:
 def _read_frame_from_native_zarr(pm, ptv_params, apply_negative, num_cams, frame):
     """Try reading one frame's per-camera images from res/images.zarr.
 
-    Returns the image list on success -- NOTE this bypasses the masking step
-    applied to the on-disk path in read_frame_images, matching prior
-    behavior -- or None to fall back to the on-disk file path.
+    Returns the image list on success (the caller subtracts the background;
+    the ROI mask is not applied to these images) or None to fall back to the
+    on-disk file path.
     """
     zarr_img_path = Path("res/images.zarr")
     if not zarr_img_path.exists():
@@ -993,7 +1016,7 @@ def read_frame_images(pm, img_base_names, num_cams, frame) -> List[np.ndarray]:
         pm, ptv_params, apply_negative, num_cams, frame
     )
     if zarr_images is not None:
-        return zarr_images
+        return apply_backgrounds(zarr_images, masking_params, getattr(pm, "exp_path", None))
 
     if ptv_params.get("splitter", False):
         imname = _frame_image_name(img_base_names[0], frame)
@@ -1015,16 +1038,7 @@ def read_frame_images(pm, img_base_names, num_cams, frame) -> List[np.ndarray]:
                 img = negative(img)
             images.append(img)
 
-    if masking_params.get("mask_flag", False):
-        for i_cam in range(num_cams):
-            try:
-                background_name = masking_params["mask_base_name"] % (i_cam + 1)
-                background = imread(background_name)
-                images[i_cam] = np.clip(images[i_cam] - background, 0, 255).astype(
-                    np.uint8
-                )
-            except (ValueError, FileNotFoundError, TypeError):
-                print("failed to read the mask")
+    images = apply_backgrounds(images, masking_params, getattr(pm, "exp_path", None))
 
     images = [apply_roi_mask(img, i_cam) for i_cam, img in enumerate(images)]
 
@@ -1109,6 +1123,7 @@ def detect_frames(exp, find: Callable[[Any, int, list], list]) -> None:
     carries the experiment's parameters (``pm``, ``cpar``, ``tpar``, ``ptv``, ``num_cams``, ...);
     ``images`` are the camera images (splitter views, negative, masks already applied)."""
     st = _stage_context(exp)
+    ensure_background(st.pm)
     names = exp.target_filenames
     _ensure_target_output_writable(names)
     for frame in st.frames:
@@ -1122,7 +1137,8 @@ def detect_frames(exp, find: Callable[[Any, int, list], list]) -> None:
 def find_particles(stage: Any, images: list) -> list:
     """The standard particle search in each camera image: high-pass, threshold, size limits."""
     size = stage.ptv.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE)
-    return [target_recognition(simple_highpass(image, stage.cpar, size), stage.tpar, cam, stage.cpar)
+    masking = stage.pm.get_parameter("masking")
+    return [target_recognition(detection_image(image, stage.cpar, size, masking), stage.tpar, cam, stage.cpar)
             for cam, image in enumerate(images)]
 
 
@@ -1406,6 +1422,8 @@ def py_sequence_loop_python(exp) -> None:
         preprocess_and_detect_all_parallel(exp, zarr_store_path=str(store.store_path))
         existing_target = True
 
+    if not existing_target:
+        ensure_background(pm)
     first_frame = spar.get_first()
     last_frame = spar.get_last()
     img_base_names = [spar.get_img_base_name(i) for i in range(num_cams)]
@@ -1444,19 +1462,15 @@ def py_sequence_loop_python(exp) -> None:
                 if pm.get_parameter("ptv").get("negative", False):
                     print("Negative image")
                     img = negative(img)
-                masking_params = pm.get_parameter("masking")
-                if masking_params and masking_params.get("mask_flag", False):
-                    try:
-                        background_name = masking_params["mask_base_name"] % (i_cam + 1)
-                        background = imread(background_name)
-                        img = np.clip(img - background, 0, 255).astype(np.uint8)
-                    except (ValueError, FileNotFoundError):
-                        print("failed to read the mask")
+                img = subtract_camera_background(
+                    img, pm.get_parameter("masking"), i_cam, getattr(pm, "exp_path", None)
+                )
                 img = apply_roi_mask(img, i_cam)
-                high_pass = simple_highpass(
+                high_pass = detection_image(
                     img,
                     cpar,
                     ptv_params_dict.get("highpass_size", DEFAULT_HIGHPASS_FILTER_SIZE),
+                    pm.get_parameter("masking"),
                 )
                 targs = alg_target_recognition(high_pass, tpar, i_cam, cpar)
 
