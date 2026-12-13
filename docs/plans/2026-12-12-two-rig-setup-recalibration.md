@@ -121,7 +121,19 @@ fit's own, because scaling onto the dots made the pitch worse at every depth).
 | points on 10+ frame tracks per frame | 1,710 → 2,360 | 1,739 → 2,039 |
 | jitter | 0.107 → 0.098 | 0.108 → 0.099 |
 
-The bubble criterion of §4 is met on both rigs. Left: Phase 3 (narrow `eps0`), and the transform that joins the two
+The bubble criterion of §4 is met on both rigs.
+
+**Phase 3 (2026-12-13), new cameras, frames 2101–2300, standard detector.** `eps0` 0.03 gives the most points on
+tracks of 10+ frames on both rigs (rig 1–4: 2,360 at 0.05 → 2,492; rig 5–8: 2,039 at 0.1 → 2,496), ray miss p90 4.5 → 3.5
+and 8.1 → 2.5 mm, about 70 s per 200 frames instead of hours on rig 5–8 (220 candidates per target at 0.1). 0.02 is
+close behind; 0.05 on rig 5–8 gives 2,379.
+
+**Joining the rigs (`bench/rig_join.py`).** The current calibrations are related by no turn (the merge's stored map
+says 180°: it was measured with earlier cameras). A free small turn (0.2–0.3°) helps. The two rigs' copies of a bubble
+are 3.3 mm apart (p50) with the old cameras and 3.9 mm with the new ones; a quadratic field of the position removes all
+but 0.9–1.0 mm in both cases. So the rigs bend against each other, by more with the new cameras (2.9 → 3.6 mm), while
+the random part shrinks (z rms 1.35 → 1.04 mm). Fitting each rig alone cannot see this bend. Fitting all eight cameras
+together, with the bubbles both rigs see as shared points, can; not done yet. Left: Phase 3 (narrow `eps0`), and the transform that joins the two
 rigs was fitted with the old cameras. Phase 2 (plate again) is not needed for a depth trend.
 
 ## 4. Success criteria
