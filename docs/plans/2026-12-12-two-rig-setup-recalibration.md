@@ -132,8 +132,27 @@ close behind; 0.05 on rig 5–8 gives 2,379.
 says 180°: it was measured with earlier cameras). A free small turn (0.2–0.3°) helps. The two rigs' copies of a bubble
 are 3.3 mm apart (p50) with the old cameras and 3.9 mm with the new ones; a quadratic field of the position removes all
 but 0.9–1.0 mm in both cases. So the rigs bend against each other, by more with the new cameras (2.9 → 3.6 mm), while
-the random part shrinks (z rms 1.35 → 1.04 mm). Fitting each rig alone cannot see this bend. Fitting all eight cameras
-together, with the bubbles both rigs see as shared points, can; not done yet. Left: Phase 3 (narrow `eps0`), and the transform that joins the two
+the random part shrinks (z rms 1.35 → 1.04 mm). Fitting each rig alone cannot see this bend.
+
+**Both rigs together (`bench/two_rig_selfcal.py`, 2026-12-13).** All eight cameras in one fit, a bubble both rigs see
+(mutual nearest, < 10 mm) is one point with eight observations; start: each rig's own fit, rig 5–8 moved by the rigid
+join; anchor: rig 1–4's reference plate; rig 5–8's plates stay out of the fit and check it. Fitted: exterior, principal
+point, focal length, k1 k2 p1 p2 (`--free-cc --edge-px 5 --ext-sigma-scale 10`; looser priors give the same).
+Held-out frames, start → fit:
+
+| | rig 1–4 | rig 5–8 |
+|---|---|---|
+| bubbles p90 per camera (px) | 0.97–1.23 → 0.78–1.12 | 0.96–1.34 → 0.92–1.25 |
+| plates not in the fit: pitch error by depth (mm) | (rig 1–4's reference frame is the anchor) 0.44 / 0.57 / 0.66 / 1.11 → 0.17 / 0.48 / 0.79 / 0.89 | 0.33 / 0.53 / 0.73 / 0.80 → 0.28 / 0.27 / 0.41 / 0.49 |
+| shared bubbles, the rigs' copies apart p50 / p90 (mm) | 3.78 / 6.98 → 2.16 / 4.44 | |
+
+Focal lengths move by 0.01–0.4 % (8.586 → 8.594–8.617, 8.631 → 8.632–8.659 mm). Tracking frames 2101–2300 at `eps0`
+0.03: ray miss p50 / p90 1.47 / 3.47 → 1.18 / 2.90 mm (rig 1–4) and 1.25 / 2.45 → 1.00 / 1.97 mm (rig 5–8), points on
+10+ frame tracks per frame 2,492 → 2,533 and 2,496 → 2,541. Rig 5–8's cameras are written in rig 1–4's world: the
+measured join is then a turn of 0.005° and a shift under 1 mm, and 21 % more bubbles are matched between the rigs.
+About 2 mm of smooth bend stays, the same with any prior: not a camera parameter. A 3–4 ms delay between the rigs is
+measured (0.03–0.04 frame) but moves a bubble only 0.5 mm; a bright spot seen from opposite sides of a bubble a few mm
+across would fit, not tested. Left: Phase 3 (narrow `eps0`), and the transform that joins the two
 rigs was fitted with the old cameras. Phase 2 (plate again) is not needed for a depth trend.
 
 ## 4. Success criteria
@@ -154,4 +173,4 @@ Taken (2026-12-12):
 
 - Phase 1: done, §3b (2026-12-13).
 
-Open: adopt the new cameras (switch the YAMLs)? Then Phase 3 (narrow `eps0`) and fit the rig-joining transform again.
+Open: adopt `cal_selfcal_8cam/` with `eps0` 0.03 (switch the YAMLs), then rebuild the merged dataset of both rigs.

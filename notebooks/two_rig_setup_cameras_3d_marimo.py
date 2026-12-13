@@ -50,7 +50,6 @@ def intro(mo):
     Orange = cameras 1-4, blue = cameras 5-8. Plates are triangulated with the calibration chosen in *plates with*;
     trajectories are drawn as the run stored them.
     """)
-    return
 
 
 @app.cell
@@ -114,7 +113,7 @@ def load_cameras(Path, contextlib, copy, io, mo, new_name, np, rig1, rig2):
 
 
 @app.cell
-def joins(Path, json, join_new, join_old, mo, np):
+def joins(Path, join_new, join_old, json, mo, np):
     def _read(path):
         if not path:
             return None
@@ -215,8 +214,20 @@ def controls(mo, plate_sets, tracks):
 
 @app.cell
 def figure(
-    cam_rows, cam_sel, go, max_rms, mo, n_traj, np, plate_cal, plate_sets, rig_sel, rp, show_cyl, to_section,
-    traj_map, tracks,
+    cam_rows,
+    cam_sel,
+    go,
+    max_rms,
+    n_traj,
+    np,
+    plate_cal,
+    plate_sets,
+    rig_sel,
+    rp,
+    show_cyl,
+    to_section,
+    tracks,
+    traj_map,
 ):
     COL = {"1-4": "#ff7f0e", "5-8": "#1f77b4"}
     fig = go.Figure()
@@ -270,32 +281,40 @@ def figure(
                    aspectratio=dict(x=1, y=1, z=H / (2 * R)), camera=dict(eye=dict(x=1.1, y=-1.5, z=0.8))),
     )
     fig
-    return
 
 
 @app.cell
-def camera_table(mo, np, rigs):
-    def _angle_mrad(a, b):
-        ra, rb = np.asarray(a.get_rotation_matrix()), np.asarray(b.get_rotation_matrix())
+def camera_table(cam_rows, mo, np, rig_maps, rigs):
+    def _turn_mrad(rig, a, b):
+        """Angle (mrad) between a camera's two orientations, both in the frame the plot shows."""
+        def _rot(which, cal):
+            m = np.asarray(cal.get_rotation_matrix(), float)
+            if rig == "5-8" and rig_maps[which] is not None:
+                m = rig_maps[which][0] @ m
+            return m
+        ra, rb = _rot("old", a), _rot("new", b)
         return 1e3 * float(np.arccos(np.clip((np.trace(ra.T @ rb) - 1) / 2, -1, 1)))
 
     _rows = []
     for _rig, _d in rigs.items():
         if _d["new"] is None:
             continue
+        _c0, _ = cam_rows(_rig, "old")
+        _c1, _ = cam_rows(_rig, "new")
         for _i, (_o, _n) in enumerate(zip(_d["old"], _d["new"])):
             _rows.append({
                 "rig": _rig, "camera": _d["numbers"][_i],
-                "moved_mm": round(float(np.linalg.norm(np.subtract(_n.get_pos(), _o.get_pos()))), 2),
-                "turned_mrad": round(_angle_mrad(_o, _n), 2),
+                "moved_mm": round(float(np.linalg.norm(_c1[_i] - _c0[_i])), 1),
+                "turned_mrad": round(_turn_mrad(_rig, _o, _n), 2),
+                "focal_length_mm": f"{_o.int_par.cc:.3f} -> {_n.int_par.cc:.3f}",
                 "principal_point_px": round(float(np.linalg.norm(np.subtract(_n.get_primary_point()[:2],
                                                                             _o.get_primary_point()[:2])))
                                             / _d["cpar"].pix_x, 2),
                 "lens_at_corner_px": round(_d["corner_px"][_i], 1),
             })
-    mo.vstack([mo.md("## How the cameras changed (in each rig's own world; the new cameras were moved together "
-                     "so the plate's reference dots stay on their known positions)"), mo.ui.table(_rows)])
-    return
+    mo.vstack([mo.md("## How the cameras changed, in the frame the plot shows (rig 5-8 through each calibration's rig "
+                     "join). Lens shift at the sensor corner: neither bubbles nor plates reach the extreme corners, so "
+                     "there it is extrapolated."), mo.ui.table(_rows)])
 
 
 @app.cell
@@ -306,7 +325,6 @@ def plate_table(mo, np, plate_sets):
         _rows.append({"rig": _rig, "cameras": _which, "plates": len(_ps), "plane rms p50 mm": round(float(np.median(_r)), 2),
                       "p90": round(float(np.percentile(_r, 90)), 2), "under 1 mm": int((_r < 1).sum())})
     mo.vstack([mo.md("## Plate flatness with each calibration (every labelled plate view)"), mo.ui.table(_rows)])
-    return
 
 
 if __name__ == "__main__":
