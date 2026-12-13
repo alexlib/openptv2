@@ -54,20 +54,71 @@ def _resolve_ci(path: "os.PathLike | str") -> str | None:
     return None
 
 
+def _addpar_for(ori: str) -> str:
+    """The .addpar file that goes with an .ori file: the same name with the last ".ori" replaced."""
+    return ori[: -len(".ori")] + ".addpar" if ori.endswith(".ori") else ori + ".addpar"
+
+
+def calibration_files(params: dict, num_cams: int) -> list[tuple[str, str]]:
+    """Each camera's calibration files (.ori, .addpar), as the parameters name them.
+
+    One rule for every reader and writer: ``cal_ori.img_ori`` when it names a file (the calibration GUI writes
+    there), otherwise ``ptv.img_cal`` + ".ori" (the old OpenPTV convention, for parameter sets without
+    ``cal_ori``). ``("", "")`` for a camera neither names. Paths are returned as written (relative to the
+    experiment folder), with Windows separators turned into "/"."""
+    img_ori = list((params.get("cal_ori") or {}).get("img_ori") or [])
+    img_cal = list((params.get("ptv") or {}).get("img_cal") or [])
+    out = []
+    for cam in range(num_cams):
+        named = img_ori[cam] if cam < len(img_ori) else None
+        if named:
+            ori = str(named).replace("\\", "/")
+        elif cam < len(img_cal) and img_cal[cam]:
+            base = str(img_cal[cam]).replace("\\", "/")
+            ori = base if base.endswith(".ori") else base + ".ori"
+        else:
+            out.append(("", ""))
+            continue
+        out.append((ori, _addpar_for(ori)))
+    return out
+
+
+def ignored_calibration_files(params: dict, num_cams: int) -> list[str]:
+    """One line per camera whose ``ptv.img_cal`` + ".ori" names another file than the one read
+    (``cal_ori.img_ori``): that file is ignored, which used to be the other way round."""
+    img_cal = list((params.get("ptv") or {}).get("img_cal") or [])
+    lines = []
+    for cam, (ori, _addpar) in enumerate(calibration_files(params, num_cams)):
+        if not ori or cam >= len(img_cal) or not img_cal[cam]:
+            continue
+        base = str(img_cal[cam]).replace("\\", "/")
+        other = base if base.endswith(".ori") else base + ".ori"
+        if os.path.normpath(other) != os.path.normpath(ori):
+            lines.append(
+                f"Camera {cam + 1}: calibration read from {ori} (cal_ori.img_ori); "
+                f"ptv.img_cal names {other}, which is ignored"
+            )
+    return lines
+
+
 def _read_calibrations(
-    cpar: ControlParams, num_cams: int, base_dir: os.PathLike | str | None = None
+    cpar: ControlParams,
+    num_cams: int,
+    base_dir: os.PathLike | str | None = None,
+    files: list[tuple[str, str]] | None = None,
 ) -> List[Calibration]:
     """Read calibration files for all cameras.
 
-    Returns empty/default calibrations if files don't exist, which is normal
-    for the calibration GUI before calibrations have been created.
+    ``files`` (from ``calibration_files``) names each camera's .ori; without it the old rule applies
+    (``cpar``'s calibration image name + ".ori"). Returns empty/default calibrations if files don't exist,
+    which is normal for the calibration GUI before calibrations have been created.
     """
     from pathlib import Path
 
     cals = []
     for i_cam in range(num_cams):
         cal = Calibration()
-        base_name = cpar.get_cal_img_base_name(i_cam)
+        base_name = files[i_cam][0] if files is not None else cpar.get_cal_img_base_name(i_cam)
 
         if not base_name:
             print(
@@ -794,9 +845,7 @@ def calib_dumbbell(cal_gui) -> None:
         _print_camera_residuals("Final", per_frame_metric)
 
         # Write the calibration results to files:
-        ori_filename = cpar.get_cal_img_base_name(cam)
-        addpar_filename = ori_filename + ".addpar"
-        ori_filename = ori_filename + ".ori"
+        ori_filename, addpar_filename = calibration_files(pm.parameters, num_cams)[cam]
         cal.write(ori_filename.encode("utf-8"), addpar_filename.encode("utf-8"))
 
 
@@ -830,7 +879,7 @@ def calib_particles(exp):
         raise ValueError("Object must have a pm, exp1.pm, or experiment.pm attribute")
 
     num_cams = cpar.get_num_cams()
-    calibs = _read_calibrations(cpar, num_cams)
+    calibs = _read_calibrations(cpar, num_cams, files=calibration_files(pm.parameters, num_cams))
 
     targ_files = [
         spar.get_img_base_name(c).split("%d")[0].encode("utf-8")
@@ -888,9 +937,7 @@ def calib_particles(exp):
         print((calibs[cam].get_pos()))
         print((calibs[cam].get_angles()))
 
-        ori_filename = exp.cpar.get_cal_img_base_name(cam)
-        addpar_filename = ori_filename + ".addpar"
-        ori_filename = ori_filename + ".ori"
+        ori_filename, addpar_filename = calibration_files(pm.parameters, num_cams)[cam]
         calibs[cam].write(ori_filename.encode("utf-8"), addpar_filename.encode("utf-8"))
 
         targ_ix = [t.pnr() for t in targs if t.pnr() != -999]
