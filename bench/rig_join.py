@@ -29,14 +29,14 @@ from scipy.spatial import cKDTree
 ROTATIONS = [("yaw 0 deg", np.diag([1.0, 1.0, 1.0])), ("yaw 180 deg", np.diag([-1.0, 1.0, -1.0]))]
 
 
-def four_camera_points(run: Path, frames: list[int], min_len: int) -> dict[int, np.ndarray]:
+def four_camera_points(run: Path, frames: list[int], min_len: int, store_name: str = "run.zarr") -> dict[int, np.ndarray]:
     """{frame: (k, 3) mm}: points seen by every camera, on tracks of ``min_len``+ frames."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from bubble_selfcal import long_track_mask
 
     from openptv2.storage import RunStore
 
-    store = RunStore(run / "res" / "run.zarr", mode="r")
+    store = RunStore(run / "res" / store_name, mode="r")
     on_long = long_track_mask(store, frames, min_len) if min_len > 1 else None
     out = {}
     for f in frames:
@@ -78,6 +78,7 @@ def main() -> None:
     ap.add_argument("--last", type=int, required=True)
     ap.add_argument("--long", type=int, default=10)
     ap.add_argument("--tight", type=float, default=8.0)
+    ap.add_argument("--store", default="run.zarr", help="run store name inside each run folder's res/")
     ap.add_argument("--json", type=Path)
     a = ap.parse_args()
     from flowtracks.merge import estimate_rigid_map
@@ -85,8 +86,8 @@ def main() -> None:
     from openptv2.calibration_import import similarity_from_correspondences
 
     frames = list(range(a.first, a.last + 1))
-    pa = four_camera_points(a.run_a.expanduser().resolve(), frames, a.long)
-    pb = four_camera_points(a.run_b.expanduser().resolve(), frames, a.long)
+    pa = four_camera_points(a.run_a.expanduser().resolve(), frames, a.long, a.store)
+    pb = four_camera_points(a.run_b.expanduser().resolve(), frames, a.long, a.store)
     pairs = [(pa[f], pb[f]) for f in frames]
     print(f"points on tracks of {a.long}+ frames seen by all cameras: A {sum(map(len, pa.values()))}, "
           f"B {sum(map(len, pb.values()))}, frames {a.first}-{a.last}")
