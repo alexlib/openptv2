@@ -268,11 +268,7 @@ def _process_frame_worker(args: Tuple) -> int:
         )
         targs = target_recognition(high_pass, tpar, i_cam, cpar)
 
-        if len(targs) > 0:
-            if hasattr(targs, "sort_y"):
-                targs.sort_y()
-            else:
-                targs.sort(key=lambda t: t.y)
+        number_targets(targs)
 
         if store is None:
             raise ValueError(
