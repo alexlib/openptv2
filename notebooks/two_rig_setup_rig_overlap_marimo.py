@@ -1,6 +1,6 @@
-"""Illmenau: do the two rigs see the SAME bubbles and trajectories?
+"""Two-rig setup: do the two rigs see the SAME bubbles and trajectories?
 
-Cameras 1-4 and 5-8 look into the barrel from opposite sides; cams 5-8 fire
+Cameras 1-4 and 5-8 look into the test section from opposite sides; cams 5-8 fire
 3 ms after cams 1-4 (readme), so a bubble moves < 3 mm between the two rigs'
 images of the same frame.  Where their views overlap, the same bubble should
 appear in both rigs' results -- as two dots a few mm apart and as two
@@ -18,10 +18,10 @@ Each rig's numbers come from its own files, untouched:
     the rotation + offset that merge_dual_rig.py measured from common bubbles
     (stored in merged_fulldiam.zarr).  Each rig's calibration names its own
     axes from the face of the plate it saw, so the two can differ by a turn.
-Both rigs are then shifted into the barrel frame (datum dot on the axis,
+Both rigs are then shifted into the test-section frame (datum dot on the axis,
 615 mm above the heating plate -> y - 1175 mm).
 
-Open with:  uv run marimo edit notebooks/illmenau_rig_overlap_marimo.py
+Open with:  uv run marimo edit notebooks/two_rig_setup_rig_overlap_marimo.py
 """
 
 import marimo
@@ -43,8 +43,8 @@ def _():
 
     from openptv2.storage import RunStore
 
-    RAW = Path(os.environ.get("ILLMENAU_RAW", "/Users/alex/Downloads/Ilmenau"))
-    RIG_DIRS = ("openptv_illmenau_4cam", "openptv_illmenau_5678")
+    RAW = Path(os.environ.get("PLATE_RIG_RAW", "."))
+    RIG_DIRS = ("openptv_rig_a_4cam", "openptv_rig_b_4cam")
     RIG_NAMES = ("rig 1-4", "rig 5-8")
     COLOURS = ("#ff7f0e", "#1f77b4")
     Y_SHIFT_MM = -1175.0
@@ -109,23 +109,23 @@ def _(Y_SHIFT_MM, conv, measured, np):
     else:
         M58, OFF58 = np.eye(3), np.zeros(3)
 
-    def to_barrel(p_mm, rig):
-        """mm, rig frame -> mm, barrel frame."""
+    def to_section(p_mm, rig):
+        """mm, rig frame -> mm, test-section frame."""
         p = np.asarray(p_mm, float)
         if rig == 1:
             p = p @ M58.T - OFF58
         return p + [0.0, Y_SHIFT_MM, 0.0]
 
-    return M58, OFF58, to_barrel
+    return M58, OFF58, to_section
 
 
 @app.cell
-def _(length, np, start, to_barrel, tracks):
+def _(length, np, start, to_section, tracks):
     f0, f1 = start.value, start.value + length.value - 1
-    win = []  # per rig: (trajid, frame, pos barrel mm)
+    win = []  # per rig: (trajid, frame, pos test section mm)
     for _rig, (_tid, _t, _p) in enumerate(tracks):
         _m = (_t >= f0) & (_t <= f1)
-        win.append((_tid[_m], _t[_m], to_barrel(_p[_m], _rig)))
+        win.append((_tid[_m], _t[_m], to_section(_p[_m], _rig)))
     return f0, f1, win
 
 
@@ -201,7 +201,7 @@ def _(
     pairs,
     show_bubbles,
     show_unpaired,
-    to_barrel,
+    to_section,
     win,
 ):
     def xyz(P):  # world (X, Y, Z) mm -> plotly (x, y, z) with Y up
@@ -244,7 +244,7 @@ def _(
         for _rig in (0, 1):
             _st = RunStore(str(RAW / RIG_DIRS[_rig] / "res" / "run_fulldiam.zarr"), mode="r")
             _pos, _ids = _st.read_correspondences(f0)
-            _q = to_barrel(_pos[(_ids >= 0).sum(1) == 4], _rig)
+            _q = to_section(_pos[(_ids >= 0).sum(1) == 4], _rig)
             if pairs:
                 _q = _q[np.all((_q >= _lo) & (_q <= _hi), axis=1)]
             fig.add_trace(go.Scatter3d(**xyz(_q), mode="markers",

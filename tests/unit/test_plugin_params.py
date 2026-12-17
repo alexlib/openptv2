@@ -212,7 +212,8 @@ def test_declarations_import_no_gui_toolkit():
     code = (
         "import sys\n"
         "import openptv2.plugins.params, openptv2.plugins.loader, openptv2.tracking_setup\n"
-        "for m in ('default_detection', 'existing_detection', 'bubble_detection', 'contour_detection',\n"
+        "for m in ('default_detection', 'existing_detection', 'bubble_detection', 'soap_bubble_detection',\n"
+        "          'contour_detection',\n"
         "          'rembg_detection', 'rembg_contour_detection', 'default_correspondence', 'two_phase_tracking',\n"
         "          'default_tracking'):\n"
         "    __import__('openptv2.plugins.' + m)\n"

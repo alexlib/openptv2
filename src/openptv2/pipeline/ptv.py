@@ -618,7 +618,12 @@ def py_start_proc_c(
 
             exp_dir = Path(pm.yaml_path).resolve().parent
 
-        cals = ptv_calibration._read_calibrations(cpar, num_cams, base_dir=exp_dir)
+        for line in ptv_calibration.ignored_calibration_files(params, num_cams):
+            print(f"Warning: {line}")
+        cals = ptv_calibration._read_calibrations(
+            cpar, num_cams, base_dir=exp_dir,
+            files=ptv_calibration.calibration_files(params, num_cams),
+        )
 
         # NOTE: the multimedia LUT is deliberately NOT pre-built here. The
         # benchmark (tests/perf/test_mmlut_benchmark.py) shows that in the
@@ -940,8 +945,13 @@ def _frame_image_name(base_name, frame: int) -> Path:
 
 
 def _read_gray_uint8(imname: Path) -> np.ndarray:
-    """Read an image as 2D uint8 grayscale."""
-    img = imread(imname)
+    """Read an image as 2D uint8 grayscale. An unreadable file (truncated, corrupt) is a ValueError naming it."""
+    try:
+        img = imread(imname)
+    except FileNotFoundError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"cannot read image {imname}: {exc}") from exc
     if img.ndim > 2:
         img = rgb2gray(img[:, :, :3])
     if img.dtype != np.uint8:

@@ -29,7 +29,7 @@ with app.setup:
 @app.cell
 def _():
     # load parameters from the YAML file
-    _yaml_path = "/home/user/Downloads/Illmenau/pyPTV_folder/parameters_Run4.yaml"
+    _yaml_path = "/path/to/two_rig_setup/pyPTV_folder/parameters_Run4.yaml"
 
     yaml_path = Path(_yaml_path).expanduser().resolve()
     assert yaml_path.exists()

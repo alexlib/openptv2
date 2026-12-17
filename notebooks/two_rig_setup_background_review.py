@@ -20,18 +20,28 @@ def imports():
 @app.cell
 def intro(mo):
     mo.md(r"""
-    # Ilmenau: how good is the median background?
+    # Two-rig setup: how good is the median background?
 
     For each rig, one random frame per camera: the **original** frame, its **median background** (per pixel, the median of 60 frames spread through the whole recording, `openptv2.background`), and the **frame minus the background**. Original and background share one grey scale; the subtracted image is stretched (0 to its 99.9th percentile) because what is left is faint. Press the button for another random frame.
     """)
 
 
 @app.cell
-def rigs(Path):
-    ILMENAU = Path.home() / "Downloads" / "Illmenau"
+def rig_inputs(mo):
+    _args = mo.cli_args()
+    rig_yaml_1 = mo.ui.text(value=str(_args.get("rig1", "")), label="cameras 1-4: parameters YAML", full_width=True)
+    rig_yaml_2 = mo.ui.text(value=str(_args.get("rig2", "")), label="cameras 5-8: parameters YAML", full_width=True)
+    mo.vstack([mo.md("Start with `marimo edit <this notebook> -- --rig1 <rig 1 YAML> --rig2 <rig 2 YAML>`, "
+                     "or paste the two paths here:"), rig_yaml_1, rig_yaml_2])
+    return rig_yaml_1, rig_yaml_2
+
+
+@app.cell
+def rigs(Path, mo, rig_yaml_1, rig_yaml_2):
+    mo.stop(not (rig_yaml_1.value and rig_yaml_2.value), mo.md("*Give the parameter YAML of both rigs above.*"))
     rigs = {
-        "cameras 1-4": ILMENAU / "openptv_illmenau_4cam" / "parameters_Messung_1-4.yaml",
-        "cameras 5-8": ILMENAU / "openptv_illmenau_5678" / "parameters_Run1_MESSUNG.yaml",
+        "cameras 1-4": Path(rig_yaml_1.value).expanduser().resolve(),
+        "cameras 5-8": Path(rig_yaml_2.value).expanduser().resolve(),
     }
     return (rigs,)
 

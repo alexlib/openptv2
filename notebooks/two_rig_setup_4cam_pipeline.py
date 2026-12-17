@@ -6,6 +6,8 @@ app = marimo.App(width="full", auto_download=["ipynb"])
 
 @app.cell
 def _():
+    import os
+
     import marimo as mo
     import numpy as np
     import yaml
@@ -13,13 +15,13 @@ def _():
     import matplotlib.pyplot as plt
     from PIL import Image
 
-    return Image, Path, mo, np, plt
+    return Image, Path, mo, np, os, plt
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    # Illmenau 4-Cam Calibration — `Kalibrierung_1..4` → OpenPTV2
+    # Two-rig setup, 4-camera calibration — `plate_cam1..4` → OpenPTV2
 
     **Rig:** `1,2` SE bottom/top right, `3,4` SW bottom/top left — `45°` around `Y`, `Ø7150` (`r=3575`), `Z≈+2528` wall, `Y=700/2900` (2200 sep), looking at `0,615,0` (datum: 4th row from below, 3rd col from left at `615 mm` above heating plate `Y=0`). Opposite rig `5-8` is `180°` rotated (`X,Z → -X,-Z`) when added.
 
@@ -31,13 +33,13 @@ def _(mo):
 
 
 @app.cell
-def _(Path, mo):
-    base = Path(r"C:\Users\alex\Downloads\Illmenau")
-    out = Path(r"C:\Users\alex\Downloads\Illmenau\openptv_illmenau_4cam")
-    src1 = mo.ui.text(value=str(base / "Kalibrierung_1"), label="Cam1")
-    src2 = mo.ui.text(value=str(base / "Kalibrierung_2"), label="Cam2")
-    src3 = mo.ui.text(value=str(base / "Kalibrierung_3"), label="Cam3")
-    src4 = mo.ui.text(value=str(base / "Kalibrierung_4"), label="Cam4")
+def _(Path, mo, os):
+    base = Path(os.environ.get("PLATE_RIG_RAW", "."))
+    out = Path(os.environ.get("PLATE_RIG_RAW", ".")) / "openptv_rig_a_4cam"
+    src1 = mo.ui.text(value=str(base / "plate_cam1"), label="Cam1")
+    src2 = mo.ui.text(value=str(base / "plate_cam2"), label="Cam2")
+    src3 = mo.ui.text(value=str(base / "plate_cam3"), label="Cam3")
+    src4 = mo.ui.text(value=str(base / "plate_cam4"), label="Cam4")
     pitch = mo.ui.number(value=120, start=10, stop=200, label="Pitch [mm]")
     dotsize = mo.ui.number(value=60, start=10, stop=200, label="Dot size [mm]")
     gv = mo.ui.slider(start=5, stop=80, step=1, value=20, label="gvthres")
@@ -431,8 +433,8 @@ def _(
 
 
 @app.cell
-def _(Path, mo, np, plt):
-    rig_path = Path(r"C:\Users\alex\Downloads\Illmenau\openptv_illmenau_4cam\rig_1-4.yaml")
+def _(Path, mo, np, os, plt):
+    rig_path = Path(os.environ.get("PLATE_RIG_RAW", ".")) / "openptv_rig_a_4cam" / "rig_1-4.yaml"
     import yaml
 
     doc = yaml.safe_load(rig_path.read_text())
@@ -458,8 +460,8 @@ def _(mo):
     **Next** — tune `gvthres/sumg_min` until each `cam` shows `~42` labeled, then run the headless solver:
 
     ```bash
-    uv run python scripts/import_calibration.py --model-dir ... --points-dir ... --imx 2560 --imy 2048 --pix 0.005 --out openptv_illmenau_4cam/cal
-    uv run python scripts/verify_plate.py --cals openptv_illmenau_4cam/cal --points-dir openptv_illmenau_4cam/cal
+    uv run python scripts/import_calibration.py --model-dir ... --points-dir ... --imx 2560 --imy 2048 --pix 0.005 --out openptv_rig_a_4cam/cal
+    uv run python scripts/verify_plate.py --cals openptv_rig_a_4cam/cal --points-dir openptv_rig_a_4cam/cal
     ```
 
     The `6 mm` thickness is handled as two `Z` planes (`front` at `0`, `back` at `6` along plate normal) in `plate_calibration.py` — enable when you supply `5-8`.

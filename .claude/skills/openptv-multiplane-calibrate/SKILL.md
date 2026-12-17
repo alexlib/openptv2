@@ -4,7 +4,7 @@ description: >-
   Calibrate an openptv2 multi-camera rig from a PLANAR plate (coded dots, black
   on white or white on black; a chessboard needs its own detector) held at many
   UNKNOWN positions and orientations — the OpenCV / Zhang free-pose style, as on
-  the Illmenau barrel — producing .ori files that pass a real epipolar test, with
+  a two-rig setup — producing .ori files that pass a real epipolar test, with
   no GUI, no manual orientation clicking, no sortgrid. NOT the regular openptv2
   multi-plane calibration (GUI multi_planes / Combine_Flag), where the plate is
   moved by KNOWN translations so every plane's points have known x,y,z and the
@@ -34,22 +34,22 @@ has before doing anything:
 | plate positions | moved by **known** translations (typically in z, on a traverse) | hand-held or placed freely: **unknown** position and orientation per frame |
 | known 3D coordinates | every point of every plane: x, y from the plate, z from the traverse | only the in-plane grid (x, y on the plate); the plate pose is solved |
 | how the planes are used | stacked into one virtual 3D target body, one `full_calibration` per camera | each frame is a separate plate pose, solved jointly with the cameras (OpenCV / Zhang style) |
-| where in openptv2 | GUI calibration with `multi_planes` (`n_planes`, `plane_name`) and `examine.Combine_Flag`: per plane `<plane><cam>.tif.fix` (known) + `.tif.crd` (detected), combined in `gui/optimize_calibration.py` | `openptv2.plate_multiplane`, `openptv2.plate_bundle`, `scripts/illmenau/` |
+| where in openptv2 | GUI calibration with `multi_planes` (`n_planes`, `plane_name`) and `examine.Combine_Flag`: per plane `<plane><cam>.tif.fix` (known) + `.tif.crd` (detected), combined in `gui/optimize_calibration.py` | `openptv2.plate_multiplane`, `openptv2.plate_bundle`, `scripts/plate_rigs/` |
 | target | any target with known 3D points | planar: coded dot plate (black on white or white on black, `dark_dots`); a chessboard works in the solver but needs its own corner detector (e.g. OpenCV `findChessboardCorners`) feeding `(id, pixel)` per view — not in openptv2 |
 
 If the plate positions are known (a traverse, a micrometer stage, spacers), use
 the regular GUI multi-plane path: it is simpler and needs none of the depth
 reasoning below. Use this skill only when the positions are unknown.
 
-Worked reference implementation: `docs/illmenau-4cam-calibration.md` and
-`scripts/illmenau/`. That is a real dataset (Illmenau barrel, 4 cameras, 6×7
+Worked reference implementation: `docs/plate-calibration-worked-example.md` and
+`scripts/plate_rigs/`. That is a real dataset (a two-rig setup, 4 cameras, 6×7
 coded plate, 48 hand-held frames) calibrated to 0.11–0.30 px median epipolar
 error. Read it for the numbers; this file is the procedure.
 
 The dataset-independent steps are library functions in
 `openptv2.plate_multiplane` (plate model, detection + labelling, the shared-`cc`
 fit, the pinhole refit, the bundle's view gates, and every check), with the
-solver in `openptv2.plate_bundle`. The `scripts/illmenau/` files are thin drivers
+solver in `openptv2.plate_bundle`. The `scripts/plate_rigs/` files are thin drivers
 around them: copy one and change its configuration for a new rig rather than
 re-deriving the steps.
 
@@ -88,8 +88,8 @@ silently wrong rather than obviously wrong.
 | **datum grid index** `(ix, iy)` of the L corner | the world origin. See below. |
 
 **Frame convention** — state all three axes and the handedness explicitly, and
-draw it before fitting anything (`scripts/illmenau/draw_rig_global.py`). Getting
-this wrong is not detectable from residuals. For Illmenau: `+X` left→right,
+draw it before fitting anything (`scripts/plate_rigs/draw_rig_global.py`). Getting
+this wrong is not detectable from residuals. For the two-rig setup: `+X` left→right,
 `+Y` bottom→top, `+Z` object→camera, right-handed.
 
 **Lab-frame offset** — where the datum dot sits in the user's lab/rig frame, so
@@ -140,14 +140,14 @@ sweep `cc`. → `detect_coded_plate` + `label_plate_view`, cached with
 **Refine the centroids before anything else uses them.** The plate detector
 high-passes the inverted image with a kernel about one dot wide; next to the
 plate border the dark scene beyond it is bright in that image, so edge dots are
-pulled toward the plate centre (Illmenau: 2.6 mm / 1.85 mm on the plate, up to
+pulled toward the plate centre (two-rig setup: 2.6 mm / 1.85 mm on the plate, up to
 8 px in close views — identical in every camera, independent of image position).
 The bundle cannot absorb that except by stretching the plate interior, so the
 calibrated world comes out ~0.45 % too large.
 `plate_multiplane.refine_dot_centroids` re-measures each labelled dot in the raw
 image (local threshold, blob confined to 1.25 dot radii, darkness-weighted,
 coded dots as filled rings); `detect_plate_frames.py` does it by default. On
-Illmenau: every dot within 0.2 mm of the 120 mm grid, bundle RMS 0.44 → 0.14 px,
+Two-rig setup: every dot within 0.2 mm of the 120 mm grid, bundle RMS 0.44 → 0.14 px,
 held-out ray miss 0.30 → 0.15 mm. The check that exposes the bias: express the
 bundle residuals on the plate (mm) and average per dot id — a plate-fixed
 pattern is detection, an image-fixed one is the camera model.
@@ -182,7 +182,7 @@ from the reference frame via `solvePnP` + `solvePnPRefineLM`, converted with
 there, and the solver returns a polynomial that fits those points and diverges
 elsewhere. The diagnostic signature is unmistakable: **the projection of a
 straight 3D ray doubles back inside the sensor**, which is geometrically
-impossible for a pinhole. On Illmenau this made cameras 2 and 4 miss by up to
+impossible for a pinhole. On the two-rig setup this made cameras 2 and 4 miss by up to
 13 px while their own reprojection RMS sat at 0.5 px.
 
 Before adding any distortion term, prove it is needed:
@@ -190,10 +190,10 @@ Before adding any distortion term, prove it is needed:
 1. Decompose the residuals into radial and tangential. Distortion is purely
    radial and grows with radius. If the radial component is no larger than the
    tangential and is flat in radius, there is nothing to fit.
-2. Check whether `k1` reduces the step-3 spread. On Illmenau the optimum was
+2. Check whether `k1` reduces the step-3 spread. On the two-rig setup the optimum was
    `k1 = −0.02` for a 4 % improvement, within noise, while making reprojection
    RMS worse — so no distortion term was used.
-3. Note the radius the plate actually covers. On Illmenau it never exceeded
+3. Note the radius the plate actually covers. On the two-rig setup it never exceeded
    r ≈ 1000 px of a 1638 px half-diagonal, so the sensor corners were untested.
    If particles will be imaged there, capture plate frames that reach the
    corners rather than extrapolating a polynomial into them.
@@ -208,7 +208,7 @@ driver `check_plate_triangulation.py`). Expect:
 plane normal along the plate normal, planarity residual RMS well under 1 mm,
 recovered pitch within a few tenths of a percent, and — the strong one —
 **absolute** positions against the known block coordinates with **no alignment
-applied**. Illmenau: normal `(0,0,1)`, planarity 0.31 mm, pitch +0.68 % X /
+applied**. Two-rig setup: normal `(0,0,1)`, planarity 0.31 mm, pitch +0.68 % X /
 +0.10 % Y, absolute error 1.09 mm median.
 
 **Gate B — epipolar geometry** (`epipolar_curve_misses`; driver `check_epipolar.py`).
@@ -217,8 +217,8 @@ trace each dot's ray from A, project it densely into B, and measure the closest
 approach to the same dot as B detected it. Sample densely and keep only samples
 landing on the sensor — do **not** approximate the curve by the chord between
 two far endpoints, which is what produced a spurious 289 px reading during the
-Illmenau work. Also assert the projected ray is monotone (straight) inside the
-sensor. Illmenau final: 0.11–0.30 px median, 0.93 px worst, straight for all
+two-rig setup work. Also assert the projected ray is monotone (straight) inside the
+sensor. Two-rig setup final: 0.11–0.30 px median, 0.93 px worst, straight for all
 points of all 12 pairs.
 
 **Gate C — the whole dataset, and the thing planarity hides**
@@ -232,13 +232,13 @@ fitting nothing, and read three numbers per frame:
 | ray-convergence miss (RCM) — closest approach of the sight lines of one dot | do the rays actually meet | uses **no** plate model, so the grid cannot fool it: a bad RCM with a good grid is a **calibration** error |
 | planarity RMS | is the plate flat | little — a systematic model error distorts a plane consistently and still looks flat |
 
-**Planarity alone will mislead you.** On Illmenau, frame `00000030` has a
+**Planarity alone will mislead you.** On the two-rig setup, frame `00000030` has a
 textbook grid (1.7 mm median deviation), 0.90 mm planarity and the right pitch —
 and a 10.6 mm RCM at 2131 mm from the anchor plane. Nothing is mislabelled; the
 rays genuinely do not meet.
 
 Because the extrinsics are solved on one reference frame, the model is exact on
-that plane by construction and the error grows linearly away from it. Illmenau
+that plane by construction and the error grows linearly away from it. Two-rig setup
 measured **RCM ≈ 0.58 % of the distance from the anchor plane**, consistent
 across 19 clean frames. Expect the same shape on any rig calibrated this way,
 and quote it as the accuracy floor of the volume.
@@ -280,10 +280,10 @@ naive attempts. Three gates, each seeing what the previous cannot:
 observations and the initial poses.
 
 Then trim on the bundle's own residuals. Resist tightening the gates to chase
-reprojection RMS: on Illmenau every tightening improved RMS while making
+reprojection RMS: on the two-rig setup every tightening improved RMS while making
 planarity worse, because it starved the fit.
 
-Illmenau result: RCM went from 0.58 % of distance to **0.126 %** — 18 mm down to
+Two-rig setup result: RCM went from 0.58 % of distance to **0.126 %** — 18 mm down to
 under 5 mm at 3-5 m — planarity at 3-5 m from 3.19 to 1.50 mm, recovered pitch
 from +0.75 % to +0.13 %. The price is the reference frame, whose epipolar error
 rises from 0.11-0.30 px to 0.7-1.9 px. **That trade is the point:** the anchored
@@ -299,11 +299,11 @@ model**, so the result writes to `.ori`/`.addpar` exactly
 `bundle_plate_poses.py --intrinsics cc,xh,yh,k1,k2,p1,p2`).
 
 The signal that it is needed: single plate views fit their own PnP pose far
-better than the rig fits all of them (Illmenau 0.40 px vs 1.0 px with 12-19 % of
+better than the rig fits all of them (two-rig setup: 0.40 px vs 1.0 px with 12-19 % of
 dots trimmed), and the bundle residual has a radial pattern with image radius.
 
 Judge it **only on plates the fit never saw** (k-fold by frame, plus the most
-outlying plates held out). Illmenau, ray miss on held-out plates, rig 1-4 / 5-8:
+outlying plates held out). Two-rig setup, ray miss on held-out plates, rig 1-4 / 5-8:
 
 | interior | CV | outlying plates |
 |---|---|---|
@@ -326,13 +326,13 @@ them — that test always favours the one that found the matches.
 ### Using a known plate orientation
 
 If the plate is held vertical (or any known orientation), measure the departure
-before imposing anything — on Illmenau the normal was within 0.83° of horizontal
+before imposing anything — on the two-rig setup the normal was within 0.83° of horizontal
 and the plate's up within 1.23° of world +Y, with the yaw spanning ±30°. Then
 use it as a **soft** penalty on the off-yaw rotation components, never a hard
 constraint: a hand-held plate really is a degree off, and forcing that to zero
 biases a 720 mm plate's corners by ~15 mm.
 
-Be honest about what it buys. On Illmenau the penalty changed nothing measurable
+Be honest about what it buys. On the two-rig setup the penalty changed nothing measurable
 (RCM 2.67 vs 2.71 mm without it) because 44 frames already pinned the poses. Its
 real value was elsewhere: as the *outlier gate* above, and as the thing that let
 the detector fix its own labelling (see the failure modes below). Keep it for a
@@ -348,7 +348,7 @@ walking the ray to `Z = Zmin_lay` and `Z = Zmax_lay`, interpolated in X across
   seeing a different piece of the same, unchanged line.
 - **`Zmax` must stay well below the nearest camera.** Past the camera plane the
   endpoint projects to absurd coordinates and throws the segment across the
-  image. Illmenau cameras sit at Z ≈ 3000; a `±4000` box was broken, `±2500`
+  image. The two-rig setup's cameras sit at Z ≈ 3000; a `±4000` box was broken, `±2500`
   gave a 49 911 px segment, `±1500` was correct.
 - If lines look "too short", widen `Zmin/Zmax` — but never past the cameras.
 - Keep both layer values of each bound equal so the X interpolation is constant.
@@ -362,12 +362,12 @@ one is a bug:
    the curve, worst in the *middle* of a long segment because the endpoints get
    dragged to the image periphery. **This is why shrinking the box can appear to
    fix a calibration** — it hides bad distortion instead of fixing it. With zero
-   `.addpar` the miss is box-independent to numerical precision (Illmenau: 0.08
+   `.addpar` the miss is box-independent to numerical precision (two-rig setup: 0.08
    px at every box from ±500 to ±3000 mm).
 3. **Horizon flip** — past the plane through the second camera's projection
    centre the depth changes sign, the endpoint lands on the far side of the
    sensor and the chord is thrown across the image. Solve for it in closed form
-   (depth along the ray is affine in Z) rather than guessing: Illmenau's binding
+   (depth along the ray is affine in Z) rather than guessing: the two-rig setup's binding
    pair horizons at Z = 3479 mm, so Zmax ≤ ~2780 mm with a 20 % margin, and the
    ±4000 box that started the whole investigation was past it for six of twelve
    pairs. → `epipolar_horizon_z` (driver: `check_epipolar_volume.py`)
@@ -385,7 +385,7 @@ the gate.
 
 That test is necessary but not sufficient: the labelling failures that matter
 are **wrong yet internally self-consistent**, and those fit their own points to
-a sub-pixel residual. Three of them cost the Illmenau run half its data, and all
+a sub-pixel residual. Three of them cost the two-rig setup run half its data, and all
 three are avoidable by construction:
 
 1. **Never let the labeller anchor the grid on what it happened to detect.** If
@@ -408,7 +408,7 @@ three are avoidable by construction:
    detection failure — raise. And rather than fixing one `coded_thr`, search for
    the threshold that finds the right number; the count is known a priori.
 
-Together these took Illmenau from 20/48 to 48/48 frames reconstructing
+Together these took the two-rig setup from 20/48 to 48/48 frames reconstructing
 correctly. The general rule: **any labelling decision the image alone cannot
 settle must be settled from outside the image — the recorded datum, or the
 calibration — and where neither can, fail loudly.**
@@ -417,7 +417,7 @@ calibration — and where neither can, fail loudly.**
 for the row-major convention) lets one camera label the plate the opposite way
 round while still fitting its own points perfectly. Detect by computing the
 plate pose implied by each camera separately and checking they agree; try both
-labellings and keep the consistent one. Checked for on Illmenau — it did not
+labellings and keep the consistent one. Checked for on the two-rig setup — it did not
 occur there, but it is invisible to every per-camera metric.
 
 **Wrong handedness in a plot.** Mapping world `(X,Y,Z)` onto matplotlib

@@ -27,10 +27,10 @@ def _():
 @app.cell
 def _(mo):
     mo.md(r"""
-    # 🫧 Ilmenau 8-Camera HFSB 3D Trajectory Visualizer (PyVista)
+    # 🫧 Two-rig setup, 8-camera HFSB 3D Trajectory Visualizer (PyVista)
 
     Interactive 3D visualization of **46,113 continuous bubble trajectories** (752,359 velocity points)
-    reconstructed across all 8 cameras in the **7 m diameter, 3.5 m high** Ilmenau cylindrical test facility.
+    reconstructed across all 8 cameras in the **cylindrical test section** of a two-rig setup.
     Tracks are detected via the new **`bubble_sequence`** local-contrast plugin and tracked with **`two_phase`** bidirectional matching.
     """)
     return
@@ -38,8 +38,9 @@ def _(mo):
 
 @app.cell
 def _(Path, pv):
+    import os as _os
     # Path to the exported ParaView VTK PolyData
-    vtp_path = Path("/Users/alex/Downloads/Ilmenau/Full_measurement_with_8_cameras/openptv2_ilmenau_8cam_trajectories.vtp")
+    vtp_path = Path(_os.environ.get("PLATE_RIG_RAW", ".")) / "Full_measurement_with_8_cameras" / "two_rig_setup_8cam_trajectories.vtp"
     mesh = pv.read(str(vtp_path)) if vtp_path.exists() else None
     return (mesh,)
 
@@ -213,7 +214,7 @@ def _(mesh, mo, np):
         speed = mesh["Speed"]
         stats_cell = mo.md(
             f"""
-            ### 📊 Ilmenau 3D Trajectory Dataset Statistics:
+            ### 📊 Two-rig setup 3D trajectory dataset Statistics:
             - **Total Tracked Lines**: `{mesh.n_cells:,}` trajectories
             - **Total 3D Velocity Points**: `{mesh.n_points:,}` points
             - **Bounding Extents**:

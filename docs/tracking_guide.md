@@ -336,7 +336,7 @@ ptv:
   triangulation: lsq     # default
 ```
 
-On `test_cavity` (cameras on opposite sides) `pairs` puts 15 % of the particles more than 1 mm from the best position, `lsq` at most 0.3 mm. On the Ilmenau rigs the difference is a few percent. In our tests `lsq` was never worse, and it costs the same time.
+On `test_cavity` (cameras on opposite sides) `pairs` puts 15 % of the particles more than 1 mm from the best position, `lsq` at most 0.3 mm. On the two-rig setup the difference is a few percent. In our tests `lsq` was never worse, and it costs the same time.
 
 The setting is used by the matching step. The classic trackers `trackcorr` and `fast_3d` triangulate once more when they add a particle to a track, and that step always uses `lsq` (it ignores `ptv.triangulation`), so the matched and the added particles agree. The ray-miss distance used by the tolerance gates is the average over the pairs for every method, so no threshold changes meaning.
 
