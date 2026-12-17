@@ -96,15 +96,16 @@ def _resolve(name: str, folder: Path) -> Path:
 
 
 def _calibration_files(params: dict, folder: Path) -> list[Path]:
-    """The files the run engine reads a camera's calibration from (``ptv.img_cal``
-    plus ``.ori`` and ``.addpar``, as ``pipeline.calibration`` does)."""
+    """The files the run engine reads a camera's calibration from (``pipeline.calibration.calibration_files``:
+    ``cal_ori.img_ori``, else ``ptv.img_cal`` plus ``.ori``), with their ``.addpar``."""
+    from openptv2.pipeline.calibration import calibration_files
+
+    n = int(params.get("num_cams") or max(len((params.get("cal_ori") or {}).get("img_ori") or []),
+                                          len((params.get("ptv") or {}).get("img_cal") or [])))
     out = []
-    for base in (params.get("ptv") or {}).get("img_cal") or []:
-        if not base:
-            continue
-        b = str(base)
-        ori, addpar = (b, b[:-4] + ".addpar") if b.endswith(".ori") else (b + ".ori", b + ".addpar")
-        out += [_resolve(ori, folder), _resolve(addpar, folder)]
+    for ori, addpar in calibration_files(params, n):
+        if ori:
+            out += [_resolve(ori, folder), _resolve(addpar, folder)]
     return out
 
 
@@ -114,13 +115,9 @@ def _mask_files(params: dict, folder: Path, num_cams: int) -> list[Path]:
     base = masking.get("mask_base_name") or ""
     if not masking.get("mask_flag") or not base:
         return []
-    out = []
-    for i_cam in range(num_cams):
-        try:
-            out.append(_resolve(base % (i_cam + 1), folder))
-        except (TypeError, ValueError):
-            out.append(_resolve(base, folder))
-    return out
+    from openptv2.background import background_path
+
+    return [background_path(base, i_cam, folder) for i_cam in range(num_cams)]
 
 
 def _image_count(pattern: str, folder: Path, frames: tuple[int, int] | None) -> int:

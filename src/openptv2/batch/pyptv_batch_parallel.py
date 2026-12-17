@@ -371,6 +371,12 @@ def main(
                     from openptv2.storage.run_store import store_target
 
                     RunStore(store_target(yaml_file), mode="a")
+                if "detection" in matching and matching["detection"] != "existing":
+                    # the median background (masking.median_background) once, here: workers building it at the
+                    # same moment would write the same files
+                    from openptv2.background import ensure_background
+
+                    ensure_background(pm)
                 ranges = chunk_ranges(seq_first, seq_last, n_processes)
                 logger.info(f"Frame chunks: {ranges}")
                 successful_chunks = 0

@@ -21,7 +21,7 @@ def _():
 @app.cell
 def _(mo):
     mo.md("""
-    # 🌀 Ilmenau 4-Cam PTV Results & Lagrangian Analysis
+    # 🌀 Two-rig setup, 4-camera PTV results & Lagrangian Analysis
     ### Post-Processing with `flowtracks` (PostPTV) & Interactive Matplotlib
     """)
     return
@@ -29,7 +29,8 @@ def _(mo):
 
 @app.cell
 def _(mo):
-    default_store = r"C:\Users\alex\Downloads\Illmenau\openptv_illmenau_4cam\res\run.zarr"
+    import os as _os
+    default_store = str(Path(_os.environ.get("PLATE_RIG_RAW", ".")) / "openptv_rig_a_4cam" / "res" / "run.zarr")
     zarr_input = mo.ui.text(value=default_store, label="Zarr Store Path", full_width=True)
 
     fps_slider = mo.ui.number(start=1.0, stop=1000.0, step=10.0, value=100.0, label="Acquisition FPS [Hz]")

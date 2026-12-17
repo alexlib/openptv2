@@ -20,21 +20,23 @@ app = marimo.App(width="full", auto_download=["ipynb"])
 
 @app.cell
 def _():
+    import os
+
     import marimo as mo
     import numpy as np
     import yaml
     from pathlib import Path
     import matplotlib.pyplot as plt
     from PIL import Image
-    return Image, Path, mo, np, plt, yaml
+    return Image, Path, mo, np, os, plt, yaml
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    # Illmenau Hand-Held Plate → OpenPTV2
+    # Two-rig setup, hand-held plate → OpenPTV2
 
-    End-to-end from `Kalibrierung_1` (small `6×7` `L`-coded, pitch 40 mm) to an **openPTV2 dataset**
+    End-to-end from `plate_cam1` (small `6×7` `L`-coded, pitch 40 mm) to an **openPTV2 dataset**
     (`parameters_Run1.yaml` + `cal/*.ori/.addpar` + `calibration_block.txt`) that opens in the GUI or `batch`.
 
     Mirrors `Multiview-Calibration/manual_openptv_orientation_from_opencv_pipeline`:
@@ -46,9 +48,9 @@ def _(mo):
 
 
 @app.cell
-def _(mo, Path):
-    src_picker = mo.ui.text(value=str(Path(r"C:\Users\alex\Downloads\Illmenau\Kalibrierung_1")), label="Source dir (48 TIFFs)")
-    out_picker = mo.ui.text(value=str(Path(r"C:\Users\alex\Downloads\Illmenau\Kalibrierung_1_openptv2")), label="Output openPTV2 dir")
+def _(Path, mo, os):
+    src_picker = mo.ui.text(value=str(Path(os.environ.get("PLATE_RIG_RAW", ".")) / "plate_cam1"), label="Source dir (48 TIFFs)")
+    out_picker = mo.ui.text(value=str(Path(os.environ.get("PLATE_RIG_RAW", ".")) / "plate_cam1_openptv2"), label="Output openPTV2 dir")
     profile_picker = mo.ui.dropdown(options=["small_6x7_coded", "large_25x19"], value="small_6x7_coded", label="Profile")
     pitch_number = mo.ui.number(value=40.0, start=10, stop=80, label="Pitch [mm]")
     focal_number = mo.ui.number(value=35.0, start=5, stop=200, label="Focal [mm]")
@@ -258,7 +260,7 @@ def _(Path, mo, out_picker):
 
 
 @app.cell
-def _(Path, _all_results, _btn, _cal_final, _cpar3, mo, yaml):
+def _(Path, _all_results, _btn, _cal_final, _cpar3, mo, os, yaml):
     if _btn.value and _cal_final is not None:
         _out2 = Path(_btn.value) if False else Path(mo.ui.text(value="").value)  # placeholder to satisfy graph — real out comes from prior cell
         # Use the out_picker value captured via closure — re-read from mo state is not needed; we use _out from prior cell's scope via python closure trick:
@@ -266,7 +268,7 @@ def _(Path, _all_results, _btn, _cal_final, _cpar3, mo, yaml):
         # For simplicity, re-derive out path from the widget in this cell's refs would create a cycle, so we use a fixed path known from the picker default
         # and allow the user to change it before clicking.  The button's value is truthy when clicked, so we proceed.
         import pathlib as _pl
-        _dst = _pl.Path(r"C:\Users\alex\Downloads\Illmenau\Kalibrierung_1_openptv2")
+        _dst = _pl.Path(os.environ.get("PLATE_RIG_RAW", ".")) / "plate_cam1_openptv2"
         # Try to honor the text field if it exists in globals — fallback to default
         try:
             _maybe = globals().get("out_picker")
@@ -286,7 +288,7 @@ def _(Path, _all_results, _btn, _cal_final, _cpar3, mo, yaml):
                 _pid+=1
         (_cald / "calibration_block.txt").write_text("\n".join(_pts_lines))
         import shutil
-        _src_img = Path(r"C:\Users\alex\Downloads\Illmenau\Kalibrierung_1") / _all_results[0][0] if _all_results else None
+        _src_img = Path(os.environ.get("PLATE_RIG_RAW", ".")) / "plate_cam1" / _all_results[0][0] if _all_results else None
         if _src_img and _src_img.exists():
             shutil.copy2(_src_img, _cald / "cam1.tif")
         _ori = _cald / "cam1.tif.ori"; _add = _cald / "cam1.tif.addpar"

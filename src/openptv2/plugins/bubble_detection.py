@@ -50,6 +50,7 @@ from openptv2.algorithms.bubble_background import (
 )
 from openptv2.algorithms.bubble_detection import detect_bubbles_fast
 from openptv2.algorithms.tracking_frame_buf import Target, TargetArray
+from openptv2.background import background_active
 from openptv2.image_processing import preprocess_image
 
 _FIND: JsonDict = {"group": "Detection"}
@@ -142,6 +143,10 @@ class Detection:
             return bubble_cfg.get(legacy, default)
 
         bg_subtract = bool(_bg("subtract", "bg_subtract", False))
+        if bg_subtract and background_active(pm.get_parameter("masking")):
+            # the frames already come without the median background (masking section): not twice
+            print("BubbleDetection: masking background already subtracted, own background skipped")
+            bg_subtract = False
         bg_frames = int(_bg("frames", "bg_frames", 21))
         bg_stride = int(_bg("stride", "bg_stride", 1))
         bg_method = str(_bg("method", "bg_method", "median"))

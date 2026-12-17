@@ -173,11 +173,11 @@ The scripts moved and the environment variables changed. If you used the old one
 
 | Old | New |
 |---|---|
-| `scripts/illmenau/` | `scripts/plate_rigs/` |
-| `scripts/calibrate_illmenau_4cam.py` (and `_part2`) | `scripts/calibrate_plate_4cam.py` (and `_part2`) |
-| `scripts/detect_illmenau_4cam_part1.py` | `scripts/detect_plate_4cam_part1.py` |
-| `ILLMENAU_RAW`, `ILLMENAU_DIR`, `ILLMENAU_CAMS`, `ILLMENAU_NPZ`, `ILLMENAU_NO_HINT` | `PLATE_RIG_RAW`, `PLATE_RIG_DIR`, `PLATE_RIG_CAMS`, `PLATE_RIG_NPZ`, `PLATE_RIG_NO_HINT` |
+| `scripts/<dataset>/` | `scripts/plate_rigs/` |
+| `scripts/calibrate_<dataset>_4cam.py` (and `_part2`) | `scripts/calibrate_plate_4cam.py` (and `_part2`) |
+| `scripts/detect_<dataset>_4cam_part1.py` | `scripts/detect_plate_4cam_part1.py` |
+| `<DATASET>_RAW`, `_DIR`, `_CAMS`, `_NPZ`, `_NO_HINT` | `PLATE_RIG_RAW`, `PLATE_RIG_DIR`, `PLATE_RIG_CAMS`, `PLATE_RIG_NPZ`, `PLATE_RIG_NO_HINT` |
 | image folders `Kalibrierung_<N>` | `plate_cam<N>` |
-| working folders `openptv_illmenau_4cam`, `openptv_illmenau_5678` | `openptv_rig_a_4cam`, `openptv_rig_b_4cam` |
+| working folders `openptv_<dataset>_4cam`, `openptv_<dataset>_5678` | `openptv_rig_a_4cam`, `openptv_rig_b_4cam` |
 
 The old names are gone, not aliased: these are command-line tools, and an unknown name fails at once with a clear error.

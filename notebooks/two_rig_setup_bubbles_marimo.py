@@ -1,14 +1,14 @@
-"""Illmenau dual-rig bubbles: 5 consecutive frames, quadruplets, tracker chains.
+"""Two-rig setup bubbles: 5 consecutive frames, quadruplets, tracker chains.
 
 Data flow (all files already generated, nothing is recomputed on load):
-  * dots: /Users/alex/Downloads/Ilmenau/dual_rig_bubbles_fulldiam.npz
+  * dots: $PLATE_RIG_RAW/dual_rig_bubbles_fulldiam.npz
     (fresh re-triangulation with self-cal .ori + full-diameter criteria boxes;
     falls back to res/run.zarr correspondences when absent)
-  * lines: /Users/alex/Downloads/Ilmenau/eye_test_chains.pkl
+  * lines: $PLATE_RIG_RAW/eye_test_chains.pkl
     (re-tracked fresh quadruplets: v_max=40 mm/frame, no confirm gate,
     bidirectional; backup of the old transferred links: eye_test_chains.ptvis.pkl)
 
-Open with:  uv run marimo edit notebooks/illmenau_dual_rig_bubbles_marimo.py
+Open with:  uv run marimo edit notebooks/two_rig_setup_bubbles_marimo.py
 """
 
 import marimo
@@ -27,27 +27,27 @@ def _():
     import plotly.graph_objects as go
     from scipy.spatial import cKDTree
 
-    RAW = Path(os.environ.get("ILLMENAU_RAW", "/Users/alex/Downloads/Ilmenau"))
-    RIG1 = RAW / "openptv_illmenau_4cam"
-    RIG2 = RAW / "openptv_illmenau_5678"
-    Y_SHIFT = -1175.0  # barrel_from_plate: P + [0,-1175,0], plate.yaml datum
+    RAW = Path(os.environ.get("PLATE_RIG_RAW", "."))
+    RIG1 = RAW / "openptv_rig_a_4cam"
+    RIG2 = RAW / "openptv_rig_b_4cam"
+    Y_SHIFT = -1175.0  # test section_from_plate: P + [0,-1175,0], plate.yaml datum
     # 5 CONSECUTIVE mid-run frames for the eye-vs-tracker test.
     FRAMES = [10200, 10201, 10202, 10203, 10204]
-    R_WALL, H_BARREL = 3575.0, 3580.0
+    R_WALL, H_SECTION = 3575.0, 3580.0
 
-    return FRAMES, H_BARREL, RIG1, RIG2, R_WALL, RAW, Y_SHIFT, cKDTree, go, mo, np
+    return FRAMES, H_SECTION, RIG1, RIG2, R_WALL, RAW, Y_SHIFT, cKDTree, go, mo, np
 
 
 @app.cell
 def _(mo):
     mo.md(r"""
-    # Illmenau dual-rig bubbles: 5 consecutive frames, quadruplets + tracks
+    # Two-rig setup bubbles: 5 consecutive frames, quadruplets + tracks
 
-    Triangulated bubbles from **both rigs** in one barrel frame
-    (`barrel = rig + [0,−1175,0]`, origin on the axis at mid-height, `+Y` up).
+    Triangulated bubbles from **both rigs** in one test-section frame
+    (`test section = rig + [0,−1175,0]`, origin on the axis at mid-height, `+Y` up).
 
     * **Orange = rig 1-4** (cams 1-4 at `+Z`), **blue = rig 5-8** (cams 5-8 at `−Z`).
-    * Dots are **quadruplets inside the barrel walls only** (`r ≤ 3575`, `|Y| ≤ 1790`).
+    * Dots are **quadruplets inside the test section walls only** (`r ≤ 3575`, `|Y| ≤ 1790`).
     * Labels read `rig:offset:id3d`, e.g. `1-4:202:1843` (offset = frame − 10000).
       Hover adds the track id (`track T123`) or `(untracked)`.
     * Lines are the tracker's answer (re-tracked fresh quadruplets, `v_max=40`,
@@ -68,7 +68,7 @@ def _(FRAMES, RIG1, RIG2, Y_SHIFT, mo, np):
             fresh = {k: z[k] for k in z.files}
 
     def load_rig(rig_path):
-        rig_key = rig_path.name  # openptv_illmenau_4cam | openptv_illmenau_5678
+        rig_key = rig_path.name  # openptv_rig_a_4cam | openptv_rig_b_4cam
         store = None
         out = {}
         for f in FRAMES:
@@ -131,18 +131,18 @@ def _(FRAMES, mo):
         True, label="tracker chains (lines + T-ids)")
     overlap_only = mo.ui.checkbox(
         False, label="centre slab |Z|<150mm only")
-    mask_barrel = mo.ui.checkbox(
-        True, label="hide points outside barrel walls")
+    mask_section = mo.ui.checkbox(
+        True, label="hide points outside test section walls")
     psize = mo.ui.slider(1, 6, value=2, step=0.5, label="dot size")
     show_cams = mo.ui.checkbox(True, label="cameras")
-    show_cyl = mo.ui.checkbox(True, label="barrel wireframe")
+    show_cyl = mo.ui.checkbox(True, label="test section wireframe")
     mo.vstack([
         mo.hstack([frame_sel, psize], justify="start", gap=2),
         mo.hstack([show_ids, id_stride, show_tracks, overlap_only,
-                   mask_barrel, show_cams, show_cyl],
+                   mask_section, show_cams, show_cyl],
                   justify="start", gap=2),
     ])
-    return (frame_sel, id_stride, mask_barrel, overlap_only, psize,
+    return (frame_sel, id_stride, mask_section, overlap_only, psize,
             show_cams, show_cyl, show_ids, show_tracks)
 
 
@@ -167,7 +167,7 @@ def _(RIG1, mo, np):
 
 @app.cell
 def _(
-    H_BARREL,
+    H_SECTION,
     R_WALL,
     camA,
     camB,
@@ -176,7 +176,7 @@ def _(
     frame_sel,
     go,
     id_stride,
-    mask_barrel,
+    mask_section,
     mo,
     np,
     overlap_only,
@@ -188,15 +188,15 @@ def _(
     show_ids,
     show_tracks,
 ):
-    RIGKEY = {"1-4": "openptv_illmenau_4cam", "5-8": "openptv_illmenau_5678"}
+    RIGKEY = {"1-4": "openptv_rig_a_4cam", "5-8": "openptv_rig_b_4cam"}
 
     def filt(d):
         m = d["ncam"] == 4  # quadruplets only
         p, n = d["pos"][m], d["ncam"][m]
         ids = np.where(m)[0]
-        if mask_barrel.value:  # pos already barrel frame
+        if mask_section.value:  # pos already test-section frame
             inside = ((np.hypot(p[:, 0], p[:, 2]) <= R_WALL)
-                      & (np.abs(p[:, 1]) <= H_BARREL / 2))
+                      & (np.abs(p[:, 1]) <= H_SECTION / 2))
             p, n, ids = p[inside], n[inside], ids[inside]
         if overlap_only.value:
             z = np.abs(p[:, 2]) < 150.0
@@ -206,7 +206,7 @@ def _(
     fig = go.Figure()
     if show_cyl.value:
         th = np.linspace(0, 2 * np.pi, 200)
-        for y in (-H_BARREL / 2, H_BARREL / 2):
+        for y in (-H_SECTION / 2, H_SECTION / 2):
             fig.add_trace(go.Scatter3d(
                 x=R_WALL * np.cos(th), y=R_WALL * np.sin(th),
                 z=np.full_like(th, y), mode="lines",
@@ -215,7 +215,7 @@ def _(
         for a in np.linspace(0, 2 * np.pi, 12, endpoint=False):
             fig.add_trace(go.Scatter3d(
                 x=[R_WALL * np.cos(a)] * 2, y=[R_WALL * np.sin(a)] * 2,
-                z=[-H_BARREL / 2, H_BARREL / 2], mode="lines",
+                z=[-H_SECTION / 2, H_SECTION / 2], mode="lines",
                 line=dict(color="gray", width=1), opacity=0.3,
                 hoverinfo="skip", showlegend=False))
 
@@ -272,8 +272,8 @@ def _(
 
     if show_tracks.value:
         for _tag, _key, lcol in (
-                ("1-4", "openptv_illmenau_4cam", "black"),
-                ("5-8", "openptv_illmenau_5678", "navy")):
+                ("1-4", "openptv_rig_a_4cam", "black"),
+                ("5-8", "openptv_rig_b_4cam", "navy")):
             rig = rigA if _tag == "1-4" else rigB
             sel = set(frame_sel.value)
             xs, ys, zs, tx, ty, tz, tt = [], [], [], [], [], [], []
@@ -317,9 +317,9 @@ def _(
         scene=dict(
             xaxis=dict(title="X [mm]", range=[-4000, 4000]),
             yaxis=dict(title="Z [mm]", range=[-4000, 4000]),
-            zaxis=dict(title="Y up [mm]", range=[-H_BARREL / 2, H_BARREL / 2]),
+            zaxis=dict(title="Y up [mm]", range=[-H_SECTION / 2, H_SECTION / 2]),
             aspectmode="manual",
-            aspectratio=dict(x=1, y=1, z=H_BARREL / 7000),
+            aspectratio=dict(x=1, y=1, z=H_SECTION / 7000),
             camera=dict(eye=dict(x=1.1, y=-1.5, z=0.8))),
         legend=dict(x=0.01, y=0.99))
     fig
@@ -329,7 +329,7 @@ def _(
 @app.cell
 def _(chains_eye, mo):
     trows = []
-    for _rk2 in ("openptv_illmenau_4cam", "openptv_illmenau_5678"):
+    for _rk2 in ("openptv_rig_a_4cam", "openptv_rig_b_4cam"):
         _tg = "1-4" if _rk2.endswith("4cam") else "5-8"
         for _ci2, _ch2 in enumerate(chains_eye.get(_rk2, [])):
             trows.append({
@@ -350,7 +350,7 @@ def _(mo):
     mo.md(r"""
     ## Overlap check: same physical bubble seen from both sides?
 
-    Nearest neighbour in the other rig (barrel frame, quadruplets inside
+    Nearest neighbour in the other rig (test-section frame, quadruplets inside
     walls only). Pairs under the threshold are hand-check candidates.
     """)
     return
@@ -372,13 +372,13 @@ def _(mo):
 
 
 @app.cell
-def _(H_BARREL, R_WALL, cKDTree, mo, np, ov_frame, ov_max, ov_thr, rigA, rigB):
+def _(H_SECTION, R_WALL, cKDTree, mo, np, ov_frame, ov_max, ov_thr, rigA, rigB):
     of = ov_frame.value
 
     def quad_inside(d):
         m = ((d["ncam"] == 4)
              & (np.hypot(d["pos"][:, 0], d["pos"][:, 2]) <= R_WALL)
-             & (np.abs(d["pos"][:, 1]) <= H_BARREL / 2))
+             & (np.abs(d["pos"][:, 1]) <= H_SECTION / 2))
         return d["pos"][m], np.where(m)[0]
 
     Aq, ix = quad_inside(rigA[of])

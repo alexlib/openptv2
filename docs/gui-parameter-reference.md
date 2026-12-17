@@ -20,10 +20,10 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Name of 2. image | `ptv.img_name` | Image of camera 2 shown after Start, used to check detection. |
 | Name of 3. image | `ptv.img_name` | Image of camera 3 shown after Start, used to check detection. |
 | Name of 4. image | `ptv.img_name` | Image of camera 4 shown after Start, used to check detection. |
-| Calibration data for 1. image | `ptv.img_cal` | Calibration of camera 1: the base name of its .ori and .addpar files. |
-| Calibration data for 2. image | `ptv.img_cal` | Calibration of camera 2: the base name of its .ori and .addpar files. |
-| Calibration data for 3. image | `ptv.img_cal` | Calibration of camera 3: the base name of its .ori and .addpar files. |
-| Calibration data for 4. image | `ptv.img_cal` | Calibration of camera 4: the base name of its .ori and .addpar files. |
+| Calibration data for 1. image | `ptv.img_cal` | Calibration of camera 1 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
+| Calibration data for 2. image | `ptv.img_cal` | Calibration of camera 2 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
+| Calibration data for 3. image | `ptv.img_cal` | Calibration of camera 3 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
+| Calibration data for 4. image | `ptv.img_cal` | Calibration of camera 4 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
 
 ### Refractive Indices
 
@@ -51,8 +51,9 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Sum of grey (0-255 sum) | `targ_rec.sumg_min` | Smallest total brightness of a particle (sum of its grey values): drops faint noise blobs. |
 | Tolerable discont. (grey) | `targ_rec.disco` | How much the brightness may rise again inside one blob before it is split into two particles. Smaller: touching particles are split; larger: they stay one blob. |
 | Size of crosses (px) | `targ_rec.cr_sz` | Size of the crosses that mark detected particles [px]. |
+| Median background | `masking.median_background` | Remove the scene that does not move (walls, wires, reflections): per pixel, the median of 60 frames spread through the whole recording is subtracted before detection, and the high-pass is skipped. Built automatically into background/, also for a short test run (the recording needs at least 20 frames). |
 | Subtract mask | `masking.mask_flag` | Subtract a fixed background image from every frame before detection (walls, reflections that never move). |
-| Base name for the mask | `masking.mask_base_name` | The background images, with %d for the camera number (e.g. img/background_%d.tif). |
+| Base name for the mask | `masking.mask_base_name` | The background images, with %d for the camera number 1..n (# for 0..n-1 in older parameter sets), relative to the YAML folder (e.g. img/background_%d.tif). |
 | High pass filter | `ptv.hp_flag` | Remove slow brightness changes (uneven light) before detection. On for most images; off if the background is already black. |
 | High pass filter size (px) | `ptv.highpass_size` | Side [px] of the box whose mean is subtracted by the high-pass filter. A few times the particle diameter: smaller removes the particles' own light, larger leaves uneven background. Default 25. |
 | Negative images? | `ptv.negative` | The particles are dark on a bright background: invert the images first. |
@@ -125,6 +126,21 @@ Options, in the `bubble_detection:` section:
 | Largest blob [px] | `nnmax` | `5000` | Blobs with more pixels are dropped. Allowed: >= 1. |
 | Low-pass box [px] (1 = off) | `lowpass_dim` | `1` | Box filter before detection; 3 suppresses single-pixel sensor noise and steadies the centres of small bubbles. Allowed: >= 1. |
 | High-pass mode | `filter_hp` | `0` | High-pass mode of the image preprocessing (0 = default). Allowed: >= 0. |
+
+### Soap bubbles: standard detection, split spots joined
+
+Name in the YAML: `plugins.selected_detection: soap_bubble`.
+
+For faint soap bubbles after the background is subtracted: the standard detector, then blobs closer than the join radius (one spot the threshold cut in two) become one target.
+
+Options, in the `soap_bubble:` section:
+
+*Soap bubbles*
+
+| Field | YAML key | Default | What it does, when to change it |
+|---|---|---|---|
+| Join radius [px] (0 = off) | `group_radius` | `3.0` | Blobs closer than this are one spot that the threshold cut in two, and become one target. 0 keeps every blob (the standard detector). 5 px and more joins different bubbles. Images of dense, round tracer particles: 2 px or less (3 px merged real neighbours on a synthetic case). Allowed: >= 0. |
+| Position of a joined spot | `centre` | `weighted` | Where joined blobs put their target. The brightness-weighted centre is what one blob would give; the mean of the blob centres is about as good. Allowed: one of `weighted` (Brightness-weighted centre), `midpoint` (Mean of the blob centres), `brightest` (Brightest blob), `box` (Middle of the blobs' box). |
 
 ### Contour mask: keep only the largest smooth region
 
@@ -338,7 +354,7 @@ Opened from the calibration window (*Edit calibration parameters*) or by right-c
 | Calibration picture camera 2 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 2. |
 | Calibration picture camera 3 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 3. |
 | Calibration picture camera 4 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 4. |
-| Orientation data picture camera 1 | `cal_ori.img_ori` | The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy. |
+| Orientation data picture camera 1 | `cal_ori.img_ori` | The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy. Processing reads this file. |
 | Orientation data picture camera 2 | `cal_ori.img_ori` | The calibration result of camera 2 (.ori, with its .addpar). |
 | Orientation data picture camera 3 | `cal_ori.img_ori` | The calibration result of camera 3 (.ori, with its .addpar). |
 | Orientation data picture camera 4 | `cal_ori.img_ori` | The calibration result of camera 4 (.ori, with its .addpar). |

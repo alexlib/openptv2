@@ -17,12 +17,12 @@ def _():
         `docs/plate-calibration-howto.md` (the procedure) and
         `docs/plate-calibration-worked-example.md` (what happened on this dataset).
 
-        Switch between the two Illmenau camera groups with the selector below —
+        Switch between the two camera groups with the selector below —
         they are **separate calibrations of separate worlds**, each anchored to
         its own reference frame's coded dot.
 
         ```bash
-        uv run --with opencv-python-headless marimo edit             notebooks/illmenau_calibration_walkthrough.py
+        uv run --with opencv-python-headless marimo edit             notebooks/two_rig_setup_calibration_walkthrough.py
         ```
 
         OpenCV is not an openptv2 dependency, so it is pulled in at launch. The
@@ -34,7 +34,7 @@ def _():
 
         It recomputes the calibration and shows you the `.ori` it arrives at, so
         you can compare against the files on disk. Writing is done by
-        `scripts/illmenau/refit_plate_pinhole.py` and `bundle_plate_poses.py`,
+        `scripts/plate_rigs/refit_plate_pinhole.py` and `bundle_plate_poses.py`,
         which is deliberate: a notebook cell that overwrites a verified
         calibration is too easy to run by accident.
         ///
@@ -52,17 +52,17 @@ def _():
     import numpy as np
 
     OPTV = Path(__file__).resolve().parents[1] if "__file__" in dir() else Path.cwd()
-    sys.path.insert(0, str(OPTV / "scripts" / "illmenau"))
+    sys.path.insert(0, str(OPTV / "scripts" / "plate_rigs"))
 
-    RAW = Path(os.environ.get("ILLMENAU_RAW", r"C:\Users\alex\Downloads\Illmenau"))
+    RAW = Path(os.environ.get("PLATE_RIG_RAW", "."))
 
     RIGS = {
         "cameras 1-4  (near wall, +Z, front face of the plate)": {
-            "dir": RAW / "openptv_illmenau_4cam", "cams": [1, 2, 3, 4],
+            "dir": RAW / "openptv_rig_a_4cam", "cams": [1, 2, 3, 4],
             "cc": 8.5858, "colour": "#C8951F",
         },
         "cameras 5-8  (far wall, -Z, back face of the plate)": {
-            "dir": RAW / "openptv_illmenau_5678", "cams": [5, 6, 7, 8],
+            "dir": RAW / "openptv_rig_b_4cam", "cams": [5, 6, 7, 8],
             "cc": 8.6313, "colour": "#B3323C",
         },
     }
@@ -679,17 +679,17 @@ def _(mo):
         Writing files, and the two long-running steps:
 
         ```bash
-        export ILLMENAU_DIR=.../openptv_illmenau_5678
-        export ILLMENAU_CAMS=5,6,7,8
+        export PLATE_RIG_DIR=.../openptv_rig_b_4cam
+        export PLATE_RIG_CAMS=5,6,7,8
 
-        python scripts/illmenau/detect_plate_frames.py --cams 5,6,7,8   # ~10 min
-        python scripts/illmenau/fit_plate_cc.py                          # ~2 min
-        python scripts/illmenau/refit_plate_pinhole.py 8.6313            # writes .ori
-        python scripts/illmenau/bundle_plate_poses.py 8.6313 --write     # ~8 min
-        python scripts/illmenau/check_epipolar.py                        # gate B
+        python scripts/plate_rigs/detect_plate_frames.py --cams 5,6,7,8   # ~10 min
+        python scripts/plate_rigs/fit_plate_cc.py                          # ~2 min
+        python scripts/plate_rigs/refit_plate_pinhole.py 8.6313            # writes .ori
+        python scripts/plate_rigs/bundle_plate_poses.py 8.6313 --write     # ~8 min
+        python scripts/plate_rigs/check_epipolar.py                        # gate B
         ```
 
-        `_config.py` cross-checks `ILLMENAU_CAMS` against the camera names in the
+        `_config.py` cross-checks `PLATE_RIG_CAMS` against the camera names in the
         folder's `parameters_Run1.yaml` and refuses to run on a mismatch — the two
         groups are separate worlds, and writing one into the other's folder
         destroys it.
