@@ -1,6 +1,6 @@
 # Two-rig setup: why the cameras disagree on bubbles, and how to recalibrate (plan, for approval)
 
-Status: plan, nothing built. Context: the setup's own notes on how the plate calibration was
+Status: Phase 0 done (§3a); Phase 1 waits for a go. Context: the setup's own notes on how the plate calibration was
 made, the [median background](2026-12-11-background-creator.md), and the
 [soap-bubble detector plan](2026-12-12-soap-bubble-detector.md).
 
@@ -66,6 +66,38 @@ plate positions at every depth count.
 **Phase 3: narrow the matching zone.** Set `eps0` from the new agreement, about 3× its p90, then measure matches,
 speed and long tracks against today.
 
+## 3a. Phase 0 result (2026-12-12): the disagreement is mostly calibration
+
+`bench/bubble_residuals.py` on the 200-frame runs (1901–2100, background on, relaxed limits, standard detector). For
+every point matched in all four cameras, each camera's residual is the point's projection minus its blob. A smooth
+field (a polynomial of degree 3 in the 3D position, fitted per camera on the even frames) is tested on the odd frames.
+
+Points on tracks of 10+ frames (real bubbles):
+
+| | residual p50 / p90 (px) | share a smooth field explains | left after the field, p50 / p90 (px) |
+|---|---|---|---|
+| rig 1–4, cameras 1–4 | 0.84–1.02 / 2.7–3.1 | 79–83 % | 0.19–0.20 / 0.68–0.71 |
+| rig 5–8, cameras 5–8 | 0.66–1.22 / 1.9–2.9 | 55–73 % | 0.19–0.23 / 0.71–0.83 |
+
+All matched points (short tracks included): p50 1.0–1.7 px, p90 4.1–6.5 px, and a smooth field explains only 6–29 %.
+The large misses are wrong matches, which rarely last 10 frames.
+
+- **Calibration: yes.** On real bubbles, a smooth field explains most of the disagreement; what is left (0.2 px
+  median) is what the detector can give. On rig 1–4, cameras 3 and 4, the residual grows with distance from the camera
+  (1.1 → 2.3 and 1.1 → 1.9 px on all points). Each camera also has a constant offset of 0.2–0.9 px.
+- **Glints: no.** One pixel is 2–3.5 mm in this volume, more than a soap bubble's diameter, so a bubble's
+  reflections fall in one pixel. Blobs with a neighbour within 5 px miss no more than lone blobs (rig 1–4: 0.73–1.04
+  against 0.89–1.15 px). The close blob pairs are something else ([bubble plan](2026-12-12-soap-bubble-detector.md)
+  §2a).
+- **So the way bubbles are detected does not change the calibration to fit.** The camera geometry is the same for every
+  detector. A detector only changes which image point each camera reports. Here that is the spot centre for any of the
+  detectors tried, so self-calibration on the standard detector's bubbles measures the camera geometry, not the
+  detector.
+
+Next (needs a go): Phase 1, self-calibration on long bubble tracks. The result is written to a new folder in the
+setup's working folder (beside `cal/`), never over `cal/`, and the YAML is switched only once accepted. Target:
+the left-over 0.2 px median, i.e. the smooth field removed.
+
 ## 4. Success criteria
 
 - **The plate:** epipolar error stays at most 0.3 px median on the reference frame, and the triangulated pitch stays
@@ -75,10 +107,11 @@ speed and long tracks against today.
 - **Matching:** with the narrower zone, candidates per particle drop below 5 on rig 5–8, with no fewer moving points
   on long tracks than the 1,768 / 1,533 per frame measured over 1901–2100 with the relaxed limits.
 
-## 5. Decisions for the user
+## 5. Decisions
 
-1. Phase 0 first (diagnosis), then decide on Phase 1 and 2?
-2. May the self-calibration rewrite the `.ori` / `.addpar` files in the two rigs' `cal` folders?
-   Recommended: write to a new folder (`cal_selfcal/`) and switch the YAML only once accepted.
-3. Do the bubble Phase 0 before this one? It decides what a bubble's position means, and therefore what the
-   residuals measure. Recommended: yes.
+Taken (2026-12-12):
+- Phase 0 first: done, §3a.
+- The bubble Phase 0 before this one: done ([bubble plan](2026-12-12-soap-bubble-detector.md) §2a).
+- New calibration files go to the setup's working folder, beside `cal/`, never over it.
+
+Open: Phase 1 (self-calibration on long bubble tracks) now?
