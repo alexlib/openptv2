@@ -68,8 +68,8 @@ class CythonEpipolarTracker:
 
         Previously this called tracker.full_forward() unconditionally,
         regardless of preset -- so "full_multipass"/"two_directional"
-        (meant to run forward+backward, see tracking_presets.
-        _DIRECTION_BACKWARD_PRESETS) silently ran forward-only too, same as
+        (meant to run forward+backward, as the former
+        tracking_presets._DIRECTION_BACKWARD_PRESETS said) silently ran forward-only too, same as
         every other preset here. Confirmed directly: benchmarking full_
         multipass against trackcorr produced byte-identical metrics and
         full_multipass was not even slower, both symptoms of running the

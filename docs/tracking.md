@@ -1,4 +1,4 @@
-> **Retired (2026-11).** `unified` is no longer offered; it is translated to `two_phase` (see [trackers.md](trackers.md)). Kept as a record.
+> **Retired (2026-11), code removed (2026-12-17).** `unified` is no longer offered; it is translated to `two_phase` (see [trackers.md](trackers.md)). The plugin, `tracking_probe` and `tracking_estimator` no longer exist. Kept as a record.
 
 # Unified Tracker (`track.*` Configuration & Architecture)
 

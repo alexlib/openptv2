@@ -2,15 +2,13 @@
 
 ## 1. Tracking plugins (src/openptv2/plugins/)
 
+> The `unified`, `four_be_tracking`, `hybrid_deltat_3d` and `splitter_tracking` plugins, `tracking_presets`, `tracking_probe` and `tracking_estimator` were removed on 2026-12-17; their old names run on the nearest kept tracker ([trackers](trackers.md)).
+
 | Plugin | Engine | Mechanism | Strengths | Weaknesses |
 |---|---|---|---|---|
-| `unified` (default) | Auto-selects | Wraps trackcorr or priority_segment_3d based on density/ghost_rate; adds ILP, temporal smoothing, stitching, MHT, quality scoring | Adaptive, auditable, ghost-suppressing | Slower (0.8–1.8s); post-passes can hurt yield if over-tuned |
 | `cython_epipolar_tracking` (trackcorr) | Epipolar (Cython) | 2D epipolar search → triangulate → 3D nearest-neighbor link | Fast (0.35s), high precision (99.5%), bidirectional+postprocess now default | Fragments in dense scenes (epipolar ambiguity rejects valid links) |
 | `cython_3d_tracking` (priority_segment_3d) | 3D priority cascade (Cython) | 4-level priority segment linking in 3D space; cold-start gating; gap bridging | Highest yield (1.0) and purity (1.0); full-length tracks; robust to 2D ambiguity | No epipolar verification; can link spatially-close ghosts |
-| `four_be_tracking` | 4-frame best estimate | 4BE cost with n+2 lookahead tie-breaker | Good for ambiguous candidates | Slower, niche |
-| `hybrid_deltat_3d` | Coarse-to-fine Hungarian | Links every N-th frame (coarse) then refines intermediate frames | Slow flows at high FPS where Δt=1 is noise-dominated | Complex, slower |
 | `two_phase_tracking` | 2-phase (coarse+fine) | Coarse 3D prediction + linear assignment + 2D leaf re-ranking | Configurable cost weights; ambiguous 3D disambiguation | Slower, complex |
-| `splitter_tracking` | 4-view splitter hardware | Hardware-specific splitter rig | Niche hardware | Not general |
 
 ## 2. Anti-ghost modules (src/openptv2/)
 
@@ -34,8 +32,6 @@
 |---|---|
 | `tracking_report.py` | Self-consistency metrics, per-trajectory quality scores (length, reciprocity, smoothness, gap), `length_match_score`, `prio` persistence |
 | `tracking_decision.py` | Auditable `TrackingDecision` JSON record |
-| `tracking_probe.py` | Multi-window probe + coordinate descent |
-| `tracking_estimator.py` | Auto-parameter estimation (v_max, density, noise, ghost_rate, conditioning ratio) |
 
 ## 4. Branches
 

@@ -22,7 +22,7 @@ selector.
 <p align="center"><em>Data of a synthetic Burgers vortex created for the manuscript: Ruiz, Liberzon, Bhattacharya (2023), <a href="https://doi.org/10.1016/j.flowmeasinst.2023.102310">doi:10.1016/j.flowmeasinst.2023.102310</a></em></p>
 
 - **Algorithms** (`src/openptv2/algorithms/`) - Cython 3 pure-Python particle tracking, correspondence, and calibration code
-- **Plugins** (`src/openptv2/plugins/`) - pluggable tracker implementations (fast, two_phase, hybrid_deltat_3d, ...)
+- **Plugins** (`src/openptv2/plugins/`) - pluggable tracker implementations (two_phase, trackcorr, fast_3d)
 - **GUI** (`src/openptv2/gui/`) - TraitsUI/Chaco desktop application
 - **Batch pipeline** (`openptv2-batch`) - headless sequence/tracking runner for scripting and cloud use
 - **Tutorials & Case Studies** - [Lid-Driven Cavity Flow Tutorial](docs/tutorials/cavity_flow_tutorial.md) | [Aortic Pulsatile Flow Tutorial](docs/aorta_tutorial.md)
@@ -37,8 +37,8 @@ On top of that native engine, openptv2 borrows ideas from two external
 open-source projects:
 
 - **[MyPTV](https://github.com/ronshnapp/MyPTV)** — MIT licensed
-  (© 2022 Ron Shnapp). The coarse pass of the `hybrid_deltat_3d` plugin
-  adapts MyPTV's algorithm *ideas* (3D kinematic prediction +
+  (© 2022 Ron Shnapp). The nearest-neighbour Hungarian helper
+  (`plugins/_nearest_hungarian.py`, once the coarse pass of the retired `hybrid_deltat_3d` plugin) adapts MyPTV's algorithm *ideas* (3D kinematic prediction +
   linear-assignment matching) onto openptv2's own data structures and assignment machinery.
 
 - **[proPTV](https://github.com/RobinBarta/proPTV)** — MIT licensed
@@ -493,7 +493,7 @@ openptv2 adapts tracking code from an MIT-licensed project, in accordance
 with its license:
 
 - **MyPTV** (MIT, © 2022 Ron Shnapp) — algorithm concepts adapted into the
-  coarse pass of the `hybrid_deltat_3d` plugin
+  nearest-neighbour Hungarian helper, once the coarse pass of the retired `hybrid_deltat_3d` plugin
   (`src/openptv2/plugins/_nearest_hungarian.py`). Their MIT notice is
   incorporated; see <https://github.com/ronshnapp/MyPTV>.
 
@@ -513,7 +513,7 @@ openptv2 combines work from:
 - [openptv](https://github.com/openptv/openptv) - C library and bindings
 - [pyptv](https://github.com/alexlib/pyptv) - Python GUI
 - [openptv-python](https://github.com/openptv/openptv-python) - Python/Numba engine
-- [MyPTV](https://github.com/ronshnapp/MyPTV) - 3D tracking algorithm concepts adapted into the coarse pass of `hybrid_deltat_3d` (MIT)
+- [MyPTV](https://github.com/ronshnapp/MyPTV) - 3D tracking algorithm concepts adapted into `plugins/_nearest_hungarian.py` (MIT)
 - [proPTV](https://github.com/RobinBarta/proPTV) - benchmark ground-truth format and identity metrics
 
 See [License](#license) for the licensing and citation details.

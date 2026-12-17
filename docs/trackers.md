@@ -337,7 +337,7 @@ says what it became. Old names will stop working after one release of warnings.
 | `full_multipass`, `two_directional` | `trackcorr`, direction both |
 | `standard_forward` | `trackcorr`, direction forward |
 | `holistic` | `two_phase`, `holistic_rounds: 2` |
-| `unified`, `4be`, `hybrid_deltat_3d`, `splitter_tracking` | retired; shown as the nearest kept tracker |
+| `unified`, `4be`, `hybrid_deltat_3d`, `multi_deltat_3d`, `splitter_tracking` | retired, code removed (2026-12-17); runs on the nearest kept tracker with a warning |
 | `run_backward`, `backward`, `bidirectional`, `direction: forward_backward` | `direction: forward \| both` |
 | a plugin name of your own | runs your plugin, unchanged |
 
@@ -360,7 +360,7 @@ directly if you need them. Both are permissively MIT-licensed.
   Tracking.* Journal of Open Source Software, 7(75), 4398.
   <https://doi.org/10.21105/joss.04398> ·
   What we adapted: kinematic prediction + assignment matching in 3D
-  (the retired `hybrid_deltat_3d`).
+  (the retired `hybrid_deltat_3d`; the assignment code is kept in `plugins/_nearest_hungarian.py` for the analysis scripts).
 - **proPTV** by Robin Barta and colleagues (DLR) — probabilistic PTV
   framework, Python.
   Repository: <https://github.com/RobinBarta/proPTV> ·
