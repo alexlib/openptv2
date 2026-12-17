@@ -12,7 +12,7 @@ Decides the accuracy-vs-speed-vs-robustness trade-off across trackers at
 controlled SNR, rather than the old fixed 5-frame smoke which could only say
 "it links".
 
-See docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md Phase 5 (§10).
+See docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md Phase 5 (§10).
 """
 
 from __future__ import annotations

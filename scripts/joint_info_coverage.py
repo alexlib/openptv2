@@ -1,5 +1,5 @@
 """How often can a merged blob observation be resolved from other cameras / other frames?
-(docs/plans/2026-11-19-joint-tracker.md, section 15). Truth-based, on the benchmark cases:
+(docs/plans/archive/2026-11-19-joint-tracker.md, section 15). Truth-based, on the benchmark cases:
 
     uv run python scripts/joint_info_coverage.py L1_d1_c0_k1_n200_s0.08_a0.18_f0.05
 

@@ -1,4 +1,4 @@
-"""Phase 0 of docs/plans/2026-12-12-soap-bubble-detector.md: does joining close blobs into one target help?
+"""Phase 0 of docs/plans/archive/2026-12-12-soap-bubble-detector.md: does joining close blobs into one target help?
 
 For one parameters YAML (background on, the relaxed targ_rec limits), the whole pipeline (detection, matching,
 tracking) runs once per variant over first..last, each in its own folder under ``--root``:

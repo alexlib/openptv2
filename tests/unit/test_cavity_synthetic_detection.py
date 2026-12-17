@@ -6,7 +6,7 @@ make_cavity_scene(tmp_path, n_frames=6, pixel_noise=...), using the real
 test_cavity calibration (non-ideal pinhole + distortion) as projection truth.
 
 It sweeps pixel_noise (0.2, 0.5, 1.0 px) to probe SNR, not just MAXCAND.
-See docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md Phase 1.
+See docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md Phase 1.
 """
 
 from pathlib import Path

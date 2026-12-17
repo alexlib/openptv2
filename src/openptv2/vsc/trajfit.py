@@ -1,5 +1,5 @@
 """Twist 3: fit a trajectory to the image points of all cameras, not to the triangulated points
-(docs/plans/2026-12-08-calibration-twists.md).
+(docs/plans/archive/2026-12-08-calibration-twists.md).
 
 A particle's path over a window of frames is a polynomial in time. The usual way triangulates every frame and fits
 the polynomial to the 3D points, each counted equally. Fitting it to the blob centres instead weights every frame by

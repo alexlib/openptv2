@@ -1,6 +1,6 @@
 # Study: when does `track.align_4cam` help?
 
-Record of the measurements behind [Camera-subset alignment](../camera-subset-alignment.md). Written 2026-11-28.
+Record of the measurements behind [Camera-subset alignment](../../camera-subset-alignment.md). Written 2026-11-28.
 
 ## Question
 

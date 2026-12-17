@@ -148,7 +148,7 @@ settings, not to read an absolute error.)
 
 The effect on real data was measured on three recordings (the longest 120 frames) with truth-free numbers only. The gate was
 chosen on two of them. We did not test it together with self-calibration, with moving flow boundaries, or with sparse
-seeding. The numbers above come from [the study](../plans/2026-11-29-hidden-partners-pairs-over-time.md), section 7.
+seeding. The numbers above come from [the study](../plans/archive/2026-11-29-hidden-partners-pairs-over-time.md), section 7.
 
 ## Next
 

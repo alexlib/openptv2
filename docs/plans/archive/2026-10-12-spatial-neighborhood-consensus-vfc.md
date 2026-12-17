@@ -3,7 +3,7 @@
 **Date:** 2026-10-12  
 **Status:** Implementation Plan  
 **Target:** `openptv2/src/openptv2/plugins/two_phase_tracking.py`  
-**Related Docs:** `docs/plans/2026-09-30-tracker-plan.md`, `docs/plans/2026-10-09-trackcorr-two-phase-merge.md`, `docs/two-phase-tracking.md`
+**Related Docs:** `docs/plans/archive/2026-09-30-tracker-plan.md`, `docs/plans/archive/2026-10-09-trackcorr-two-phase-merge.md`, `docs/two-phase-tracking.md`
 
 ---
 

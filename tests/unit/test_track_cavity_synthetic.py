@@ -6,7 +6,7 @@ tests/unit/test_track.py::test_burgers (fixed 5-frame `test_data/burgers`).
 Uses test_cavity's real track params (dacc, dangle, dv*) as the gate, so the
 SNR lever (spacing 3.8mm vs motion 0.3mm) is actually exercised.
 
-See docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md Phase 3.
+See docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md Phase 3.
 """
 
 import os

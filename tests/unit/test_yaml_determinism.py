@@ -1,6 +1,6 @@
 """Identical YAMLs give identical stores: twice in a row, and serial vs parallel.
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decision 14: apart from the run
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decision 14: apart from the run
 records and timestamps, a store is a function of its YAML (and the images and
 calibration it names). A difference is a bug. Checked on test_cavity_small,
 the sequence step and the three kept trackers.

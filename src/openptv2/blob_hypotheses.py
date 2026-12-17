@@ -2,7 +2,7 @@
 
 Works on the high-passed image and the targets the pipeline already found. It never changes the targets; it
 returns, for every blob, shape measures and a best two-tracer explanation that later steps may use at conflict
-sites (docs/plans/2026-11-21-detection-hypotheses-and-events.md).
+sites (docs/plans/archive/2026-11-21-detection-hypotheses-and-events.md).
 """
 from __future__ import annotations
 

@@ -1,8 +1,8 @@
 # Two-rig setup: why the cameras disagree on bubbles, and how to recalibrate (plan, for approval)
 
 Status: Phase 0 done (§3a); Phase 1 done (§3b), new cameras written beside `cal/`, not yet adopted. Context: the setup's own notes on how the plate calibration was
-made, the [median background](2026-12-11-background-creator.md), and the
-[soap-bubble detector plan](2026-12-12-soap-bubble-detector.md).
+made, the [median background](archive/2026-12-11-background-creator.md), and the
+[soap-bubble detector plan](archive/2026-12-12-soap-bubble-detector.md).
 
 ## 1. The state
 
@@ -23,7 +23,7 @@ The YAML matching zones are wide (`eps0` 0.05 and 0.1 mm) to make up for it. On 
 candidate matches per particle, where 0.5 is normal: matching is slow and ghosts are likely.
 
 These agreement numbers were measured with the setup's old detection limits (`nnmin` 3–5, `sumg_min` 50), which dropped
-many faint bubbles ([soap-bubble plan](2026-12-12-soap-bubble-detector.md) §2). Phase 0 measures them again with the
+many faint bubbles ([soap-bubble plan](archive/2026-12-12-soap-bubble-detector.md) §2). Phase 0 measures them again with the
 relaxed limits.
 
 ## 2. Two possible causes, which must be separated first
@@ -32,7 +32,7 @@ relaxed limits.
    error is a *smooth field*: it depends on where the bubble is in the image and how deep it is, and it is the same
    for every bubble at that place.
 2. **Glints, not centres.** Each camera sees a bubble's glints at a different place on the sphere
-   ([bubble plan](2026-12-12-soap-bubble-detector.md) §2). This shift depends on the light and viewing directions and
+   ([bubble plan](archive/2026-12-12-soap-bubble-detector.md) §2). This shift depends on the light and viewing directions and
    on bubble size. It is not a calibration error, and recalibrating cannot remove it.
 
 ## 3. Phases
@@ -87,7 +87,7 @@ The large misses are wrong matches, which rarely last 10 frames.
   (1.1 → 2.3 and 1.1 → 1.9 px on all points). Each camera also has a constant offset of 0.2–0.9 px.
 - **Glints: no.** One pixel is 2–3.5 mm in this volume, more than a soap bubble's diameter, so a bubble's
   reflections fall in one pixel. Blobs with a neighbour within 5 px miss no more than lone blobs (rig 1–4: 0.73–1.04
-  against 0.89–1.15 px). The close blob pairs are something else ([bubble plan](2026-12-12-soap-bubble-detector.md)
+  against 0.89–1.15 px). The close blob pairs are something else ([bubble plan](archive/2026-12-12-soap-bubble-detector.md)
   §2a).
 - **So the way bubbles are detected does not change the calibration to fit.** The camera geometry is the same for every
   detector. A detector only changes which image point each camera reports. Here that is the spot centre for any of the
@@ -168,7 +168,7 @@ rigs was fitted with the old cameras. Phase 2 (plate again) is not needed for a 
 
 Taken (2026-12-12):
 - Phase 0 first: done, §3a.
-- The bubble Phase 0 before this one: done ([bubble plan](2026-12-12-soap-bubble-detector.md) §2a).
+- The bubble Phase 0 before this one: done ([bubble plan](archive/2026-12-12-soap-bubble-detector.md) §2a).
 - New calibration files go to the setup's working folder, beside `cal/`, never over it.
 
 - Phase 1: done, §3b (2026-12-13).

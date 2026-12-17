@@ -7,7 +7,7 @@
 This page explains the quality marks the `two_phase` tracker uses by default, how to
 change the two thresholds, **when** to change them, and **how to test** a choice on
 your own data. Evidence and measurements are in
-`docs/plans/2026-09-30-tracker-plan.md` (sections 1 and 4, A10) and `bench/`.
+`docs/plans/archive/2026-09-30-tracker-plan.md` (sections 1 and 4, A10) and `bench/`.
 
 ## 1. What problem this solves
 

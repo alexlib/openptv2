@@ -1,4 +1,4 @@
-"""M0 gate (docs/plans/2026-11-19-joint-tracker.md, 14.3 and 15.4): are blobs as crowded in real recordings
+"""M0 gate (docs/plans/archive/2026-11-19-joint-tracker.md, 14.3 and 15.4): are blobs as crowded in real recordings
 as in the benchmark's rendered frames? Same statistics on a real run and on the rendered synthetic run
 (its image pipeline output, `Synthetic-CompleteTest/syn1/test`, rendered from the real wp1 flow):
 

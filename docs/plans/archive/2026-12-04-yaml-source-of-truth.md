@@ -1,7 +1,7 @@
 # The YAML file is the run: output store, run log, overrides, toolkit-free core
 
 Status: decided 2026-12-04 (design interview, three rounds); implemented
-2026-12-05 (steps 1-10, local commits, to land as one PR with #73). Builds on [the plugin plan](2026-12-04-plugin-design-from-trackntrace.md).
+2026-12-05 (steps 1-10, local commits, to land as one PR with #73). Builds on [the plugin plan](../2026-12-04-plugin-design-from-trackntrace.md).
 
 ## Principles
 

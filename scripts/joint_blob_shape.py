@@ -1,4 +1,4 @@
-"""Shape cue: intensity-weighted second moments of a blob's pixels (high-passed render), static, with context and over lags of 1/3/6 frames, single vs merged. docs/plans/2026-11-19-joint-tracker.md section 15.2."""
+"""Shape cue: intensity-weighted second moments of a blob's pixels (high-passed render), static, with context and over lags of 1/3/6 frames, single vs merged. docs/plans/archive/2026-11-19-joint-tracker.md section 15.2."""
 import os
 from pathlib import Path
 

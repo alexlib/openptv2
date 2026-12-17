@@ -1,4 +1,4 @@
-"""Merge-aware refinement of a finished tracking run (H2 of docs/plans/2026-11-20-holistic-ptv.md).
+"""Merge-aware refinement of a finished tracking run (H2 of docs/plans/archive/2026-11-20-holistic-ptv.md).
 
 A tracker (e.g. ``two_phase``) leaves a run store with 3D points, the blobs they use and their links. Here the
 tracks are used to find which blobs are shared by several particles and to correct the positions of the
@@ -362,7 +362,7 @@ def birth_points(targets: dict, frames: Any, cpar: Any, cals: list, vpar: Any, n
     once each camera's typical brightness is divided out, so a birth whose views differ by more than this width
     (largest minus smallest ``ln(grey sum / camera median)``) combines targets of different particles and is
     dropped. On the truth benchmark 1.2 halves the wrong births (and loses 3 to 18 % of the right ones, more at
-    high density); 0.9 and 0.6 cut harder (docs/plans/2026-11-29-hidden-partners-pairs-over-time.md)."""
+    high density); 0.9 and 0.6 cut harder (docs/plans/archive/2026-11-29-hidden-partners-pairs-over-time.md)."""
     from openptv2.correspondences import match_frame_correspondences
     from openptv2.tracking_framebuf import TargetArray
 

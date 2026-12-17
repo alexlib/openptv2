@@ -5,39 +5,39 @@ These pages are kept out of the navigation on purpose: they are dated, often sup
 ## Plans (dated ones newest first, then undated)
 
 * [Learning from AquaCal and COLMAP Underwater: refractive calibration concepts for OpenPTV2](2026-12-12-aquacal-colmap-underwater-study.md) — `plans/2026-12-12-aquacal-colmap-underwater-study.md`
-* [Ray residuals in calibration fits, and ray-based plate pose seeds](2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md) — `plans/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md`
-* [Soap-bubble detector: a detection plugin that gives one target per bubble](2026-12-12-soap-bubble-detector.md) — `plans/2026-12-12-soap-bubble-detector.md`
+* [Ray residuals in calibration fits, and ray-based plate pose seeds](archive/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md) — `plans/archive/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md`
+* [Soap-bubble detector: a detection plugin that gives one target per bubble](archive/2026-12-12-soap-bubble-detector.md) — `plans/archive/2026-12-12-soap-bubble-detector.md`
 * [Two-rig setup: why the cameras disagree on bubbles, and how to recalibrate](2026-12-12-two-rig-setup-recalibration.md) — `plans/2026-12-12-two-rig-setup-recalibration.md`
-* [Background creator: remove the static scene before detection](2026-12-11-background-creator.md) — `plans/2026-12-11-background-creator.md`
-* [The YAML file is the run: output store, run log, overrides, toolkit-free core](2026-12-04-yaml-source-of-truth.md) — `plans/2026-12-04-yaml-source-of-truth.md`
+* [Background creator: remove the static scene before detection](archive/2026-12-11-background-creator.md) — `plans/archive/2026-12-11-background-creator.md`
+* [The YAML file is the run: output store, run log, overrides, toolkit-free core](archive/2026-12-04-yaml-source-of-truth.md) — `plans/archive/2026-12-04-yaml-source-of-truth.md`
 * [What our plugins and GUI could take from TrackNTrace](2026-12-04-plugin-design-from-trackntrace.md) — `plans/2026-12-04-plugin-design-from-trackntrace.md`
 * [Going past 20,000 targets per camera: what stops us today](2026-12-04-beyond-20k-targets.md) — `plans/2026-12-04-beyond-20k-targets.md`
-* [Study of the differentiable-PTV branch: kurtosis target, soft centroids, Sobol on the real tracker](2026-11-29-differentiable-ptv-study.md) — `plans/2026-11-29-differentiable-ptv-study.md`
-* [Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29)](2026-11-29-hidden-partners-pairs-over-time.md) — `plans/2026-11-29-hidden-partners-pairs-over-time.md`
-* [Parallel sequence step: what exists, what was broken](2026-11-29-parallel-sequence.md) — `plans/2026-11-29-parallel-sequence.md`
-* [Study: when does `track.align_4cam` help?](2026-11-28-align4cam-study.md) — `plans/2026-11-28-align4cam-study.md`
-* [Documentation rewrite: a slow course for beginners, and recipes by situation](2026-11-27-documentation-rewrite.md) — `plans/2026-11-27-documentation-rewrite.md`
+* [Study of the differentiable-PTV branch: kurtosis target, soft centroids, Sobol on the real tracker](archive/2026-11-29-differentiable-ptv-study.md) — `plans/archive/2026-11-29-differentiable-ptv-study.md`
+* [Hidden partners: pairs over time, the single/merged decision, brightness agreement (2026-11-29)](archive/2026-11-29-hidden-partners-pairs-over-time.md) — `plans/archive/2026-11-29-hidden-partners-pairs-over-time.md`
+* [Parallel sequence step: what exists, what was broken](archive/2026-11-29-parallel-sequence.md) — `plans/archive/2026-11-29-parallel-sequence.md`
+* [Study: when does `track.align_4cam` help?](archive/2026-11-28-align4cam-study.md) — `plans/archive/2026-11-28-align4cam-study.md`
+* [Documentation rewrite: a slow course for beginners, and recipes by situation](archive/2026-11-27-documentation-rewrite.md) — `plans/archive/2026-11-27-documentation-rewrite.md`
 * [Branch audit, 2026-11-27](2026-11-27-branch-audit.md) — `plans/2026-11-27-branch-audit.md`
 * [Tests & Benchmarks Plan — openptv2](2026-11-26-tests-and-benchmarks-plan.md) — `plans/2026-11-26-tests-and-benchmarks-plan.md`
 * [Calibration lab: verify the imaging assumptions one by one, then use what they teach](2026-11-26-calibration-lab.md) — `plans/2026-11-26-calibration-lab.md`
-* [What we missed while improving the trackers (review of all feature branches)](2026-11-21-what-we-missed.md) — `plans/2026-11-21-what-we-missed.md`
+* [What we missed while improving the trackers (review of all feature branches)](archive/2026-11-21-what-we-missed.md) — `plans/archive/2026-11-21-what-we-missed.md`
 * [One clear tracker setup: three trackers, two switches, one add-on](2026-11-21-tracker-setup.md) — `plans/2026-11-21-tracker-setup.md`
-* [Holistic 3D-PTV: review and next phase (2026-11-21)](2026-11-21-holistic-next-phase.md) — `plans/2026-11-21-holistic-next-phase.md`
-* [Detection that keeps its doubts: blob hypotheses for overlapping tracers](2026-11-21-detection-hypotheses-and-events.md) — `plans/2026-11-21-detection-hypotheses-and-events.md`
-* [Holistic 3D-PTV: one inference over cameras, space and time](2026-11-20-holistic-ptv.md) — `plans/2026-11-20-holistic-ptv.md`
-* [Plan: a joint stereo-matching + tracking algorithm ("joint tracker")](2026-11-19-joint-tracker.md) — `plans/2026-11-19-joint-tracker.md`
-* [Plan: Spatial Neighborhood Consensus (Vector Field Consensus / VFC) for Two-Phase Tracker](2026-10-12-spatial-neighborhood-consensus-vfc.md) — `plans/2026-10-12-spatial-neighborhood-consensus-vfc.md`
-* [Towards the Ideal Tracker: Bootstrapped Velocity & Local Affine Consensus (Phase 2)](2026-10-12-ideal-tracker-bootstrap-and-affine-consensus.md) — `plans/2026-10-12-ideal-tracker-bootstrap-and-affine-consensus.md`
-* [Plan: bring two_phase's good ideas into trackcorr](2026-10-09-trackcorr-two-phase-merge.md) — `plans/2026-10-09-trackcorr-two-phase-merge.md`
-* [Tracker plan, in plain words](2026-09-30-tracker-plan.md) — `plans/2026-09-30-tracker-plan.md`
-* [Plan: Refactor Burgers 5-frame synthetic tests → on-demand test_cavity-calibrated synthetic factory](2026-09-02-refactor-burgers-synthetic-tests.md) — `plans/2026-09-02-refactor-burgers-synthetic-tests.md`
-* [16-bit images: make the grey scale explicit](2026-08-31-16bit-image-handling.md) — `plans/2026-08-31-16bit-image-handling.md`
-* [the example rig dots-plate pipeline: hand-held multi-plane → OpenCV → openPTV](2026-08-30-plate-rig-dots-plate-pipeline.md) — `plans/2026-08-30-plate-rig-dots-plate-pipeline.md`
+* [Holistic 3D-PTV: review and next phase (2026-11-21)](archive/2026-11-21-holistic-next-phase.md) — `plans/archive/2026-11-21-holistic-next-phase.md`
+* [Detection that keeps its doubts: blob hypotheses for overlapping tracers](archive/2026-11-21-detection-hypotheses-and-events.md) — `plans/archive/2026-11-21-detection-hypotheses-and-events.md`
+* [Holistic 3D-PTV: one inference over cameras, space and time](archive/2026-11-20-holistic-ptv.md) — `plans/archive/2026-11-20-holistic-ptv.md`
+* [Plan: a joint stereo-matching + tracking algorithm ("joint tracker")](archive/2026-11-19-joint-tracker.md) — `plans/archive/2026-11-19-joint-tracker.md`
+* [Plan: Spatial Neighborhood Consensus (Vector Field Consensus / VFC) for Two-Phase Tracker](archive/2026-10-12-spatial-neighborhood-consensus-vfc.md) — `plans/archive/2026-10-12-spatial-neighborhood-consensus-vfc.md`
+* [Towards the Ideal Tracker: Bootstrapped Velocity & Local Affine Consensus (Phase 2)](archive/2026-10-12-ideal-tracker-bootstrap-and-affine-consensus.md) — `plans/archive/2026-10-12-ideal-tracker-bootstrap-and-affine-consensus.md`
+* [Plan: bring two_phase's good ideas into trackcorr](archive/2026-10-09-trackcorr-two-phase-merge.md) — `plans/archive/2026-10-09-trackcorr-two-phase-merge.md`
+* [Tracker plan, in plain words](archive/2026-09-30-tracker-plan.md) — `plans/archive/2026-09-30-tracker-plan.md`
+* [Plan: Refactor Burgers 5-frame synthetic tests → on-demand test_cavity-calibrated synthetic factory](archive/2026-09-02-refactor-burgers-synthetic-tests.md) — `plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md`
+* [16-bit images: make the grey scale explicit](archive/2026-08-31-16bit-image-handling.md) — `plans/archive/2026-08-31-16bit-image-handling.md`
+* [the example rig dots-plate pipeline: hand-held multi-plane → OpenCV → openPTV](archive/2026-08-30-plate-rig-dots-plate-pipeline.md) — `plans/archive/2026-08-30-plate-rig-dots-plate-pipeline.md`
 * [Calibration hub: multiple sources/algorithms -> `.ori`/`.addpar`](2026-08-30-calibration-hub-multi-source.md) — `plans/2026-08-30-calibration-hub-multi-source.md`
-* [Unified Particle Table: merging 3D positions with per-camera 2D leaves](2026-08-27-unified-particle-table.md) — `plans/2026-08-27-unified-particle-table.md`
-* [Interactive trackcorr candidate/parameter debugging](2026-08-21-trackcorr-interactive-debug.md) — `plans/2026-08-21-trackcorr-interactive-debug.md`
-* [Actionable Implementation Plan: OpenPTV³ (NextGen Differentiable 3D-PTV & Auto-Research Engine)](differentiable_ptv_nextgen_plan.md) — `plans/differentiable_ptv_nextgen_plan.md`
-* [Unified Tracker — Implementation Plan](unified-tracker-implementation.md) — `plans/unified-tracker-implementation.md`
+* [Unified Particle Table: merging 3D positions with per-camera 2D leaves](archive/2026-08-27-unified-particle-table.md) — `plans/archive/2026-08-27-unified-particle-table.md`
+* [Interactive trackcorr candidate/parameter debugging](archive/2026-08-21-trackcorr-interactive-debug.md) — `plans/archive/2026-08-21-trackcorr-interactive-debug.md`
+* [Actionable Implementation Plan: OpenPTV³ (NextGen Differentiable 3D-PTV & Auto-Research Engine)](archive/differentiable_ptv_nextgen_plan.md) — `plans/archive/differentiable_ptv_nextgen_plan.md`
+* [Unified Tracker — Implementation Plan](archive/unified-tracker-implementation.md) — `plans/archive/unified-tracker-implementation.md`
 
 ## Archived plans
 

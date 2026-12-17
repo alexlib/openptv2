@@ -1,6 +1,6 @@
 """The GUI saves the YAML before every run, and never silently reverts a change on disk.
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 11 and 12:
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decisions 11 and 12:
 
 - Before every run the GUI saves the active YAML, so memory and file agree
   and the run log's hash is the hash of what ran.

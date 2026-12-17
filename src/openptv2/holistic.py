@@ -1,5 +1,5 @@
 """The holistic loop: stereo matching and tracking resolve each other's ambiguities
-(docs/plans/2026-11-20-holistic-ptv.md).
+(docs/plans/archive/2026-11-20-holistic-ptv.md).
 
 Starting from a run store with targets and correspondences, and a linker (by default ``two_phase``):
 

@@ -1,7 +1,7 @@
 """Interactive trackcorr candidate viewer (marimo notebook).
 
 See docs/tutorials/trackcorr_candidate_viewer.md for the full walkthrough
-and docs/plans/2026-08-21-trackcorr-interactive-debug.md for the design.
+and docs/plans/archive/2026-08-21-trackcorr-interactive-debug.md for the design.
 Loads a trackcorr tracking run, steps it forward over a frame range, and
 for one chosen frame/particle shows every candidate trackcorr's real search
 actually considered (from openptv2.gui.trackcorr_debug -- these are the

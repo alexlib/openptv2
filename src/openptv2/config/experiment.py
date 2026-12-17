@@ -88,7 +88,7 @@ class Experiment:
 
         If that file changed on disk since it was loaded (a batch run wrote its
         overrides into it), it is not silently overwritten
-        (docs/plans/2026-12-04-yaml-source-of-truth.md, decision 12):
+        (docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decision 12):
         ``on_yaml_changed`` decides, and without it YamlChangedOnDiskError is
         raised. Returns True when memory and file now agree by this save, False
         when nothing was saved (reloaded instead, or cancelled).

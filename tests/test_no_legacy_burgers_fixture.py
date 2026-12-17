@@ -1,4 +1,4 @@
-"""Phase 4 enforcement (see docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md):
+"""Phase 4 enforcement (see docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md):
 new tests must not depend on the deprecated fixed 5-frame img fixture — use
 tests/helpers/synthetic_scene.py::make_cavity_scene instead.
 """

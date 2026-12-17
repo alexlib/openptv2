@@ -3,7 +3,7 @@
 ``<experiment folder>/run_log.jsonl`` (the YAML's folder) sits outside the run
 store, so it survives the store being overwritten. Each run writes two JSON
 lines with one run id: ``started`` before anything runs, then ``finished`` or
-``failed`` (with the error). See docs/plans/2026-12-04-yaml-source-of-truth.md,
+``failed`` (with the error). See docs/plans/archive/2026-12-04-yaml-source-of-truth.md,
 decisions 8-10.
 
 A started line records the YAML (path and SHA-256), the output store, frames,

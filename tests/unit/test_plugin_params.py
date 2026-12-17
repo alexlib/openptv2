@@ -1,6 +1,6 @@
 """A plugin declares its options once (pydantic ``Params``); GUIs draw them, runs check them.
 
-docs/plans/2026-12-05-method-pickers-and-generated-forms.md. This file covers the
+docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md. This file covers the
 toolkit-free part: what a declaration turns into (``FieldSpec``), what a form shows
 and saves, how bad values are reported, the run-time check, the method lists, and
 that the declared defaults are the ones the plugins' code uses.

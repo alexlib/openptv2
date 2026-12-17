@@ -21,7 +21,7 @@ the rules every GUI shares: what to show for a YAML (its value, else the
 default), what to save (a key the YAML has, or one the user changed), and how
 to report a bad value. A GUI only draws :class:`FieldSpec` (TraitsUI:
 ``openptv2.gui.params_form``); a plugin never imports a toolkit.
-docs/plans/2026-12-05-method-pickers-and-generated-forms.md.
+docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md.
 """
 
 from __future__ import annotations

@@ -287,7 +287,7 @@ class ParameterManager:
         """Whether the loaded YAML changed on disk since this manager loaded or
         last saved it (a batch run wrote its overrides into it, another tool
         saved it): saving now would silently revert that change
-        (docs/plans/2026-12-04-yaml-source-of-truth.md, decision 12)."""
+        (docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decision 12)."""
         path = getattr(self, "yaml_path", None)
         if path is None or self.loaded_sha256 is None or not Path(path).is_file():
             return False

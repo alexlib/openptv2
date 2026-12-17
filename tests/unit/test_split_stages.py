@@ -1,5 +1,5 @@
 """Detection and correspondence as separate stages
-(docs/plans/2026-12-05-split-detection-correspondence.md)."""
+(docs/plans/archive/2026-12-05-split-detection-correspondence.md)."""
 
 import contextlib
 import io

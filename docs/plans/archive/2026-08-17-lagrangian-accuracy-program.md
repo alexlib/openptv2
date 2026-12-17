@@ -563,7 +563,7 @@ was never the bottleneck any of the four mechanisms individually explained.
 
 1. ~~Is there existing JHTDB access/tooling in this workspace~~ **Answered
    2026-08-17: no.** `src/openptv2/benchmarking/jhtdb_client.py` (named in
-   `docs/plans/differentiable_ptv_nextgen_plan.md`) does not exist; that plan
+   `docs/plans/archive/differentiable_ptv_nextgen_plan.md`) does not exist; that plan
    and `docs/lagrangian_turbulence_quality_guide.md` are unimplemented
    proposal docs, not working code. "JHU data" in the 2026-08-16 plan and in
    `tracking_postprocess.py`'s docstring is informal shorthand for
@@ -951,7 +951,7 @@ In priority order — each unblocks something later in the list:
 **Docs cleanup done 2026-08-17:** removed `docs/plans/master-plan.md`
 (2026-08-10) — its two-preset consolidation goal and `_predictive_tracker.py`
 unification plan are directly superseded by today's five-named-engine
-survivor decision. Left `docs/plans/differentiable_ptv_nextgen_plan.md`,
+survivor decision. Left `docs/plans/archive/differentiable_ptv_nextgen_plan.md`,
 `docs/differentiable_ptv_autoresearch_architecture.md`, and `docs/
 lagrangian_turbulence_quality_guide.md` in place — they're aspirational/
 unimplemented (open question 1 already found their referenced

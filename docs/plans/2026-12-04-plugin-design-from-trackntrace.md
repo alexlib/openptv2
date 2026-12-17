@@ -262,7 +262,7 @@ broken plugin warns and the rest load; entry-point plugins are listed.
 **Done (GUI part)** (ff635ceb): the Tracking Parameters tracker field lists
 the kept trackers, then the custom tracking plugins with the first line of
 their `Tracking` docstring; a custom selection is shown and survives OK (it
-used to be replaced by two_phase). **Done (sequence picker)** (2026-12-05, docs/plans/2026-12-05-method-pickers-and-generated-forms.md):
+used to be replaced by two_phase). **Done (sequence picker)** (2026-12-05, docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md):
 the Plugins dialog is gone; the sequence method is picked at the top of Main
 parameters → Sequence, with the method's description and options, like the
 tracker. Still to do: `retired`/aliases as plugin attributes instead of the

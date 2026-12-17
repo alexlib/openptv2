@@ -1,5 +1,5 @@
 """Twist 5: the epipolar band from the consistency the recording actually has
-(docs/plans/2026-12-08-calibration-twists.md).
+(docs/plans/archive/2026-12-08-calibration-twists.md).
 
 The matching band ``eps0`` is a hand-set number. Here it is measured: match with a wide band, take for every
 four-camera match the distance of one blob from the epipolar line of another (all six pairs), and set the band to

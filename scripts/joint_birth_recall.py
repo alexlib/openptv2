@@ -1,5 +1,5 @@
 """Births recall: for every view of a missed true point that is hidden in a blob used by tracked points, at which
-stage is it lost? (docs/plans/2026-11-20-holistic-ptv.md, H3)
+stage is it lost? (docs/plans/archive/2026-11-20-holistic-ptv.md, H3)
 
     uv run python scripts/joint_birth_recall.py <case> [--min-resid 0.25]
 """

@@ -270,7 +270,7 @@ exists.
 ## 6. Relationship to existing docs in this repo
 
 - `docs/differentiable_ptv_autoresearch_architecture.md` and
-  `docs/plans/differentiable_ptv_nextgen_plan.md` propose a parallel,
+  `docs/plans/archive/differentiable_ptv_nextgen_plan.md` propose a parallel,
   complementary direction: replace the whole pipeline with differentiable
   soft operators (PyTorch) and backpropagate a physics loss end-to-end
   through all five stages simultaneously. That is a more radical

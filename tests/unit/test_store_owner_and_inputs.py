@@ -1,6 +1,6 @@
 """A run warns before writing over another YAML's store; tracking needs correspondences.
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 4 and 6:
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decisions 4 and 6:
 
 - Two YAMLs may name one store; a run whose store was last written by another
   YAML warns, naming it, and logs it (the YAML is identified by its path seen

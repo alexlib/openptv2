@@ -1,6 +1,6 @@
 """Batch writes its command-line overrides into the YAML before the run.
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 5-7: values that
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decisions 5-7: values that
 differ from the YAML are written into it first (once, by the parent process),
 so the file describes the results it last produced; the run log keeps each
 changed key's old and new value and the file's previous text. ``--output``

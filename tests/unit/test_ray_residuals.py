@@ -1,6 +1,6 @@
 """Ray-distance residuals (loco.ray_residuals) and selfcal ray mode.
 
-Step 1 of docs/plans/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md:
+Step 1 of docs/plans/archive/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md:
 residuals measured as point-to-ray distance (exact back-traced rays) instead of
 forward reprojection, so calibration fits need neither an iterative forward
 solve nor a possibly stale MmLut.

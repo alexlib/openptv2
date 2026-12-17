@@ -1,5 +1,5 @@
 """Truth-free statistics of the births of a holistic run, and (if a benchmark case is given) their truth precision,
-so the real-data numbers can be read against a case with known truth. (docs/plans/2026-11-20-holistic-ptv.md)
+so the real-data numbers can be read against a case with known truth. (docs/plans/archive/2026-11-20-holistic-ptv.md)
 
     uv run python scripts/joint_births_real.py <final run.zarr> <source run.zarr> <first> <last> [--case CASE]
 

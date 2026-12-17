@@ -132,7 +132,7 @@ def _is_yaml(path: Path) -> bool:
 def _named_store(yaml_path: Path, section: str = "output") -> Optional[Path]:
     """The store a YAML names in ``output.store`` (or ``input.store``), relative
     to the YAML's folder (absolute allowed), or None if it names none. The YAML
-    is the run's only source of truth (docs/plans/2026-12-04-yaml-source-of-truth.md)."""
+    is the run's only source of truth (docs/plans/archive/2026-12-04-yaml-source-of-truth.md)."""
     import yaml
 
     data = yaml.safe_load(Path(yaml_path).read_text(encoding="utf-8")) or {}

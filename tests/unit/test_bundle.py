@@ -1,6 +1,6 @@
 """Tests for the shared bundle-adjustment core (openptv2.bundle).
 
-The property that matters (see docs/plans/2026-12-11-unified-bundle-adjustment.md):
+The property that matters (see docs/plans/archive/2026-12-11-unified-bundle-adjustment.md):
 a sparsity pattern must never miss a true Jacobian dependency — missing
 entries silently corrupt gradients while the solver still "converges".
 """

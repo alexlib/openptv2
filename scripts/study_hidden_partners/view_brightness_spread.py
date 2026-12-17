@@ -1,5 +1,5 @@
 """Spread of a particle's brightness between its camera views (each camera normalised by its own median):
-max - min of ln(sumg) over the 4 views of every 4-camera point (docs/plans/2026-11-29-hidden-partners-pairs-over-time.md).
+max - min of ln(sumg) over the 4 views of every 4-camera point (docs/plans/archive/2026-11-29-hidden-partners-pairs-over-time.md).
 
     uv run python scripts/study_hidden_partners/view_brightness_spread.py RUN.zarr FIRST N [--linked]
 

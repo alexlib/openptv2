@@ -1,7 +1,7 @@
 # Writing a course page or a recipe
 
 The course (`docs/course/`) teaches the basics step by step on data that ships with the repository; recipes (`docs/recipes/`)
-start from a situation and link to the course. The plan and the reasons are in `docs/plans/2026-11-27-documentation-rewrite.md`.
+start from a situation and link to the course. The plan and the reasons are in `docs/plans/archive/2026-11-27-documentation-rewrite.md`.
 
 ## The shape of a course page
 

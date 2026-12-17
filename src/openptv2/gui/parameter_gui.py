@@ -494,7 +494,7 @@ class TrackHandler(Handler):
 class Tracking_Params(HasTraits):
     """Tracking parameters: the tracker, the search box all trackers share, and the options of
     the chosen tracker, generated from what it declares (``Params``,
-    docs/plans/2026-12-05-method-pickers-and-generated-forms.md). The dialog knows no tracker's
+    docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md). The dialog knows no tracker's
     options by name."""
 
     tracker = Enum(*TRACKERS)  # per experiment: the kept trackers, then its plugins (see __init__)

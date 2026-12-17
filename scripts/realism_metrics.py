@@ -1,7 +1,7 @@
 """Answer-free tracker quality numbers for real data (and synthetic pred.npz).
 
 Real data has no known answer, so these are the plan's real-data scores
-(docs/plans/2026-09-30-tracker-plan.md, sections 1-2):
+(docs/plans/archive/2026-09-30-tracker-plan.md, sections 1-2):
 
   jump_share     share of steps whose velocity changes by > 0.3 mm in depth
                  (median-based, lower is better; wrong links show up here)
