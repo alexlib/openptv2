@@ -32,10 +32,10 @@ for i in range(1, 5):
 ```
 
 ```text
-camera 1: z =   -553.6 mm   glass vector z =   -205.2 mm
-camera 2: z =   -607.0 mm   glass vector z =   -204.2 mm
-camera 3: z =    588.8 mm   glass vector z =    256.0 mm
-camera 4: z =    536.7 mm   glass vector z =    138.3 mm
+camera 1: z =   -555.3 mm   glass vector z =   -205.2 mm
+camera 2: z =   -606.5 mm   glass vector z =   -204.2 mm
+camera 3: z =    593.2 mm   glass vector z =    256.0 mm
+camera 4: z =    537.6 mm   glass vector z =    138.3 mm
 ```
 
 Rule: the glass vector has the sign of the side its camera is on (negative z with negative z, positive with positive). The sizes
@@ -53,7 +53,7 @@ openptv2-batch --workdir water_run --first 10000 --last 10004 --mode both
 ```
 
 ```text
-Average over sequence, particles: 1665.2, links: 357.8, lost: 1307.5
+Average over sequence, particles: 1662.8, links: 357.2, lost: 1305.5
 Sealed: {'n_trajectories': 153, 'n_rows': 765, 'n_dropped': 0}
 Batch processing completed successfully
 ```
@@ -63,16 +63,16 @@ python -m openptv2.calibration_consistency check water_run --first 10000 --last 
 ```
 
 ```text
-calibration consistency: MARGINAL  (2170 four-camera points in 5 frames, 1 px = 95 um; 12 % left out as wrong matches)
+calibration consistency: INCONSISTENT  (2255 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
   camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-       1      0.753 / 1.879             0.300                4 %       19.9 +- 5.0 / 217.4
-       2      0.733 / 1.758             0.254                0 %        5.6 +- 5.3 / 233.7
-       3      0.618 / 1.639             0.234                0 %       26.7 +- 5.8 / 251.7
-       4      0.651 / 1.619             0.158                0 %        1.2 +- 4.8 / 209.5
-  worst systematic jump 0.28 px footprint -> small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
+       1      0.700 / 1.875             0.234                2 %       23.6 +- 4.8 / 212.9
+       2      0.658 / 1.646             0.144                0 %       20.5 +- 5.7 / 251.4
+       3      0.577 / 1.612             0.175                0 %       34.1 +- 5.9 / 262.6
+       4      0.595 / 1.643             0.121                0 %       14.1 +- 4.3 / 188.4
+  worst systematic jump 0.36 px footprint -> re-calibrate: self_calibrate_from_store() fits the cameras on this run's tracers
 ```
 
-This is the same run as page 8. Cameras 1 and 3 jump most (20 and 27 µm). Next, [Tracks break when the set of cameras changes](camera-set-changes.md)
+This is the same run as page 8. Camera 3 jumps most (34 µm), just above the line between *marginal* and *inconsistent*. Next, [Tracks break when the set of cameras changes](camera-set-changes.md)
 shows the two repairs.
 
 ## 4. What goes wrong in a cell, and what it looks like

@@ -168,7 +168,7 @@ class TestMultimedRNlay1layer:
         assert result == 1.0
 
     def test_denom_zero_returns_one(self):
-        """pos_z == ext_z0 → denom = 0 → returns 1.0."""
+        """pos_z == ext_z0 → denom = 0 → returns NaN (invalid)."""
         result = _multimed_r_nlay_1layer(
             1.0,
             0.0,
@@ -181,7 +181,7 @@ class TestMultimedRNlay1layer:
             1.33,
             1.0,
         )
-        assert result == 1.0
+        assert np.isnan(result)
 
     def test_r_zero_returns_one(self):
         """pos_x == ext_x0 and pos_y == ext_y0 → r==0 → returns 1.0 at end."""

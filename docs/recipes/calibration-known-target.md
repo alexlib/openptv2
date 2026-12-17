@@ -43,13 +43,13 @@ python skills/openptv-calibrate/scripts/calib.py run cal_run --output calib.json
 
 ```text
 Success! Calibration report written to: calib.json
-  cam1: matched 45/73  RMS=3.195px  flags=cc+xh+yh+k1+k2+k3+p1+p2
-  cam2: matched 45/73  RMS=3.2763px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
-  cam3: matched 73/73  RMS=1.2055px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
-  cam4: matched 72/73  RMS=1.0628px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
-cross-camera RCM (42 pts in all 4 cams, 73 in >=2): p50=0.057mm p95=0.287mm max=0.665mm
+  cam1: matched 45/73  RMS=2.8806px  flags=cc+xh+yh+k1+k2+k3+p1+p2
+  cam2: matched 45/73  RMS=3.2891px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
+  cam3: matched 73/73  RMS=1.3405px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
+  cam4: matched 72/73  RMS=1.0895px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
+cross-camera RCM (42 pts in all 4 cams, 73 in >=2): p50=0.051mm p95=0.282mm max=0.600mm
 WARNING: cross-camera RCM high relative to per-camera RMS; consider a tracer self-calibration / dumbbell pass (see roadmap).
-  mean RMS (4/4 cameras): 2.185px  (dry-run)
+  mean RMS (4/4 cameras): 2.150px  (dry-run)
 ```
 
 Without `--dry-run` the same command writes the camera files and keeps the old ones as `*.autobck`.

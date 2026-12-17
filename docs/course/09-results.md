@@ -69,18 +69,18 @@ print(f'median distance of the points from the fitted curve {np.median(noise):.2
 
 ```text
 trajectories with 4 or more frames: 153
-median speed 0.34 mm/frame
+median speed 0.33 mm/frame
 median distance of the points from the fitted curve 0.06 mm
 ```
 
 ## Check that it worked
 
-* **Speed in physical units:** multiply by your frame rate. For example 0.34 mm per frame at 100 frames per second is 34 mm per
+* **Speed in physical units:** multiply by your frame rate. For example 0.33 mm per frame at 100 frames per second is 33 mm per
   second. The example data come without a stated frame rate, so we leave it in "per frame".
 * **Fit distance:** the median distance of the points from the curve is a rough measure of the position noise. A track that
   needs much more than the typical value is suspect. With 5 points and 3 fit numbers per coordinate, this value is **lower
   than the true noise**. Use longer tracks to measure noise properly.
-* **Speed against noise:** here the step per frame (0.34 mm) is only a few times bigger than the noise. The velocity of one
+* **Speed against noise:** here the step per frame (0.33 mm) is only a few times bigger than the noise. The velocity of one
   short track is therefore rough. Averages over many tracks are better than single tracks.
 
 ## Where to go from here

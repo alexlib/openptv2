@@ -76,7 +76,9 @@ def test_init_mmLUT():
     cpar = ControlPar.from_yaml(yaml_file)
     cpar.num_cams = 1
 
-    cal = init_mmlut(vpar, cpar, cal)
+    # Explicit rw: the historical fixed-spacing behaviour (adaptive choice
+    # is covered by tests/unit/test_mmlut_adaptive.py).
+    cal = init_mmlut(vpar, cpar, cal, rw=2.0)
 
     nz = cal.mmlut.nz
 

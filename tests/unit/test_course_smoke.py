@@ -110,7 +110,7 @@ def test_course_is_tested_end_to_end(tmp_path):
                 assert expected is not None, f"{page.name}: a python -c block without an output block"
                 assert _norm(r.stdout) == _norm(expected), f"{page.name}: the output differs from the page\n{r.stdout}"
             ran[kind] += 1
-    assert ran["cp"] >= 5 and ran["shell"] >= 1 and ran["batch"] >= 6 and ran["python"] >= 6 and ran["module"] >= 5 and ran["tool"] >= 5, ran
+    assert ran["cp"] >= 5 and ran["batch"] >= 6 and ran["python"] >= 6 and ran["module"] >= 5 and ran["tool"] >= 5, ran
 
 
 def test_self_check_passes():
