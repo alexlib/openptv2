@@ -16,7 +16,7 @@
         <link rel="prev" href="../holistic-tracking/">
       
       
-        <link rel="next" href="../camera-subset-alignment/">
+        <link rel="next" href="../ray-hybrid-calibration/">
       
       
         
@@ -3111,6 +3111,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#how-a-dot-mismatch-is-scored-residual_mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How a dot mismatch is scored: residual_mode
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#priors-on-the-lens-terms-are-in-pixels-at-the-sensor-corner-edge_px" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3125,6 +3136,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ray-hybrid-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray & Hybrid Self-Calibration (opt-in)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -3988,6 +4027,27 @@ dataset are old, so the body is a modest anchor; a dumbbell moved through the vo
   positions move by about 0.09 mm (median), of which a global linear part of about 0.5 % (the scale is not constrained by
   tracers). Tracer data fix consistency between cameras, not absolute scale; check the scale against a known length
   (dumbbell) before using a new calibration for velocities.</p>
+<h2 id="how-a-dot-mismatch-is-scored-residual_mode">How a dot mismatch is scored: <code>residual_mode</code><a class="headerlink" href="#how-a-dot-mismatch-is-scored-residual_mode" title="Permanent link">&para;</a></h2>
+<p><code>joint_self_calibrate(..., residual_mode=...)</code> chooses how each photo dot is scored during the fit:</p>
+<ul>
+<li><code>"reprojection"</code> (default here): calculate where the 3D point should appear in the photo through the
+  glass/water, compare with the real dot. The error is in photo pixels.</li>
+<li><code>"ray"</code>: trace the real dot's light line back into the water and measure how far the 3D point sits
+  from that line, converted to pixels. The line is rebuilt from the current settings on every step, so
+  no precomputed bending table (MmLut) is needed or used. At the solution both scorings mean the same
+  thing — zero miss — so this is a calculation choice, not a different calibration target.</li>
+<li><code>"ray_then_reprojection"</code> (opt-in hybrid): the two scorings <strong>in sequence</strong> — ray scoring carries the
+  main annealed fit, then a short photo-dot polish (at most 10 evaluations) finishes in plain pixels,
+  the units the result is reported in (<code>rms_before_px</code>/<code>rms_after_px</code>). The stages never run together:
+  simultaneous residuals would count each dot twice against the priors and anchors. Priors stay anchored
+  at the original start across both stages.</li>
+</ul>
+<p><code>self_calibrate_from_store</code> passes <code>residual_mode</code> through its <code>selfcal_kwargs</code> (its default stays
+<code>"reprojection"</code>: on the camera-set-changes recipe the hybrid's held-out jump was marginally better
+but its fit RMS worse, so the wrapper default only changes when that evidence strengthens).
+<code>scripts/selfcal_real.py --residual-mode</code> exposes the same choice. On a small synthetic refractive rig
+all three modes recover the same cameras to ~0.02 mm; the hybrid's extra polish costs a few evaluations,
+so expect robustness and a clean pixel RMS report rather than a large wall-time saving.</p>
 <h2 id="priors-on-the-lens-terms-are-in-pixels-at-the-sensor-corner-edge_px">Priors on the lens terms are in pixels at the sensor corner (<code>edge_px</code>)<a class="headerlink" href="#priors-on-the-lens-terms-are-in-pixels-at-the-sensor-corner-edge_px" title="Permanent link">&para;</a></h2>
 <p>The distortion terms act on the image-plane radius in mm: k1 ~ r^3, k2 ~ r^5, decentering p ~ r^2. On a sensor with a corner radius
 of 9.8 mm a change of k1 by 1e-4 moves the corner by about 8 px, a change of k2 by 1e-5 by about 75 px. A fixed prior number (the
@@ -3995,7 +4055,9 @@ old <code>k_sigma=0.02</code>, <code>p_sigma=0.002</code>) is therefore no prior
 k1, k2 there and extrapolates: on lv_multi it lost 97 % of the matches beyond 5 mm from the centre and made tracking worse.
 <code>joint_self_calibrate(..., edge_px=1.0)</code> sets each lens term's prior as the image shift in pixels (1 sigma) it may cause at the
 sensor corner (<code>sigma = edge_px * pixel / r_corner^n</code>, n = 3, 5, 2). <code>self_calibrate_from_store</code> uses 1 px; the result was flat
-from 0.25 to 2 px and worse above 5 px. The default of <code>joint_self_calibrate</code> itself is still the old behaviour (<code>edge_px=None</code>).</p>
+from 0.25 to 2 px and worse above 5 px. The default of <code>joint_self_calibrate</code> itself is still the old behaviour (<code>edge_px=None</code>).
+For the ray/hybrid scoring modes — when they help and when they do not — see
+<a href="../ray-hybrid-calibration/">Ray &amp; Hybrid Self-Calibration (opt-in)</a>.</p>
 
 
 
