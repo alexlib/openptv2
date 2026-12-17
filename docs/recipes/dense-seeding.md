@@ -48,25 +48,25 @@ openptv2-batch --workdir dense_run --first 10000 --last 10004 --mode tracking
 ```
 
 ```text
-Average over sequence, particles: 1665.2, links: 357.8, lost: 1307.5
-Average over sequence, particles: 2020.2, links: 378.2, lost: 1642.0
-Average over sequence, particles: 2180.0, links: 394.5, lost: 1785.5
-Average over sequence, particles: 1713.8, links: 376.8, lost: 1337.0
-Sealed: {'n_trajectories': 170, 'n_rows': 850, 'n_dropped': 0}
+Average over sequence, particles: 1662.8, links: 357.2, lost: 1305.5
+Average over sequence, particles: 2017.4, links: 381.2, lost: 1636.2
+Average over sequence, particles: 2169.4, links: 403.5, lost: 1765.9
+Average over sequence, particles: 1718.2, links: 386.5, lost: 1331.7
+Sealed: {'n_trajectories': 168, 'n_rows': 840, 'n_dropped': 0}
 Batch processing completed successfully
 ```
 
-One line per pass. The particle count per frame rises (2020, 2180) while the loop adds particles that were hidden in other
-particles' blobs. At the end the added particles that no track took are removed (1714 left).
+One line per pass. The particle count per frame rises (2017, 2169) while the loop adds particles that were hidden in other
+particles' blobs. At the end the added particles that no track took are removed (1718 left).
 
 ## 4. What you should see
 
 | | plain tracker | with the loop |
 |---|---|---|
-| trajectories (5 frames) | 153 | **170** |
-| points in trajectories | 765 | **850** |
+| trajectories (5 frames) | 153 | **168** |
+| points in trajectories | 765 | **840** |
 
-About 11 % more points in tracks. This is a short example: on a longer, denser recording the measured gain was larger in
+About 10 % more points in tracks. This is a short example: on a longer, denser recording the measured gain was larger in
 track length (real recording, 300 frames: mean track length 20.7 → 28.2, jumps 1.44 % → 0.47 %; [measurements](../holistic-tracking.md)).
 
 ## 5. Check that it is real, not invented

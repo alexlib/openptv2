@@ -98,6 +98,8 @@ def main():
     ap.add_argument("--a", default="openptv_rig_a_4cam")
     ap.add_argument("--b", default="openptv_rig_b_4cam")
     ap.add_argument("--clean", default="run_fulldiam_clean.zarr")
+    ap.add_argument("--store", default="run_fulldiam.zarr",
+                    help="each rig's store of 4-camera points the rig map is measured from")
     ap.add_argument("--out", default="merged_barrel.zarr")
     ap.add_argument("--keep-duplicates", action="store_true",
                     help="keep rig 5-8 duplicates, marked in track_info")
@@ -107,7 +109,7 @@ def main():
     t0 = time.time()
 
     try:
-        rig = estimate_rigid_map(four_camera_pairs(a.a, a.b), ROTATIONS,
+        rig = estimate_rigid_map(four_camera_pairs(a.a, a.b, store=a.store), ROTATIONS,
                                  log=lambda s: print(s, flush=True))
     except ValueError as exc:
         raise SystemExit(f"{exc}: refusing to merge") from None
