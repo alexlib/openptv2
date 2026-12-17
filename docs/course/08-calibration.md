@@ -63,13 +63,13 @@ python -m openptv2.calibration_consistency check big_run --first 10000 --last 10
 ## What you should see
 
 ```text
-calibration consistency: MARGINAL  (2170 four-camera points in 5 frames, 1 px = 95 um; 12 % left out as wrong matches)
+calibration consistency: INCONSISTENT  (2255 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
   camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-       1      0.753 / 1.879             0.300                4 %       19.9 +- 5.0 / 217.4
-       2      0.733 / 1.758             0.254                0 %        5.6 +- 5.3 / 233.7
-       3      0.618 / 1.639             0.234                0 %       26.7 +- 5.8 / 251.7
-       4      0.651 / 1.619             0.158                0 %        1.2 +- 4.8 / 209.5
-  worst systematic jump 0.28 px footprint -> small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
+       1      0.700 / 1.875             0.234                2 %       23.6 +- 4.8 / 212.9
+       2      0.658 / 1.646             0.144                0 %       20.5 +- 5.7 / 251.4
+       3      0.577 / 1.612             0.175                0 %       34.1 +- 5.9 / 262.6
+       4      0.595 / 1.643             0.121                0 %       14.1 +- 4.3 / 188.4
+  worst systematic jump 0.36 px footprint -> re-calibrate: self_calibrate_from_store() fits the cameras on this run's tracers
 ```
 
 The command returns exit code 0 when the verdict is *consistent*, or when it cannot judge ("too few points"), and 1 for *marginal* and *inconsistent*, so a script can use it as a gate.
@@ -98,13 +98,16 @@ The command returns exit code 0 when the verdict is *consistent*, or when it can
 | **inconsistent** | above 0.30 px | the cameras clearly disagree | fix the calibration first. Do not trust tracks that change camera sets. |
 | **inconclusive** | not measurable | too few points, or the numbers are noise | use more frames, then check again |
 
-In the example the verdict is *marginal*: cameras 1 and 3 jump by 20 and 27 micrometres, which is 0.2 to 0.3 of a pixel, and
-the whiskers show that this is real.
+In the example the verdict is *inconsistent*, but only just: camera 3 jumps by 34 micrometres, 0.36 of a pixel, a little above
+the 0.30 line; cameras 1 and 2 jump by about 20. The whiskers (about 5 micrometres) show that these jumps are real. They are
+still far below the noise of one point (190 to 260 micrometres). The example's cameras were already fitted to these particles
+(together with the calibration dots), so the next step, self-calibration, has little left to gain here: the recipe
+[Tracks break when the set of cameras changes](../recipes/camera-set-changes.md) shows it trying.
 
 ## What you can do about it
 
 1. **Nothing, if the verdict is consistent or marginal and your tracks are long.** The jump is much smaller than the
-   noise of one point (210 to 250 micrometres here).
+   noise of one point (190 to 260 micrometres here).
 2. **Calibrate again with the plate** (best, if you can). See the [recipes](../recipes/index.md).
 3. **Self-calibration:** improve the cameras using the tracer particles themselves, with no plate. This works, but it can
    change the scale and shape of the volume a little, and no particle-only method can measure that change. Read

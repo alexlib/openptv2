@@ -11,12 +11,6 @@ import numpy as np
 
 if cython.compiled:
     from cython.cimports.libc.math import (
-        asin as c_asin,
-    )
-    from cython.cimports.libc.math import (
-        atan as c_atan,
-    )
-    from cython.cimports.libc.math import (
         cos as c_cos,
     )
     from cython.cimports.libc.math import (
@@ -24,18 +18,9 @@ if cython.compiled:
     )
     from cython.cimports.libc.math import (
         sqrt as c_sqrt,
-    )
-    from cython.cimports.libc.math import (
-        tan as c_tan,
     )
 else:
     from math import (
-        asin as c_asin,
-    )
-    from math import (
-        atan as c_atan,
-    )
-    from math import (
         cos as c_cos,
     )
     from math import (
@@ -44,20 +29,15 @@ else:
     from math import (
         sqrt as c_sqrt,
     )
-    from math import (
-        tan as c_tan,
-    )
-from .multimed import (
-    _multimed_nlay_core as _multimed_nlay_core,
-)
-
 if cython.compiled:
     from cython.cimports.openptv2.algorithms.multimed import (
         _mmlut_lookup_core,
+        _multimed_r_nlay_glassframe,
     )
 else:
     from .multimed import (
         _mmlut_lookup_core,
+        _multimed_r_nlay_glassframe,
     )
 
 _DUMMY_MMLUT_DATA = np.zeros(1, dtype=np.float64)
@@ -158,6 +138,9 @@ def _flat_image_coord_core(
     mmlut_nz: cython.int,
     mmlut_rw: cython.double,
     mmlut_data: cython.double[:],
+    mm_n2: cython.double[:],
+    mm_d: cython.double[:],
+    mm_nlay: cython.int,
 ) -> tuple:
     gx: cython.double = glass_vec_x
     gy: cython.double = glass_vec_y
@@ -219,7 +202,10 @@ def _flat_image_coord_core(
     pos_t_2: cython.double = dist_point_glas
 
     # === mmlut lookup ===
-    mmf: cython.double = 1.0
+    # mmf <= 0 means "no valid LUT entry" (lookup miss or invalid cell);
+    # the iterative multi-layer solve below then runs instead. A
+    # legitimate factor of exactly 1.0 is a LUT hit.
+    mmf: cython.double = -1.0
     if has_mmlut:
         mmf = _get_mmf_from_mmlut_core(
             pos_t_0,
@@ -233,20 +219,16 @@ def _flat_image_coord_core(
             mmlut_rw,
             mmlut_data,
         )
-        if mmf <= 0.0:
-            mmf = 1.0
 
-    X_t_val, Y_t_val = _multimed_nlay_core(
-        pos_t_0,
-        pos_t_2,
-        ext_t_z0,
-        mm_n1,
-        mm_n2_0,
-        mm_n3,
-        mm_d0,
-        mmf,
-    )
-    X_t: cython.double = X_t_val
+    if mmf > 0.0:
+        X_t: cython.double = pos_t_0 * mmf
+    else:
+        radial_shift: cython.double = _multimed_r_nlay_glassframe(
+            pos_t_0, pos_t_2, ext_t_z0, mm_n1, mm_n3, mm_n2, mm_d, mm_nlay
+        )
+        if radial_shift != radial_shift:
+            radial_shift = 1.0
+        X_t = pos_t_0 * radial_shift
 
     # === back_trans_point (inlined) ===
     inv_ngl: cython.double = inv_dog
@@ -300,8 +282,16 @@ def flat_image_coord(
     mm_n3: cython.double,
     mm_d0: cython.double,
     mmlut=None,
+    mm_n2=None,
+    mm_d=None,
+    mm_nlay: cython.int = 1,
 ) -> tuple:
-    """Project 3D position to undistorted metric image coordinates."""
+    """Project 3D position to undistorted metric image coordinates.
+
+    ``mm_n2``/``mm_d``/``mm_nlay`` carry the full layer stack for the
+    iterative fallback when no valid LUT entry exists; omitted, the
+    single-layer scalars above are used as a one-element stack.
+    """
     has_mmlut: cython.bint = False
     mmlut_origin_x: cython.double = 0.0
     mmlut_origin_y: cython.double = 0.0
@@ -345,6 +335,13 @@ def flat_image_coord(
         mmlut_nz,
         mmlut_rw,
         mmlut_data,
+        np.ascontiguousarray(mm_n2, dtype=np.float64)
+        if mm_n2 is not None
+        else np.array([mm_n2_0], dtype=np.float64),
+        np.ascontiguousarray(mm_d, dtype=np.float64)
+        if mm_d is not None
+        else np.array([mm_d0], dtype=np.float64),
+        int(mm_nlay) if mm_n2 is not None else 1,
     )
 
 
@@ -405,6 +402,9 @@ def img_coord(
             cal.added_par.scx,
             cal.added_par.she,
             mmlut=mmlut,
+            mm_n2=mm.n2[: int(mm.nlay)],
+            mm_d=mm.d[: int(mm.nlay)],
+            mm_nlay=int(mm.nlay),
         )
     return _img_coord_params(
         pos,
@@ -457,6 +457,9 @@ def _img_coord_params(
     scx: cython.double,
     she: cython.double,
     mmlut=None,
+    mm_n2=None,
+    mm_d=None,
+    mm_nlay: cython.int = 1,
 ) -> tuple:
     has_mmlut: cython.bint = False
     mmlut_origin_x: cython.double = 0.0
@@ -503,6 +506,13 @@ def _img_coord_params(
         mmlut_nz,
         mmlut_rw,
         mmlut_data,
+        np.ascontiguousarray(mm_n2, dtype=np.float64)
+        if mm_n2 is not None
+        else np.array([mm_n2_0], dtype=np.float64),
+        np.ascontiguousarray(mm_d, dtype=np.float64)
+        if mm_d is not None
+        else np.array([mm_d0], dtype=np.float64),
+        int(mm_nlay) if mm_n2 is not None else 1,
     )
     return _flat_to_dist_core(x, y, int_xh, int_yh, k1, k2, k3, p1, p2, scx, she)
 
@@ -538,6 +548,9 @@ def img_coord_typed(pos: cython.double[:], cal, mm):
         cal.added_par.scx,
         cal.added_par.she,
         mmlut=mmlut,
+        mm_n2=mm.n2[: int(mm.nlay)],
+        mm_d=mm.d[: int(mm.nlay)],
+        mm_nlay=int(mm.nlay),
     )
 
 
@@ -583,9 +596,13 @@ def _img_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> object:
     glass_vec_y: cython.double = cal.glass_par.vec_y
     glass_vec_z: cython.double = cal.glass_par.vec_z
     mm_n1: cython.double = mm.n1
-    mm_n2_0: cython.double = mm.n2[0]
     mm_n3: cython.double = mm.n3
     mm_d0: cython.double = mm.d[0]
+    mm_nlay: cython.int = int(mm.nlay)
+    mm_n2_arr = np.ascontiguousarray(mm.n2[:mm_nlay], dtype=np.float64)
+    mm_d_arr = np.ascontiguousarray(mm.d[:mm_nlay], dtype=np.float64)
+    mm_n2_mv: cython.double[:] = mm_n2_arr
+    mm_d_mv: cython.double[:] = mm_d_arr
     k1: cython.double = cal.added_par.k1
     k2: cython.double = cal.added_par.k2
     k3: cython.double = cal.added_par.k3
@@ -683,16 +700,6 @@ def _img_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> object:
     x_dist: cython.double
     y_dist: cython.double
 
-    it: cython.int
-    beta1: cython.double
-    sin_beta1: cython.double
-    beta2: cython.double
-    beta3: cython.double
-    rbeta: cython.double
-    rdiff: cython.double
-    arg: cython.double
-    r_val: cython.double
-    rq: cython.double
 
     for i in range(n):
         pos0 = positions[i, 0]
@@ -715,7 +722,7 @@ def _img_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> object:
         pos_t_2 = dist_point_glas
 
         # === mmlut lookup ===
-        mmf = 1.0
+        radial_shift = -1.0
         if has_mmlut:
             mmf = _get_mmf_from_mmlut_core(
                 pos_t_0,
@@ -729,54 +736,24 @@ def _img_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> object:
                 mmlut_rw,
                 mmlut_data,
             )
-            if mmf <= 0.0:
-                mmf = 1.0
-
-        # === multimedia nlay ===
-        radial_shift = 1.0
-        if mmf > 0.0 and mmf != 1.0:
-            radial_shift = mmf
-        else:
-            if mm_n1 == 1.0 and mm_n2_0 == 1.0 and mm_n3 == 1.0:
+            if mmf > 0.0:
+                radial_shift = mmf
+        if radial_shift < 0.0:
+            # No valid LUT entry: exact iterative solve (all layers). A
+            # legitimate LUT value of exactly 1.0 is a hit, not a miss.
+            all_one = mm_n1 == 1.0 and mm_n3 == 1.0
+            if all_one:
+                for kk in range(mm_nlay):
+                    if mm_n2_mv[kk] != 1.0:
+                        all_one = False
+                        break
+            if all_one:
                 radial_shift = 1.0
             else:
-                r_val = pos_t_0
-                rq = r_val
-
-                for it in range(40):
-                    beta1 = c_atan(rq / (ext_t_z0 - pos_t_2))
-                    sin_beta1 = c_sin(beta1)
-
-                    arg = sin_beta1 * mm_n1 / mm_n2_0
-                    if arg > 1.0:
-                        arg = 1.0
-                    elif arg < -1.0:
-                        arg = -1.0
-                    beta2 = c_asin(arg)
-
-                    arg = sin_beta1 * mm_n1 / mm_n3
-                    if arg > 1.0:
-                        arg = 1.0
-                    elif arg < -1.0:
-                        arg = -1.0
-                    beta3 = c_asin(arg)
-
-                    rbeta = (
-                        (ext_t_z0 - mm_d0) * c_tan(beta1)
-                        - pos_t_2 * c_tan(beta3)
-                        + mm_d0 * c_tan(beta2)
-                    )
-                    rdiff = r_val - rbeta
-                    rq += rdiff
-
-                    if abs(rdiff) < 0.001:
-                        break
-                else:
-                    rq = r_val
-
-                if r_val != 0.0:
-                    radial_shift = rq / r_val
-                else:
+                radial_shift = _multimed_r_nlay_glassframe(
+                    pos_t_0, pos_t_2, ext_t_z0, mm_n1, mm_n3, mm_n2_mv, mm_d_mv, mm_nlay
+                )
+                if radial_shift != radial_shift:
                     radial_shift = 1.0
 
         X_t = pos_t_0 * radial_shift
@@ -878,9 +855,13 @@ def _flat_image_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> obj
     glass_vec_y: cython.double = cal.glass_par.vec_y
     glass_vec_z: cython.double = cal.glass_par.vec_z
     mm_n1: cython.double = mm.n1
-    mm_n2_0: cython.double = mm.n2[0]
     mm_n3: cython.double = mm.n3
     mm_d0: cython.double = mm.d[0]
+    mm_nlay: cython.int = int(mm.nlay)
+    mm_n2_arr = np.ascontiguousarray(mm.n2[:mm_nlay], dtype=np.float64)
+    mm_d_arr = np.ascontiguousarray(mm.d[:mm_nlay], dtype=np.float64)
+    mm_n2_mv: cython.double[:] = mm_n2_arr
+    mm_d_mv: cython.double[:] = mm_d_arr
     mmlut = cal.mmlut if cal.mmlut.is_initialized else None
 
     has_mmlut: cython.bint = False
@@ -955,16 +936,6 @@ def _flat_image_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> obj
     dz: cython.double
     deno: cython.double
 
-    it: cython.int
-    beta1: cython.double
-    sin_beta1: cython.double
-    beta2: cython.double
-    beta3: cython.double
-    rbeta: cython.double
-    rdiff: cython.double
-    arg: cython.double
-    r_val: cython.double
-    rq: cython.double
 
     for i in range(n):
         pos0 = positions[i, 0]
@@ -987,7 +958,7 @@ def _flat_image_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> obj
         pos_t_2 = dist_point_glas
 
         # === mmlut lookup ===
-        mmf = 1.0
+        radial_shift = -1.0
         if has_mmlut:
             mmf = _get_mmf_from_mmlut_core(
                 pos_t_0,
@@ -1001,54 +972,24 @@ def _flat_image_coord_batch_impl(positions: cython.double[:, :], cal, mm) -> obj
                 mmlut_rw,
                 mmlut_data,
             )
-            if mmf <= 0.0:
-                mmf = 1.0
-
-        # === multimedia nlay ===
-        radial_shift = 1.0
-        if mmf > 0.0 and mmf != 1.0:
-            radial_shift = mmf
-        else:
-            if mm_n1 == 1.0 and mm_n2_0 == 1.0 and mm_n3 == 1.0:
+            if mmf > 0.0:
+                radial_shift = mmf
+        if radial_shift < 0.0:
+            # No valid LUT entry: exact iterative solve (all layers). A
+            # legitimate LUT value of exactly 1.0 is a hit, not a miss.
+            all_one = mm_n1 == 1.0 and mm_n3 == 1.0
+            if all_one:
+                for kk in range(mm_nlay):
+                    if mm_n2_mv[kk] != 1.0:
+                        all_one = False
+                        break
+            if all_one:
                 radial_shift = 1.0
             else:
-                r_val = pos_t_0
-                rq = r_val
-
-                for it in range(40):
-                    beta1 = c_atan(rq / (ext_t_z0 - pos_t_2))
-                    sin_beta1 = c_sin(beta1)
-
-                    arg = sin_beta1 * mm_n1 / mm_n2_0
-                    if arg > 1.0:
-                        arg = 1.0
-                    elif arg < -1.0:
-                        arg = -1.0
-                    beta2 = c_asin(arg)
-
-                    arg = sin_beta1 * mm_n1 / mm_n3
-                    if arg > 1.0:
-                        arg = 1.0
-                    elif arg < -1.0:
-                        arg = -1.0
-                    beta3 = c_asin(arg)
-
-                    rbeta = (
-                        (ext_t_z0 - mm_d0) * c_tan(beta1)
-                        - pos_t_2 * c_tan(beta3)
-                        + mm_d0 * c_tan(beta2)
-                    )
-                    rdiff = r_val - rbeta
-                    rq += rdiff
-
-                    if abs(rdiff) < 0.001:
-                        break
-                else:
-                    rq = r_val
-
-                if r_val != 0.0:
-                    radial_shift = rq / r_val
-                else:
+                radial_shift = _multimed_r_nlay_glassframe(
+                    pos_t_0, pos_t_2, ext_t_z0, mm_n1, mm_n3, mm_n2_mv, mm_d_mv, mm_nlay
+                )
+                if radial_shift != radial_shift:
                     radial_shift = 1.0
 
         X_t = pos_t_0 * radial_shift

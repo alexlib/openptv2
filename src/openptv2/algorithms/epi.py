@@ -183,6 +183,9 @@ def epi_mm(xl: cython.double, yl: cython.double, cal1, cal2, mmp, vpar):
         n2_0,
         n3,
         d0,
+        mm_n2=mmp.n2[: int(mmp.nlay)],
+        mm_d=mmp.d[: int(mmp.nlay)],
+        mm_nlay=int(mmp.nlay),
     )
 
     X_at_Zmax = move_along_ray(Zmax, pos, v)
@@ -200,6 +203,9 @@ def epi_mm(xl: cython.double, yl: cython.double, cal1, cal2, mmp, vpar):
         n2_0,
         n3,
         d0,
+        mm_n2=mmp.n2[: int(mmp.nlay)],
+        mm_d=mmp.d[: int(mmp.nlay)],
+        mm_nlay=int(mmp.nlay),
     )
 
     return xmin, ymin, xmax, ymax

@@ -372,6 +372,9 @@ def test_flat_image_coord_core_zero_glass_denom_zero():
         0,
         0.0,
         np.zeros(1, dtype=np.float64),
+        np.array([1.0], dtype=np.float64),
+        np.array([0.0], dtype=np.float64),
+        1,
     )
     assert x == 0.0 and y == 0.0
 
@@ -407,6 +410,9 @@ def test_flat_image_coord_core_zero_glass_normal():
         0,
         0.0,
         np.zeros(1, dtype=np.float64),
+        np.array([1.0], dtype=np.float64),
+        np.array([0.0], dtype=np.float64),
+        1,
     )
     assert abs(x - 10.0 / 6.0) < EPS
     assert abs(y - 5.0 / 6.0) < EPS
@@ -441,6 +447,9 @@ def test_flat_image_coord_core_with_glass_air():
         0,
         0.0,
         dummy_data,
+        np.array([1.0], dtype=np.float64),
+        np.array([0.0], dtype=np.float64),
+        1,
     )
     assert abs(x - 10.0 / 6.0) < EPS
     assert abs(y - 5.0 / 6.0) < EPS
@@ -476,6 +485,9 @@ def test_flat_image_coord_core_with_glass_mmlut():
         nz,
         1.0,
         lut_data,
+        np.array([1.0], dtype=np.float64),
+        np.array([0.0], dtype=np.float64),
+        1,
     )
     # Result differs slightly from air case; just check it returns floats
     assert isinstance(x, float)
@@ -512,6 +524,9 @@ def test_flat_image_coord_core_mmlut_zero_mmf():
         nz,
         1.0,
         lut_data,
+        np.array([1.0], dtype=np.float64),
+        np.array([0.0], dtype=np.float64),
+        1,
     )
     assert abs(x - 10.0 / 6.0) < EPS
     assert abs(y - 5.0 / 6.0) < EPS
@@ -547,6 +562,9 @@ def test_flat_image_coord_core_n_ve_zero():
         0,
         0.0,
         dummy_data,
+        np.array([1.0], dtype=np.float64),
+        np.array([0.0], dtype=np.float64),
+        1,
     )
     assert abs(x) < EPS
     assert abs(y) < EPS
