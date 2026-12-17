@@ -1141,9 +1141,12 @@ class CalibrationGUI(HasTraits):
                 f"Calibration parameters for camera {i_cam} contain NaNs. Aborting write operation."
             )
 
+        # cal_ori.img_ori: the file processing reads too (pipeline.calibration.calibration_files)
+        from openptv2.pipeline.calibration import _addpar_for
+
         ori = self.get_parameter("cal_ori")["img_ori"][i_cam]
         if addpar_flag:
-            addpar = ori.replace("ori", "addpar")
+            addpar = _addpar_for(ori)
         else:
             addpar = "tmp.addpar"
 

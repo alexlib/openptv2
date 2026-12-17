@@ -20,10 +20,10 @@ Every field of the parameter dialogs, with the text the GUI shows when the mouse
 | Name of 2. image | `ptv.img_name` | Image of camera 2 shown after Start, used to check detection. |
 | Name of 3. image | `ptv.img_name` | Image of camera 3 shown after Start, used to check detection. |
 | Name of 4. image | `ptv.img_name` | Image of camera 4 shown after Start, used to check detection. |
-| Calibration data for 1. image | `ptv.img_cal` | Calibration of camera 1: the base name of its .ori and .addpar files. |
-| Calibration data for 2. image | `ptv.img_cal` | Calibration of camera 2: the base name of its .ori and .addpar files. |
-| Calibration data for 3. image | `ptv.img_cal` | Calibration of camera 3: the base name of its .ori and .addpar files. |
-| Calibration data for 4. image | `ptv.img_cal` | Calibration of camera 4: the base name of its .ori and .addpar files. |
+| Calibration data for 1. image | `ptv.img_cal` | Calibration of camera 1 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
+| Calibration data for 2. image | `ptv.img_cal` | Calibration of camera 2 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
+| Calibration data for 3. image | `ptv.img_cal` | Calibration of camera 3 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
+| Calibration data for 4. image | `ptv.img_cal` | Calibration of camera 4 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ). |
 
 ### Refractive Indices
 
@@ -339,7 +339,7 @@ Opened from the calibration window (*Edit calibration parameters*) or by right-c
 | Calibration picture camera 2 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 2. |
 | Calibration picture camera 3 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 3. |
 | Calibration picture camera 4 | `cal_ori.img_cal_name` | Image of the calibration target seen by camera 4. |
-| Orientation data picture camera 1 | `cal_ori.img_ori` | The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy. |
+| Orientation data picture camera 1 | `cal_ori.img_ori` | The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy. Processing reads this file. |
 | Orientation data picture camera 2 | `cal_ori.img_ori` | The calibration result of camera 2 (.ori, with its .addpar). |
 | Orientation data picture camera 3 | `cal_ori.img_ori` | The calibration result of camera 3 (.ori, with its .addpar). |
 | Orientation data picture camera 4 | `cal_ori.img_ori` | The calibration result of camera 4 (.ori, with its .addpar). |
