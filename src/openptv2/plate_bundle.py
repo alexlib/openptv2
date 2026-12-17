@@ -42,6 +42,8 @@ from typing import Any
 
 import numpy as np
 
+from openptv2.bundle import observation_sparsity, run_bundle
+
 #: openptv interior parameters, in the column order of an ``intrinsics`` array:
 #: ``cc``/``xh``/``yh`` (mm) from ``.ori``, ``k1..p2`` from ``.addpar``.
 INTRINSICS = ("cc", "xh", "yh", "k1", "k2", "k3", "p1", "p2")
@@ -277,34 +279,26 @@ def _jac_sparsity(
     n_vertical_rows: int,
 ) -> Any:  # scipy.sparse.coo_matrix
     """Which parameters each residual depends on: its camera, its frame."""
-    from scipy.sparse import coo_matrix
-
-    cam, frame = obs.cam[sel], obs.frame[sel]
-    n, nb = len(cam), 6 * (ncam + nframe)
-    blocks = [
-        cam[:, None] * 3 + np.arange(3),
-        3 * ncam + cam[:, None] * 3 + np.arange(3),
+    nb = 6 * (ncam + nframe)
+    cam_cols = [
+        list(range(3 * c, 3 * c + 3))
+        + list(range(3 * ncam + 3 * c, 3 * ncam + 3 * c + 3))
+        + list(range(nb + c * nfree, nb + c * nfree + nfree))
+        for c in range(ncam)
     ]
-    if nfree:
-        blocks.append(nb + cam[:, None] * nfree + np.arange(nfree))
-    cols = np.concatenate(blocks, 1)
-    rows = np.repeat(np.arange(n), cols.shape[1])
-    cols = cols.ravel()
-    has = frame >= 0
-    fcols = (6 * ncam + 6 * frame[has])[:, None] + np.arange(6)
-    rows = np.concatenate([rows, np.repeat(np.flatnonzero(has), 6)])
-    cols = np.concatenate([cols, fcols.ravel()])
-    rows = np.concatenate([2 * rows, 2 * rows + 1])
-    cols = np.concatenate([cols, cols])
+    extra_rows: list[list[int]] = []
     if n_vertical_rows:
-        j = np.arange(nframe)
-        vr = 2 * n + np.repeat(np.stack([2 * j, 2 * j + 1], 1).ravel(), 3)
-        vc = np.repeat(6 * ncam + 6 * j, 2)[:, None] + np.arange(3)
-        rows = np.concatenate([rows, vr])
-        cols = np.concatenate([cols, vc.ravel()])
-    return coo_matrix(
-        (np.ones(len(rows), int), (rows, cols)),
-        shape=(2 * n + n_vertical_rows, nb + ncam * nfree),
+        for f in range(nframe):
+            plate_rvec_cols = [6 * ncam + 6 * f, 6 * ncam + 6 * f + 1, 6 * ncam + 6 * f + 2]
+            extra_rows.extend([plate_rvec_cols, plate_rvec_cols])
+    return observation_sparsity(
+        obs.cam[sel],
+        obs.frame[sel],
+        cam_cols,
+        pt_offset=6 * ncam,
+        pt_width=6,
+        extra_rows=extra_rows,
+        n_params=nb + ncam * nfree,
     )
 
 
@@ -348,8 +342,6 @@ def bundle_plate_poses(
     ``free_intrinsics`` are fitted per camera.  The result then carries the
     fitted ``intrinsics``.
     """
-    from scipy.optimize import least_squares
-
     ncam = len(cam_rvec0)
     nframe = len(plate_rvec0)
     K = np.asarray(K, float)
@@ -406,17 +398,12 @@ def bundle_plate_poses(
                 [(proj(p) - obs.pix)[sel].ravel(), vertical_residual(p)]
             )
 
-        extra: dict = {}
-        if sensor is not None:
-            nv = 2 * nframe if (nframe and vertical_px > 0.0) else 0
-            extra = dict(
-                jac_sparsity=_jac_sparsity(obs, sel, ncam, nframe, len(free_idx), nv),
-                x_scale="jac",
-            )
-        x = least_squares(
+        nv = 2 * nframe if (nframe and vertical_px > 0.0) else 0
+        extra: dict = {"x_scale": "jac"} if sensor is not None else {}
+        x = run_bundle(
             fun,
             x,
-            method="trf",
+            _jac_sparsity(obs, sel, ncam, nframe, len(free_idx), nv),
             loss="soft_l1",
             f_scale=1.0,
             xtol=1e-12,

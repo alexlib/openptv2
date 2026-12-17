@@ -3,6 +3,12 @@
 This guide walks you through calibrating cameras for an OpenPTV dataset using
 the `calib.py` command-line tool bundled in this repository.
 
+New to calibration? Start with the interactive notebook
+`notebooks/calibration_explained.py` (`uv run --extra viz marimo edit
+notebooks/calibration_explained.py`): it builds a synthetic camera, generates
+perfect dots, then recovers the calibration from a rough guess — including why
+lens distortion and focal length can masquerade as each other.
+
 ## Prerequisites
 
 - openptv2 installed in its `uv` environment (`uv sync --extra dev`)

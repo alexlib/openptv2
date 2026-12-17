@@ -34,12 +34,6 @@ theme:
 
 plugins:
   - search
-  - redirects:
-      redirect_maps:
-        # Pages that were named after one dataset were renamed; the old addresses still work.
-        illmenau-pipeline.md: dual-rig-processing-chain.md
-        illmenau-4cam-calibration.md: plate-calibration-worked-example.md
-        plans/2026-08-30-illmenau-dots-plate-pipeline.md: plans/2026-08-30-plate-rig-dots-plate-pipeline.md
 
 extra_css:
   - stylesheets/extra.css
@@ -82,11 +76,16 @@ nav:
     - What to do in your situation: recipes/index.md
     - Tracks break when the set of cameras changes: recipes/camera-set-changes.md
     - Cameras on both sides of a water cell: recipes/water-cell-two-sides.md
+    - Walls, wires, reflections detected as particles: recipes/background.md
     - Dense seeding, merged blobs: recipes/dense-seeding.md
     - Noisy velocities, jumps in the tracks (costs time): recipes/accuracy-spatial-consensus.md
     - Many runs with one calibration, and servers: recipes/many-runs-and-servers.md
     - One rig, a target with known 3D points: recipes/calibration-known-target.md
     - Dumbbell, fix or check the scale: recipes/dumbbell.md
+    - OpenPTV2 for MyPTV users: recipes/openptv2-for-myptv-users.md
+    - OpenPTV2 for proPTV users: recipes/openptv2-for-proptv-users.md
+    - OpenPTV2 for pyOpenLPT users: recipes/openptv2-for-pyopenlpt-users.md
+    - OpenPTV2 for pycalib users: recipes/openptv2-for-pycalib-users.md
   - Installation & Setup: installation.md
   - First Steps: first_steps.md
   - Tutorials:

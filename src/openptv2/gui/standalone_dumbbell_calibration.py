@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import Sequence
 
 import numpy as np
-from scipy.optimize import least_squares
 
+from openptv2.bundle import run_bundle
 from openptv2.config.parameter_models import default
 from openptv2.gui import ptv
 from openptv2.gui.parameter_manager import ParameterManager
@@ -360,13 +360,13 @@ def run_dumbbell_calibration(
 
     for idx in range(max_rounds):
         xtol, ftol, gtol = tol_steps[min(idx, len(tol_steps) - 1)]
-        res = least_squares(
+        res = run_bundle(
             residuals,
             best_x,
+            jac_sparsity,
             xtol=xtol,
             ftol=ftol,
             gtol=gtol,
-            jac_sparsity=jac_sparsity,
             x_scale="jac",
             max_nfev=nfev_per_round,
             loss=loss,

@@ -8,7 +8,7 @@ decided, so that the question "what happened to branch X?" has an answer.
 
 ## 1. Already in main (nothing to do)
 
-`chore/adopt-agent-tests`, `chore/commit-uv-lock`, `feat/illmenau-bubble-detection`, `feat/ilp-temporal-smoothing`,
+`chore/adopt-agent-tests`, `chore/commit-uv-lock`, a bubble-detection branch (since deleted), `feat/ilp-temporal-smoothing`,
 `feat/ilp-temporal-smoothing-impl`, `feat/selfcal-scale-anchor`, `feat/tracker-improvements`, `feat/unified-tracker`,
 `feat/zarr-only-remove-legacy`, `feature/optimize-two-phase-bidirectional`, `feature/tree-forest-tracking`,
 `fix/brown-affine-scx-x-only`, `fix/correspondence-candidate-buffer`, `plan/what-we-missed`, `review/point-position-methods`,

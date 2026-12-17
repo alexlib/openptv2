@@ -60,6 +60,7 @@ RETIRED_TRACKING_PLUGINS = frozenset({
 BUILTIN_DETECTION_PLUGINS = {
     "default": "openptv2.plugins.default_detection",
     "bubble": "openptv2.plugins.bubble_detection",
+    "soap_bubble": "openptv2.plugins.soap_bubble_detection",
     "contour": "openptv2.plugins.contour_detection",
     "rembg": "openptv2.plugins.rembg_detection",
     "rembg_contour": "openptv2.plugins.rembg_contour_detection",

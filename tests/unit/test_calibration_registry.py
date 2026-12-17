@@ -48,6 +48,20 @@ def test_list_sources_matches_registry_keys():
     assert list_sources() == sorted(CALIBRATION_SOURCE_REGISTRY)
 
 
+def test_package_model_sources_registered():
+    for name in ("proptv_soloff", "myptv_tsai", "myptv_extended_zolof", "pyopenlpt"):
+        info = get_source_info(name)
+        assert info.name == name
+        assert info.requires  # non-empty: real documentation, not a stub
+        # Door-C sources carry no seed pose of their own; the resampled
+        # points are DLT-seeded by the caller.
+        assert info.produces_seed is False
+    # pycalib files carry R/t, so most convert algebraically to a seed.
+    info = get_source_info("pycalib")
+    assert info.requires
+    assert info.produces_seed is True
+
+
 def test_get_source_info_unknown_name_raises():
     with pytest.raises(KeyError, match="Unknown calibration source"):
         get_source_info("does_not_exist")

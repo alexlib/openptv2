@@ -5,7 +5,7 @@
 The docs today are written by the people who built the code, for people who already understand it. Pages mix three things in
 one text: what a step means, how to run it, and what we found out while building it. A new user cannot tell where to start,
 cannot run the steps (most examples need data that is not in the repository), and cannot tell whether the result is right.
-Some pages are named after one dataset (`illmenau-4cam-calibration.md`), so a user with a different rig does not look there.
+Some pages are named after one dataset (the page now called `plate-calibration-worked-example.md`), so a user with a different rig does not look there.
 
 ## What we build
 
@@ -41,7 +41,7 @@ of repeating them. Names describe the situation.
 
 | Recipe | Replaces / uses |
 |---|---|
-| Two rigs of four cameras each, calibrated with a hand-held plate (OpenCV-style free pose) | `illmenau-4cam-calibration.md`, `illmenau-pipeline.md`, `plate-calibration-howto.md` |
+| Two rigs of four cameras each, calibrated with a hand-held plate (OpenCV-style free pose) | `plate-calibration-worked-example.md`, `dual-rig-processing-chain.md`, `plate-calibration-howto.md` (the first two were then named after the dataset) |
 | One rig, a plate or target held at known positions (the classic multi-plane calibration) | `tutorials/calibration.md` |
 | Cameras on opposite sides of a water cell (cavity) | cavity pages, `test-cavity` notes, synthetic cavity study |
 | I already have a calibration: is it good enough? | calibration consistency, RMS vs RCM |
@@ -80,7 +80,7 @@ research", each starting with a 5-line summary and a link to the basic page it e
 2. **Part A pages 0-3** (install, data, cameras): the foundation, including the ray-tracing notebook linked from page 3.
 3. **Part A pages 4-7** (detect, match, track, check) with figures made from the bundled data.
 4. **Part A pages 8-9** (calibration check, use results).
-5. **Recipe 1** (two 4-camera rigs with plates), rewritten from the Illmenau material, plus renaming scripts with the old names kept as aliases.
+5. **Recipe 1** (two 4-camera rigs with plates), rewritten from the two-rig setup material, plus renaming scripts with the old names kept as aliases.
 6. **Recipes 2-8**, one at a time, each from the existing material.
 7. **Part C**: summaries added to the long pages, nav moved.
 8. Cold-read pass over everything; fix; publish.
@@ -92,6 +92,6 @@ research", each starting with a 5-line summary and a link to the basic page it e
    reader see an error against the truth?
 2. **GUI or command line first?** The current docs lead with the GUI. Proposal: each step shows the command line and the GUI
    route side by side, command line first (it is the one we can test in CI).
-3. **Renames:** scripts and the environment variable carry the dataset name (`calibrate_illmenau_4cam.py`,
-   `ILLMENAU_NO_HINT`). Proposal: new neutral names, old names kept for one release as aliases (same policy as retired code).
+3. **Renames:** scripts and the environment variable carry the dataset name (`calibrate_<dataset>_4cam.py`,
+   `<DATASET>_NO_HINT`). Proposal: new neutral names, old names kept for one release as aliases (same policy as retired code).
 4. **Language of the recipe title:** "Two rigs of four cameras, calibrated with plates" is the working title; say if you prefer another.

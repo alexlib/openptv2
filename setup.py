@@ -61,6 +61,7 @@ ALGORITHMS_MODULES = [
     "track_kernels_corr",  # forward/backward tracking loops + CAS
     "track_kernels_batch",  # batch processing + detection
     "consensus_kernels",  # spatial consensus: neighbourhood median and spread
+    "background_kernels",  # median background: per-pixel rank of a frame stack, clipped subtraction
 ]
 
 
