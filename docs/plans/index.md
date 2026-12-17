@@ -4,6 +4,7 @@ These pages are kept out of the navigation on purpose: they are dated, often sup
 
 ## Plans (dated ones newest first, then undated)
 
+* [The next development line: Shake-the-Box, image correlation, rig checks](2026-12-17-next-development-line.md) — `plans/2026-12-17-next-development-line.md`
 * [Track-guided improvements (STB-lite): what to build now, what to build later (plan)](2026-12-11-stb-lite-plan.md) — `plans/2026-12-11-stb-lite-plan.md`
 * [What Shake-The-Box taught us, checked on nine cases (2026-12-11)](2026-12-11-stb-insights.md) — `plans/2026-12-11-stb-insights.md`
 * [Plan: better rigs and better calibration (draft)](2026-12-11-rig-design-and-calibration.md) — `plans/2026-12-11-rig-design-and-calibration.md`
