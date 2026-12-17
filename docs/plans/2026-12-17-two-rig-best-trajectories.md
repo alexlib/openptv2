@@ -54,5 +54,12 @@ passes); a speed-up belongs in postptv (Savitzky–Golay for the inner passes, s
 3. Rebuild the whole recording (`run_selfcal8_c12*.zarr`, `merged_selfcal8_c12*.zarr`) (tracking only: the matched points do not change), clean, merge; report against
    the current merged dataset with the two checks above.
 4. Safer stitch test (cubic through both pieces) in postptv/flowtracks, where joining lives.
-5. One 8-camera run (stage 2, step 4 of the user's workflow): more points where only two cameras of each rig see a
-   bubble, one position per bubble instead of two merged copies.
+5. One position per bubble from both rigs (stage 2, step 4 of the user's workflow). openptv2's matching handles
+   2–4 cameras only (sets of four and three only when there are four cameras), so a true 8-camera run is new
+   code. The cheap route, fusion (`bench/fuse_rigs.py`): pair the two rigs' matched copies of a bubble (mutual
+   nearest < 6 mm) and triangulate once with all their rays. Frames 2101–2300: 59 % of rig 1–4's track points
+   have a rig 5–8 copy, 80 % of them get 8 rays; on stretches fused three frames in a row the second difference
+   drops 16 % at the median and 28–30 % at the 90th/99th percentile (fewer badly placed points). Where a track
+   enters or leaves the overlap, the position steps between one rig's copy and the fused point (1–2 mm, the bend
+   left between the rigs), which adds kinks: the fused product needs a smooth hand-over (or the bend removed)
+   before it is better everywhere.
