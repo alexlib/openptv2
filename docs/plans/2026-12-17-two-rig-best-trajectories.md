@@ -96,3 +96,16 @@ frames (a wrong join across a gap shows up at the longer steps):
 | same, gaps ≤ 3 frames | 78 | 0 | 5.9 | 476k | 5 / 34 / 74 |
 
 Chosen: fit 5 mm + unique + jump removal 10 mm (gaps as before), for the whole recording.
+
+## Final whole-recording result (confirm 12 + both + despike 6 + safe joining)
+
+| merged | before | confirm 12 + both + despike | + safe joining (final) |
+|---|---|---|---|
+| jumps > 10 mm | 4082 | 1084 | 0 |
+| second difference p99 / p99.9 [mm] | 5.7 / 13.6 | 5.0 / 8.8 | 4.8 / 7.4 |
+| points on jump-free tracks of 50+ frames | 1.54 M | 1.73 M | 1.82 M |
+| trajectories of 50+ frames | 9420 | 9366 | 9687 |
+| median length (10+) | 107 | 115 | 98 |
+| switches (rig 1–4 vs rig 5–8), lag 1 / 4 / 12 | – | 11 / 340 / 1037 | 2 / 181 / 597 |
+
+Viewer: `bench/trajectory_web_viewer.py STORE OUT --cylinder 3575 3580` (one HTML file with the data inside).

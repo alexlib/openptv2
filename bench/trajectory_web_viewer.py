@@ -83,6 +83,7 @@ def main() -> None:
     ap.add_argument("--fps", type=float, default=10.0, help="recording frame rate [Hz]")
     ap.add_argument("--up", default="y", choices=["x", "y", "z"])
     ap.add_argument("--name", default="trajectories_3d")
+    ap.add_argument("--b64", action="store_true", help="data beside index.html as base64 text (tracks.txt)")
     ap.add_argument("--cylinder", type=float, nargs=2, metavar=("R", "H"), help="draw a cylindrical chamber [mm]")
     ap.add_argument("--cylinder-axis", default="y", choices=["x", "y", "z"])
     ap.add_argument("--cylinder-center", type=float, nargs=3, default=[0.0, 0.0, 0.0], metavar=("X", "Y", "Z"))
@@ -102,9 +103,14 @@ def main() -> None:
     page = TEMPLATE.read_text()
     page = page.replace("__TITLE__", args.title).replace("/*__META__*/null", json.dumps(meta))
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "tracks.dat").write_bytes(data)
-    (args.out / "index.html").write_text(page.replace("/*__DATA__*/null", "null"))
     b64 = json.dumps(base64.b64encode(data).decode())
+    web = page
+    if args.b64:
+        (args.out / "tracks.txt").write_text(json.loads(b64))
+        web = page.replace(json.dumps(meta), json.dumps({**meta, "data_url": "tracks.txt"}))
+    else:
+        (args.out / "tracks.dat").write_bytes(data)
+    (args.out / "index.html").write_text(web.replace("/*__DATA__*/null", "null"))
     whole = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
              '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
              '<style>html,body{margin:0}</style>\n</head>\n<body>\n'
