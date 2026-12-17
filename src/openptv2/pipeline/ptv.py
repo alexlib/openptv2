@@ -991,7 +991,7 @@ def _read_frame_from_native_zarr(pm, ptv_params, apply_negative, num_cams, frame
             order = ptv_params.get("splitter_order") or list(DEFAULT_SPLITTER_ORDER)
             return [view.copy() for view in image_split(img, order=order)[:num_cams]]
         if raw_arr.ndim == 4:  # (N, cams, h, w)
-            return [np.asarray(raw_arr[frame_idx, c]) for c in range(num_cams)]
+            return [np.ascontiguousarray(img[c]) for c in range(num_cams)]
         return None
     except Exception as e:
         if os.environ.get("OPENPTV_STORAGE") == "zarr_only":
