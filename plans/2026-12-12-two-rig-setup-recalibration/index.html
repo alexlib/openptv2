@@ -3715,7 +3715,7 @@
 
 
 <h1 id="two-rig-setup-why-the-cameras-disagree-on-bubbles-and-how-to-recalibrate-plan-for-approval">Two-rig setup: why the cameras disagree on bubbles, and how to recalibrate (plan, for approval)<a class="headerlink" href="#two-rig-setup-why-the-cameras-disagree-on-bubbles-and-how-to-recalibrate-plan-for-approval" title="Permanent link">&para;</a></h1>
-<p>Status: plan, nothing built. Context: the setup's own notes on how the plate calibration was
+<p>Status: Phase 0 done (§3a); Phase 1 waits for a go. Context: the setup's own notes on how the plate calibration was
 made, the <a href="../2026-12-11-background-creator/">median background</a>, and the
 <a href="../2026-12-12-soap-bubble-detector/">soap-bubble detector plan</a>.</p>
 <h2 id="1-the-state">1. The state<a class="headerlink" href="#1-the-state" title="Permanent link">&para;</a></h2>
@@ -3769,6 +3769,53 @@ distortion (the <code>openptv-multiplane-calibrate</code> skill). First fix the 
 plate positions at every depth count.</p>
 <p><strong>Phase 3: narrow the matching zone.</strong> Set <code>eps0</code> from the new agreement, about 3× its p90, then measure matches,
 speed and long tracks against today.</p>
+<h2 id="3a-phase-0-result-2026-12-12-the-disagreement-is-mostly-calibration">3a. Phase 0 result (2026-12-12): the disagreement is mostly calibration<a class="headerlink" href="#3a-phase-0-result-2026-12-12-the-disagreement-is-mostly-calibration" title="Permanent link">&para;</a></h2>
+<p><code>bench/bubble_residuals.py</code> on the 200-frame runs (1901–2100, background on, relaxed limits, standard detector). For
+every point matched in all four cameras, each camera's residual is the point's projection minus its blob. A smooth
+field (a polynomial of degree 3 in the 3D position, fitted per camera on the even frames) is tested on the odd frames.</p>
+<p>Points on tracks of 10+ frames (real bubbles):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>residual p50 / p90 (px)</th>
+<th>share a smooth field explains</th>
+<th>left after the field, p50 / p90 (px)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rig 1–4, cameras 1–4</td>
+<td>0.84–1.02 / 2.7–3.1</td>
+<td>79–83 %</td>
+<td>0.19–0.20 / 0.68–0.71</td>
+</tr>
+<tr>
+<td>rig 5–8, cameras 5–8</td>
+<td>0.66–1.22 / 1.9–2.9</td>
+<td>55–73 %</td>
+<td>0.19–0.23 / 0.71–0.83</td>
+</tr>
+</tbody>
+</table>
+<p>All matched points (short tracks included): p50 1.0–1.7 px, p90 4.1–6.5 px, and a smooth field explains only 6–29 %.
+The large misses are wrong matches, which rarely last 10 frames.</p>
+<ul>
+<li><strong>Calibration: yes.</strong> On real bubbles, a smooth field explains most of the disagreement; what is left (0.2 px
+  median) is what the detector can give. On rig 1–4, cameras 3 and 4, the residual grows with distance from the camera
+  (1.1 → 2.3 and 1.1 → 1.9 px on all points). Each camera also has a constant offset of 0.2–0.9 px.</li>
+<li><strong>Glints: no.</strong> One pixel is 2–3.5 mm in this volume, more than a soap bubble's diameter, so a bubble's
+  reflections fall in one pixel. Blobs with a neighbour within 5 px miss no more than lone blobs (rig 1–4: 0.73–1.04
+  against 0.89–1.15 px). The close blob pairs are something else (<a href="../2026-12-12-soap-bubble-detector/">bubble plan</a>
+  §2a).</li>
+<li><strong>So the way bubbles are detected does not change the calibration to fit.</strong> The camera geometry is the same for every
+  detector. A detector only changes which image point each camera reports. Here that is the spot centre for any of the
+  detectors tried, so self-calibration on the standard detector's bubbles measures the camera geometry, not the
+  detector.</li>
+</ul>
+<p>Next (needs a go): Phase 1, self-calibration on long bubble tracks. The result is written to a new folder in the
+setup's working folder (beside <code>cal/</code>), never over <code>cal/</code>, and the YAML is switched only once accepted. Target:
+the left-over 0.2 px median, i.e. the smooth field removed.</p>
 <h2 id="4-success-criteria">4. Success criteria<a class="headerlink" href="#4-success-criteria" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>The plate:</strong> epipolar error stays at most 0.3 px median on the reference frame, and the triangulated pitch stays
@@ -3778,14 +3825,12 @@ speed and long tracks against today.</p>
 <li><strong>Matching:</strong> with the narrower zone, candidates per particle drop below 5 on rig 5–8, with no fewer moving points
   on long tracks than the 1,768 / 1,533 per frame measured over 1901–2100 with the relaxed limits.</li>
 </ul>
-<h2 id="5-decisions-for-the-user">5. Decisions for the user<a class="headerlink" href="#5-decisions-for-the-user" title="Permanent link">&para;</a></h2>
-<ol>
-<li>Phase 0 first (diagnosis), then decide on Phase 1 and 2?</li>
-<li>May the self-calibration rewrite the <code>.ori</code> / <code>.addpar</code> files in the two rigs' <code>cal</code> folders?
-   Recommended: write to a new folder (<code>cal_selfcal/</code>) and switch the YAML only once accepted.</li>
-<li>Do the bubble Phase 0 before this one? It decides what a bubble's position means, and therefore what the
-   residuals measure. Recommended: yes.</li>
-</ol>
+<h2 id="5-decisions">5. Decisions<a class="headerlink" href="#5-decisions" title="Permanent link">&para;</a></h2>
+<p>Taken (2026-12-12):
+- Phase 0 first: done, §3a.
+- The bubble Phase 0 before this one: done (<a href="../2026-12-12-soap-bubble-detector/">bubble plan</a> §2a).
+- New calibration files go to the setup's working folder, beside <code>cal/</code>, never over it.</p>
+<p>Open: Phase 1 (self-calibration on long bubble tracks) now?</p>
 
 
 

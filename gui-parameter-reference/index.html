@@ -1947,6 +1947,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#soap-bubbles-standard-detection-split-spots-joined" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Soap bubbles: standard detection, split spots joined
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#contour-mask-keep-only-the-largest-smooth-region" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4187,22 +4198,22 @@
 <tr>
 <td>Calibration data for 1. image</td>
 <td><code>ptv.img_cal</code></td>
-<td>Calibration of camera 1: the base name of its .ori and .addpar files.</td>
+<td>Calibration of camera 1 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ).</td>
 </tr>
 <tr>
 <td>Calibration data for 2. image</td>
 <td><code>ptv.img_cal</code></td>
-<td>Calibration of camera 2: the base name of its .ori and .addpar files.</td>
+<td>Calibration of camera 2 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ).</td>
 </tr>
 <tr>
 <td>Calibration data for 3. image</td>
 <td><code>ptv.img_cal</code></td>
-<td>Calibration of camera 3: the base name of its .ori and .addpar files.</td>
+<td>Calibration of camera 3 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ).</td>
 </tr>
 <tr>
 <td>Calibration data for 4. image</td>
 <td><code>ptv.img_cal</code></td>
-<td>Calibration of camera 4: the base name of its .ori and .addpar files.</td>
+<td>Calibration of camera 4 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ).</td>
 </tr>
 </tbody>
 </table>
@@ -4562,6 +4573,35 @@
 <td><code>filter_hp</code></td>
 <td><code>0</code></td>
 <td>High-pass mode of the image preprocessing (0 = default). Allowed: &gt;= 0.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="soap-bubbles-standard-detection-split-spots-joined">Soap bubbles: standard detection, split spots joined<a class="headerlink" href="#soap-bubbles-standard-detection-split-spots-joined" title="Permanent link">&para;</a></h3>
+<p>Name in the YAML: <code>plugins.selected_detection: soap_bubble</code>.</p>
+<p>For faint soap bubbles after the background is subtracted: the standard detector, then blobs closer than the join radius (one spot the threshold cut in two) become one target.</p>
+<p>Options, in the <code>soap_bubble:</code> section:</p>
+<p><em>Soap bubbles</em></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>YAML key</th>
+<th>Default</th>
+<th>What it does, when to change it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Join radius [px] (0 = off)</td>
+<td><code>group_radius</code></td>
+<td><code>3.0</code></td>
+<td>Blobs closer than this are one spot that the threshold cut in two, and become one target. 0 keeps every blob (the standard detector). 5 px and more joins different bubbles. Images of dense, round tracer particles: 2 px or less (3 px merged real neighbours on a synthetic case). Allowed: &gt;= 0.</td>
+</tr>
+<tr>
+<td>Position of a joined spot</td>
+<td><code>centre</code></td>
+<td><code>weighted</code></td>
+<td>Where joined blobs put their target. The brightness-weighted centre is what one blob would give; the mean of the blob centres is about as good. Allowed: one of <code>weighted</code> (Brightness-weighted centre), <code>midpoint</code> (Mean of the blob centres), <code>brightest</code> (Brightest blob), <code>box</code> (Middle of the blobs' box).</td>
 </tr>
 </tbody>
 </table>
@@ -5143,7 +5183,7 @@
 <tr>
 <td>Orientation data picture camera 1</td>
 <td><code>cal_ori.img_ori</code></td>
-<td>The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy.</td>
+<td>The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's position and angles. The lens and sensor terms go to the .addpar file of the same name. The orientation buttons overwrite both and keep a .bck copy. Processing reads this file.</td>
 </tr>
 <tr>
 <td>Orientation data picture camera 2</td>

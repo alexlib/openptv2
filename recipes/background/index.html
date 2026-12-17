@@ -1194,10 +1194,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-look-at-it-first" class="md-nav__link">
+  <a href="#5-faint-spots-cut-in-two-the-soap_bubble-detector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. Look at it first
+        5. Faint spots cut in two: the soap_bubble detector
       
     </span>
   </a>
@@ -1205,10 +1205,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#6-when-it-does-not-work" class="md-nav__link">
+  <a href="#6-look-at-it-first" class="md-nav__link">
     <span class="md-ellipsis">
       
-        6. When it does not work
+        6. Look at it first
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#7-when-it-does-not-work" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. When it does not work
       
     </span>
   </a>
@@ -3942,13 +3953,53 @@ grey sum of about 20. Limits such as <code>nnmin</code> 3 and <code>sumg_min</co
 <p>The tracks were as smooth as before, 76–87 % of the old long tracks were still found, and no track stood still (a
 static spot would). Matching takes longer with more particles. Check the dropped blobs by eye first:
 <code>notebooks/two_rig_setup_bubble_review.py</code> circles in orange what the limits remove.</p>
-<h2 id="5-look-at-it-first">5. Look at it first<a class="headerlink" href="#5-look-at-it-first" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>viz<span class="w"> </span>marimo<span class="w"> </span>edit<span class="w"> </span>src/openptv2/gui/background_nb.py<span class="w"> </span>--<span class="w"> </span>--yaml<span class="w"> </span>parameters_Run1.yaml
+<h2 id="5-faint-spots-cut-in-two-the-soap_bubble-detector">5. Faint spots cut in two: the <code>soap_bubble</code> detector<a class="headerlink" href="#5-faint-spots-cut-in-two-the-soap_bubble-detector" title="Permanent link">&para;</a></h2>
+<p>After the background, a far particle is a faint spot a few grey levels above the noise. Where the middle of the spot
+sits right at the threshold, the standard detector (which grows a blob only over pixels <em>above</em> the threshold) finds
+two blobs 1–3 px apart for one particle. Both are matched and tracked, and the track switches between them.</p>
+<p>The <code>soap_bubble</code> detection plugin runs the standard detector and joins blobs closer than <code>group_radius</code> into one
+target:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">plugins</span><span class="p">:</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">selected_detection</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">soap_bubble</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">soap_bubble</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">group_radius</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">      </span><span class="c1"># px; 0 = the standard detector</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">centre</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weighted</span><span class="w">     </span><span class="c1"># weighted | midpoint | brightest | box</span>
+</span></code></pre></div>
+<p>On the two-rig setup (frames 1901–2100, the limits of §4):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>points on tracks of 10+ frames, per frame</th>
+<th>jitter</th>
+<th>run time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>cameras 1–4, standard → <code>soap_bubble</code></td>
+<td>1,768 → 1,790</td>
+<td>0.119 → 0.107</td>
+<td>141 → 121 s</td>
+</tr>
+<tr>
+<td>cameras 5–8, standard → <code>soap_bubble</code></td>
+<td>1,533 → 1,548</td>
+<td>0.116 → 0.094</td>
+<td>737 → 524 s</td>
+</tr>
+</tbody>
+</table>
+<p>Keep <code>group_radius</code> small: 5 px joined different bubbles and lost up to 38 % of the long tracks. On dense, round
+tracer particles (the aorta twin), 3 px already merged real neighbours (75.7 → 68.8 % found); use 2 px or less there,
+or the standard detector.</p>
+<h2 id="6-look-at-it-first">6. Look at it first<a class="headerlink" href="#6-look-at-it-first" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>viz<span class="w"> </span>marimo<span class="w"> </span>edit<span class="w"> </span>src/openptv2/gui/background_nb.py<span class="w"> </span>--<span class="w"> </span>--yaml<span class="w"> </span>parameters_Run1.yaml
 </span></code></pre></div>
 <p>Build the background with the sliders, pick a camera and a frame, and compare the particles detected after today's
 high-pass with those detected after the background (red circles). <strong>Save</strong> writes <code>background/</code> and switches the
 YAML to it.</p>
-<h2 id="6-when-it-does-not-work">6. When it does not work<a class="headerlink" href="#6-when-it-does-not-work" title="Permanent link">&para;</a></h2>
+<h2 id="7-when-it-does-not-work">7. When it does not work<a class="headerlink" href="#7-when-it-does-not-work" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>A recording of fewer than 20 frames.</strong> A median of a few frames still contains particles, and subtracting it
   removes them (<code>test_data/test_cavity</code> has 4 frames: half of its matches were lost). The run stops with a message.

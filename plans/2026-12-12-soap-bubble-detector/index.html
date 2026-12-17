@@ -23,7 +23,7 @@
     
     
       
-        <title>Soap-bubble detector: a detection plugin that gives one target per bubble (plan, for approval) - OpenPTV2 Documentation</title>
+        <title>Soap-bubble detector: a detection plugin that gives one target per bubble - OpenPTV2 Documentation</title>
       
     
     
@@ -76,7 +76,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#soap-bubble-detector-a-detection-plugin-that-gives-one-target-per-bubble-plan-for-approval" class="md-skip">
+        <a href="#soap-bubble-detector-a-detection-plugin-that-gives-one-target-per-bubble" class="md-skip">
           Skip to content
         </a>
       
@@ -110,7 +110,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Soap-bubble detector: a detection plugin that gives one target per bubble (plan, for approval)
+              Soap-bubble detector: a detection plugin that gives one target per bubble
             
           </span>
         </div>
@@ -3714,11 +3714,12 @@
   
 
 
-<h1 id="soap-bubble-detector-a-detection-plugin-that-gives-one-target-per-bubble-plan-for-approval">Soap-bubble detector: a detection plugin that gives one target per bubble (plan, for approval)<a class="headerlink" href="#soap-bubble-detector-a-detection-plugin-that-gives-one-target-per-bubble-plan-for-approval" title="Permanent link">&para;</a></h1>
-<p>Status: plan, nothing built. Context: the <a href="../2026-12-11-background-creator/">median background</a> (merged, PR #82),
+<h1 id="soap-bubble-detector-a-detection-plugin-that-gives-one-target-per-bubble">Soap-bubble detector: a detection plugin that gives one target per bubble<a class="headerlink" href="#soap-bubble-detector-a-detection-plugin-that-gives-one-target-per-bubble" title="Permanent link">&para;</a></h1>
+<p>Status: Phase 0 measured (§2a), Phase 1 built (<code>soap_bubble</code>), Phase 2 documented. §1 was the starting
+idea; §2a shows the close pairs are split spots, not glints. Context: the <a href="../2026-12-11-background-creator/">median background</a> (merged, PR #82),
 measured on a two-rig setup (helium-filled soap bubbles, two rigs of four cameras). Viewer:
 <code>notebooks/two_rig_setup_bubble_review.py</code>.</p>
-<h2 id="1-the-problem">1. The problem<a class="headerlink" href="#1-the-problem" title="Permanent link">&para;</a></h2>
+<h2 id="1-the-problem-as-first-seen-corrected-in-2a">1. The problem, as first seen (corrected in §2a)<a class="headerlink" href="#1-the-problem-as-first-seen-corrected-in-2a" title="Permanent link">&para;</a></h2>
 <p>After the background is subtracted, a soap bubble shows as <strong>two or three small glints</strong>, 2–4 px apart (some 6–10 px),
 not as one spot. They are the light reflected at the front and back of the soap film; the bubble itself is dark.</p>
 <p>Measured on two frames at threshold 3, comparing each blob's nearest-neighbour distance with the same number of blobs
@@ -3786,98 +3787,250 @@ are the weakest: on 20 frames, about half the long tracks of the relaxed standar
   Merged (merge 4), that follows whichever glint is brighter in that camera and frame. Unmerged (merge 1), it is one
   glint, and the matching may pick a different glint in the next frame.
 - <strong>Speed.</strong> 4–6 times slower than the standard detector.</p>
-<h2 id="3-proposal-a-soap_bubble-detection-plugin">3. Proposal: a <code>soap_bubble</code> detection plugin<a class="headerlink" href="#3-proposal-a-soap_bubble-detection-plugin" title="Permanent link">&para;</a></h2>
-<p>A new detection plugin, chosen like every other detection method with <code>plugins.selected_detection: soap_bubble</code>. That
-works in the GUI (plugin dialog, with its settings generated from the plugin's declared <code>Params</code>) and in batch runs. The
-standard detector and the <code>bubble</code> plugin stay as they are.</p>
+<h2 id="2a-phase-0-result-2026-12-12-the-close-pairs-are-split-spots-not-glints">2a. Phase 0 result (2026-12-12): the close pairs are split spots, not glints<a class="headerlink" href="#2a-phase-0-result-2026-12-12-the-close-pairs-are-split-spots-not-glints" title="Permanent link">&para;</a></h2>
+<p><strong>One pixel is 2–3.5 mm in this volume</strong> (rig 1–4, from the calibration, 2.7–5.8 m from the cameras), more than a soap
+bubble's diameter. A bubble's front and back reflections therefore fall in one pixel; two blobs 2–4 px apart cannot
+be the two glints of one bubble.</p>
+<p><strong>What the pairs are.</strong> Frame 2137, rig 1–4, all four cameras: the lowest grey value on the line between two blobs
+(background subtracted; threshold 4, noise about 0.8):</p>
+<table>
+<thead>
+<tr>
+<th>blob distance</th>
+<th>pairs per camera</th>
+<th>lowest grey between them (median)</th>
+<th>share with at least 1 grey between</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>under 3 px</td>
+<td>196–637</td>
+<td>3.5–4</td>
+<td>97–98 %</td>
+</tr>
+<tr>
+<td>3–5 px</td>
+<td>213–636</td>
+<td>1–3</td>
+<td>67–86 %</td>
+</tr>
+<tr>
+<td>5–7 px</td>
+<td>217–515</td>
+<td>0–1</td>
+<td>22–59 % (a random pixel: 23 %)</td>
+</tr>
+</tbody>
+</table>
+<p>Under 3 px, the two blobs are one faint spot whose middle sits exactly at the threshold: the detector grows a blob
+only over pixels <em>above</em> the threshold, so it sees two. From 5 px on there is only noise between them: they are two
+bubbles. This is not the peak splitting (<code>disco</code> is 20 here).</p>
+<p><strong>Joining the split spots</strong> (<code>bench/bubble_join.py</code>, frames 2128–2147, background on, relaxed limits):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>long tracks (10+ frames)</th>
+<th>jitter</th>
+<th>ray miss p90, all cameras (mm)</th>
+<th>run s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rig 1–4, standard (every blob)</td>
+<td>1,769</td>
+<td>0.100</td>
+<td>8.08</td>
+<td>10</td>
+</tr>
+<tr>
+<td>rig 1–4, joined under 3 px, weighted / midpoint</td>
+<td>1,789 / 1,790</td>
+<td><strong>0.094</strong> / 0.095</td>
+<td>7.87</td>
+<td>10</td>
+</tr>
+<tr>
+<td>rig 1–4, joined under 5 px</td>
+<td>1,548–1,560</td>
+<td>0.104–0.132</td>
+<td>8.05</td>
+<td>9</td>
+</tr>
+<tr>
+<td>rig 1–4, joined under 7 px</td>
+<td>1,118–1,157</td>
+<td>0.109–0.206</td>
+<td>8.5</td>
+<td>8</td>
+</tr>
+<tr>
+<td>rig 5–8, standard (every blob)</td>
+<td>1,781</td>
+<td>0.112</td>
+<td>11.27</td>
+<td>93</td>
+</tr>
+<tr>
+<td>rig 5–8, joined under 3 px, weighted / midpoint</td>
+<td>1,788 / 1,785</td>
+<td><strong>0.095</strong> / 0.096</td>
+<td>9.34</td>
+<td>72</td>
+</tr>
+<tr>
+<td>rig 5–8, joined under 5 px</td>
+<td>1,558–1,568</td>
+<td>0.102–0.112</td>
+<td>9.7</td>
+<td>55</td>
+</tr>
+<tr>
+<td>rig 5–8, joined under 7 px</td>
+<td>1,107–1,171</td>
+<td>0.114–0.152</td>
+<td>11.9</td>
+<td>41</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Under 3 px: as many long tracks, smoother</strong> (jitter −6 % and −15 %), fewer wrong matches (the worst ray misses
+  shrink) and a faster run (fewer targets to match). The centre rule hardly matters; <code>brightest</code> is the least smooth.</li>
+<li><strong>5 px and more join different bubbles:</strong> up to 38 % of the long tracks lost.</li>
+<li><strong>Run times</strong> are rough: several runs shared the machine.</li>
+</ul>
+<h2 id="3-built-the-soap_bubble-detection-plugin">3. Built: the <code>soap_bubble</code> detection plugin<a class="headerlink" href="#3-built-the-soap_bubble-detection-plugin" title="Permanent link">&para;</a></h2>
+<p>A detection plugin, chosen like every other detection method with <code>plugins.selected_detection: soap_bubble</code>: in the
+GUI (plugin dialog, its settings generated from the declared <code>Params</code>) and in batch runs. The standard detector and
+the <code>bubble</code> plugin stay as they are.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>soap_bubble detection, per camera image (background already subtracted by masking.median_background)
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  -&gt; openptv2's standard target recognition (targ_rec: threshold and the relaxed limits)
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  -&gt; group glints: targets closer than group_radius form one bubble
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  -&gt; one target per group: position = the centre estimate; n / sumg = sums over the glints
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  -&gt; join blobs: blobs closer than group_radius (directly or through a chain) form one spot
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  -&gt; one target per spot: position by `centre`; n and sumg added up, nx / ny the largest
 </span></code></pre></div>
-<p>Settings (its own <code>soap_bubble:</code> YAML section, declared as <code>Params</code> like <code>BubbleParams</code>):</p>
+<p>Settings, in its own <code>soap_bubble:</code> YAML section (<code>SoapBubbleParams</code>):</p>
 <table>
 <thead>
 <tr>
 <th>setting</th>
 <th>meaning</th>
-<th>start value</th>
+<th>default</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>group_radius</code></td>
-<td>glints closer than this, in px, are one bubble</td>
-<td>5 (where the nearest-neighbour excess over random ends)</td>
+<td>blobs closer than this, in px, are one spot; 0 = the standard detector</td>
+<td>3</td>
 </tr>
 <tr>
 <td><code>centre</code></td>
-<td>how a group's position is set (below)</td>
-<td>chosen in Phase 0</td>
+<td><code>weighted</code> (brightness-weighted, what one blob would give), <code>midpoint</code>, <code>brightest</code>, <code>box</code></td>
+<td><code>weighted</code></td>
 </tr>
 </tbody>
 </table>
-<p>Centre estimates compared in Phase 0:</p>
+<p>Files: <code>src/openptv2/plugins/soap_bubble_detection.py</code> (<code>join_blobs</code>, <code>bubble_centres</code>, <code>group_targets</code>, the plugin),
+<code>tests/unit/test_soap_bubble_detection.py</code>, <code>bench/bubble_join.py</code>, <code>bench/bubble_residuals.py</code> (the
+<a href="../2026-12-12-two-rig-setup-recalibration/">recalibration diagnosis</a> §3a).</p>
+<p>Not done: drawing the joined spots in the review notebook. The bubble diameter from the glint separation (§1) is
+dropped: at 2–3.5 mm per pixel the glints are not resolved.</p>
+<h2 id="4-success-criteria-and-results">4. Success criteria and results<a class="headerlink" href="#4-success-criteria-and-results" title="Permanent link">&para;</a></h2>
+<p>Against the relaxed standard detector, frames 1901–2100, both rigs:</p>
 <table>
 <thead>
 <tr>
-<th>name</th>
-<th>position of the bubble</th>
+<th></th>
+<th>criterion</th>
+<th>rig 1–4: standard → joined 3 px</th>
+<th>rig 5–8: standard → joined 3 px</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>glints</code></td>
-<td>no grouping, every glint is a target (the relaxed standard detector)</td>
+<td>points on tracks of 10+ frames, per frame</td>
+<td>more</td>
+<td>1,768 → <strong>1,790</strong></td>
+<td>1,533 → <strong>1,548</strong></td>
 </tr>
 <tr>
-<td><code>weighted</code></td>
-<td>brightness-weighted centroid of the group (what the <code>bubble</code> plugin does)</td>
+<td>jitter</td>
+<td>at most 0.11</td>
+<td>0.119 → <strong>0.107</strong></td>
+<td>0.116 → <strong>0.094</strong></td>
 </tr>
 <tr>
-<td><code>midpoint</code></td>
-<td>unweighted mean of the glint centroids</td>
+<td>motionless tracks of 10+ frames</td>
+<td>none new</td>
+<td>1 → 1 (the same static spot, 77 frames, both runs)</td>
+<td>0 → 1 (a slow bubble: 23 mm in 13 frames)</td>
 </tr>
 <tr>
-<td><code>brightest</code></td>
-<td>the brightest glint only</td>
+<td>run time</td>
+<td>at most +10 %</td>
+<td>141 → <strong>121 s</strong></td>
+<td>737 → <strong>524 s</strong></td>
 </tr>
 <tr>
-<td><code>box</code></td>
-<td>middle of the group's bounding box</td>
+<td>ray miss p90, points seen by every camera (mm)</td>
+<td></td>
+<td>8.47 → 8.30</td>
+<td>11.72 → 9.71</td>
+</tr>
+<tr>
+<td>targets per camera per frame</td>
+<td></td>
+<td>5,094 → 4,677</td>
+<td>4,201 → 3,734</td>
 </tr>
 </tbody>
 </table>
-<p>The bubble's centre is the one point that is the same for all cameras. For two glints it lies close to the unweighted
-midpoint between them, so <code>midpoint</code> is the favourite.</p>
-<p>The glint separation grows with bubble size and could later give each bubble's diameter. Not in this plan.</p>
-<h2 id="4-phases">4. Phases<a class="headerlink" href="#4-phases" title="Permanent link">&para;</a></h2>
-<p><strong>Phase 0: measure (bench only).</strong> <code>bench/bubble_glints.py</code>:
-- for each centre estimate and <code>group_radius</code> 3–7 px, on both rigs: blobs per camera, matches in all four cameras,
-  camera agreement (median / p90);
-- the whole pipeline over 1901–2100: points on tracks of 10+ frames, jitter, motionless tracks;
-- crops of grouped bubbles in the review notebook, to check the groups by eye.</p>
-<p><strong>Phase 1: build the plugin</strong>, if a centre estimate beats <code>glints</code>.
-- <code>plugins/soap_bubble_detection.py</code>, with declared <code>Params</code>;
-- the grouping as one small, tested function;
-- tests: grouping, centre estimates, and a pipeline run with the plugin selected;
-- the review notebook draws the groups.</p>
-<p><strong>Phase 2: documentation.</strong> A recipe section on soap bubbles: background, threshold, relaxed limits, the plugin.</p>
-<h2 id="5-success-criteria">5. Success criteria<a class="headerlink" href="#5-success-criteria" title="Permanent link">&para;</a></h2>
-<p>On both rigs, against the relaxed standard detector (1,768 and 1,533 points on long tracks per frame over 1901–2100):
-- more points on tracks of 10+ frames;
-- jitter no higher than 0.11;
-- no motionless tracks;
-- no more than 10 % extra run time.</p>
-<p>On the aorta twin (round tracer spots, no glints), a small <code>group_radius</code> must not merge real neighbours: measure the
-found share against truth.</p>
-<h2 id="6-decisions-for-the-user">6. Decisions for the user<a class="headerlink" href="#6-decisions-for-the-user" title="Permanent link">&para;</a></h2>
-<ol>
-<li>The plugin name <code>soap_bubble</code>?</li>
-<li>Measure first (Phase 0), then decide on building?</li>
-<li>Separately: give the existing <code>bubble</code> plugin a floor for its contrast measure (the camera noise, so dense areas are
-   not judged against the bubbles themselves)? It would be off by default and measured in the same Phase 0.</li>
-</ol>
+<p><code>weighted</code> and <code>midpoint</code> give the same within 0.002 jitter. The jitter here is the median over tracks of each track's
+ratio, so it differs slightly from §2 (ratio of medians); both columns use the same measure. All criteria are met.</p>
+<p>On the aorta twin (synthetic, dense round tracers, truth known; frames 102, 201, 301, background subtracted,
+threshold 10), joining must not merge real neighbours:</p>
+<table>
+<thead>
+<tr>
+<th>join radius</th>
+<th>particles found</th>
+<th>ghosts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 (standard)</td>
+<td>75.7 %</td>
+<td>1.2 %</td>
+</tr>
+<tr>
+<td>2 px</td>
+<td>75.6 %</td>
+<td>1.3 %</td>
+</tr>
+<tr>
+<td>3 px</td>
+<td>68.8 %</td>
+<td>3.1 %</td>
+</tr>
+<tr>
+<td>5 px</td>
+<td>28.3 %</td>
+<td>16.3 %</td>
+</tr>
+</tbody>
+</table>
+<p>3 px fails there: tracers 2–3 px apart are real neighbours. 2 px is harmless but too small for the bubbles (on the
+two-rig setup's 20 frames it changes 1 % of the targets and the jitter by 0.001–0.006). So the default stays 3 px for
+soap bubbles, and the setting's help says to use 2 px or less on dense tracer images.</p>
+<h2 id="5-decisions">5. Decisions<a class="headerlink" href="#5-decisions" title="Permanent link">&para;</a></h2>
+<p>Taken (2026-12-12): the name <code>soap_bubble</code>; measure first (Phase 0), then build.</p>
+<p>Open: a noise floor for the existing <code>bubble</code> plugin's contrast measure (so dense areas are not judged against the
+bubbles themselves). Not built: the <code>bubble</code> plugin also jitters twice as much as the standard detector (§2), which a
+floor does not change, and <code>soap_bubble</code> already gives the dense areas back.</p>
 
 
 

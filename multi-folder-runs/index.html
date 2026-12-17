@@ -3933,7 +3933,9 @@ That has two consequences:</p>
 <ul>
 <li><strong><code>cal_ori</code></strong> (<code>fixp_name</code>, <code>img_cal_name</code>, <code>img_ori</code>) and <strong><code>ptv.img_cal</code></strong>
   -- point at the shared calibration directory, relative to this YAML's own
-  location (see path resolution above).</li>
+  location (see path resolution above). Processing reads the camera files named
+  in <code>cal_ori.img_ori</code>; <code>ptv.img_cal</code> + <code>.ori</code> only when <code>img_ori</code> is empty. A run
+  prints a warning for every camera where the two name different files.</li>
 <li><strong><code>man_ori.nr</code></strong> + <strong><code>man_ori_coordinates</code></strong> -- 4 calibration-body point
   IDs visible in <em>every</em> camera (check each camera's
   <code>calib_matches/cam{N}_matches.txt</code> -- an ID only appears there if it was

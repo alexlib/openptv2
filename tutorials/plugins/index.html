@@ -3902,6 +3902,11 @@ pipeline.</p>
 <td>Faint bubbles and glare points: local contrast, glare spots merged. Options in <code>bubble_detection:</code>.</td>
 </tr>
 <tr>
+<td><code>soap_bubble</code></td>
+<td>detection</td>
+<td>The standard detector, then blobs closer than <code>soap_bubble.group_radius</code> (default 3 px) joined into one target: a faint spot the threshold cut in two. For soap bubbles after the <a href="../../recipes/background/">median background</a>.</td>
+</tr>
+<tr>
 <td><code>contour</code></td>
 <td>detection</td>
 <td>Masks each frame to its largest smooth contour first.</td>
