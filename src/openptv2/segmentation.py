@@ -169,6 +169,17 @@ def target_recognition(img, tpar, cam, cpar, subrange_x=None, subrange_y=None):
         ymin, ymax = subrange_y
 
     img_u8 = np.ascontiguousarray(img, dtype=np.uint8)
+    if img_u8.ndim != 2:
+        raise ValueError(f"img must be a 2D array, got shape {img_u8.shape}")
+    h, w = img_u8.shape
+    xmin, xmax = int(xmin), int(xmax)
+    ymin, ymax = int(ymin), int(ymax)
+    if not (1 <= xmin < xmax <= w - 1 and 1 <= ymin < ymax <= h - 1):
+        raise ValueError(
+            f"Invalid search window x=[{xmin}, {xmax}), y=[{ymin}, {ymax}) "
+            f"for image shape ({h}, {w}); bounds must satisfy "
+            f"1 <= xmin < xmax <= {w - 1} and 1 <= ymin < ymax <= {h - 1}"
+        )
     img0 = img_u8.copy()
 
     nnmin = int(tpar.get_pixel_count_bounds()[0])
