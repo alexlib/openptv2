@@ -22,7 +22,6 @@ from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
-
 from track_quality import load, unit_scale
 
 
