@@ -15,6 +15,7 @@ from typing import Any
 
 import cython
 import numpy as np
+from cython.parallel import prange
 
 if cython.compiled:
     from cython.cimports.libc.math import (
@@ -48,6 +49,11 @@ else:
     from math import (
         tan as c_tan,
     )
+if cython.compiled:
+    from cython.cimports.libc.math import NAN as C_NAN
+else:
+    C_NAN = float("nan")
+
 # NOTE: track_kernels imports are deferred to init_mmlut() to avoid a circular
 # import when track_kernels_pixel imports _mmlut_lookup_core from this module.
 
@@ -141,7 +147,7 @@ def _multimed_nlay_core(
     mmf: cython.double,
 ) -> tuple:
     radial_shift: cython.double = 1.0
-    if mmf > 0.0 and mmf != 1.0:
+    if mmf > 0.0:
         radial_shift = mmf
     else:
         radial_shift = _multimed_r_1lay_iterative(
@@ -158,6 +164,88 @@ def _multimed_nlay_core(
     Yq: cython.double = 0.0
 
     return Xq, Yq
+
+
+@cython.cfunc
+@cython.nogil
+@cython.exceptval(check=False)
+def _multimed_r_nlay_glassframe(
+    r: cython.double,
+    z: cython.double,
+    ext_t_z0: cython.double,
+    mm_n1: cython.double,
+    mm_n3: cython.double,
+    mm_n2: cython.double[:],
+    mm_d: cython.double[:],
+    mm_nlay: cython.int,
+) -> cython.double:
+    """Radial shift factor in glass-transformed (meridional) coordinates.
+
+    ``r`` is the radial coordinate (pos_t_0), ``z`` the axial coordinate
+    (pos_t_2), ``ext_t_z0`` the transformed camera centre — the frame the
+    MmLut grid is built in (see _init_mmlut_slice_nlay, whose iteration this
+    extracts so LUT fills and runtime fallbacks share one implementation).
+
+    Returns NaN when the iteration does not converge, so build-time cells
+    can be marked invalid instead of silently storing 1.0 (no refraction).
+    Callers that need a usable factor must replace NaN themselves.
+    """
+    if r == 0.0:
+        return 1.0
+    all_one: cython.bint = mm_n1 == 1.0 and mm_n3 == 1.0
+    if all_one:
+        for k in range(mm_nlay):
+            if mm_n2[k] != 1.0:
+                all_one = False
+                break
+    if all_one:
+        return 1.0
+
+    d0: cython.double = mm_d[0]
+    zout: cython.double = z
+    for k in range(1, mm_nlay):
+        zout += mm_d[k]
+
+    rq: cython.double = r
+    it: cython.int
+    beta1: cython.double
+    sin_beta1: cython.double
+    arg: cython.double
+    beta3: cython.double
+    rbeta: cython.double
+    rdiff: cython.double
+    denom: cython.double = ext_t_z0 - z
+
+    if denom == 0.0:
+        return C_NAN
+    for it in range(40):
+        beta1 = c_atan(rq / denom)
+        sin_beta1 = c_sin(beta1)
+
+        arg = sin_beta1 * mm_n1 / mm_n3
+        if arg > 1.0:
+            arg = 1.0
+        elif arg < -1.0:
+            arg = -1.0
+        beta3 = c_asin(arg)
+
+        rbeta = (ext_t_z0 - d0) * c_tan(beta1) - zout * c_tan(beta3)
+        for k in range(mm_nlay):
+            arg = sin_beta1 * mm_n1 / mm_n2[k]
+            if arg > 1.0:
+                arg = 1.0
+            elif arg < -1.0:
+                arg = -1.0
+            rbeta += mm_d[k] * c_tan(c_asin(arg))
+
+        rdiff = r - rbeta
+        rq += rdiff
+        if rdiff < 0.0:
+            rdiff = -rdiff
+        if rdiff < 0.001:
+            return rq / r
+
+    return C_NAN
 
 
 @cython.ccall
@@ -487,8 +575,11 @@ def _mmlut_lookup_core(
 
     Takes already-relative coordinates (tx, ty, tz = pos - origin) and
     returns the interpolated multimedia factor, or 0.0 when the point falls
-    outside the table so the caller falls back to the iterative Snell solve.
-    All inlined copies in imgcoord/track/track_kernels_* delegate here.
+    outside the table (or the cell was marked invalid at build time) so the
+    caller falls back to the iterative Snell solve. Callers must test
+    ``mmf > 0`` for validity — a legitimate factor of exactly 1.0 is a hit,
+    not a miss. All inlined copies in imgcoord/track/track_kernels_*
+    delegate here.
     """
     sz: cython.double = tz / mmlut_rw
     iz: cython.int = int(sz)
@@ -528,6 +619,8 @@ def _mmlut_lookup_core(
         + mmlut_data[v4_3] * sr * sz
     )
 
+    if mmf != mmf:  # NaN cell(s): invalid at build time -> caller falls back
+        return 0.0
     return mmf
 
 
@@ -544,6 +637,34 @@ def get_mmf_from_mmlut(
     ty: cython.double = pos[1] - mmlut_origin[1]
     tz: cython.double = pos[2] - mmlut_origin[2]
     return _mmlut_lookup_core(tx, ty, tz, mmlut_nr, mmlut_nz, mmlut_rw, mmlut_data)
+
+
+@cython.cfunc
+@cython.nogil
+@cython.exceptval(check=False)
+def _mmlut_lookup_batch_core(
+    positions: cython.double[:, :],
+    mmlut_origin: cython.double[:],
+    mmlut_nr: cython.int,
+    mmlut_nz: cython.int,
+    mmlut_rw: cython.double,
+    mmlut_data: cython.double[:],
+    out: cython.double[:],
+) -> cython.void:
+    # Read-only table, indexed writes: embarrassingly parallel. Runs serial
+    # unless the extension was built with OpenMP (OPENPTV_OPENMP=1, setup.py);
+    # prange degrades to a plain range in the pure-Python fallback.
+    i: cython.int
+    for i in prange(positions.shape[0], schedule="static"):
+        out[i] = _mmlut_lookup_core(
+            positions[i, 0] - mmlut_origin[0],
+            positions[i, 1] - mmlut_origin[1],
+            positions[i, 2] - mmlut_origin[2],
+            mmlut_nr,
+            mmlut_nz,
+            mmlut_rw,
+            mmlut_data,
+        )
 
 
 @cython.ccall
@@ -576,22 +697,9 @@ def get_mmf_from_mmlut_batch(
     result = np.empty(n, dtype=np.float64) if out is None else out
     res_mv: cython.double[:] = result
 
-    i: cython.int
-    tx: cython.double
-    ty: cython.double
-    tz: cython.double
-
-    orig_x: cython.double = mmlut_origin[0]
-    orig_y: cython.double = mmlut_origin[1]
-    orig_z: cython.double = mmlut_origin[2]
-
-    for i in range(n):
-        tx = positions[i, 0] - orig_x
-        ty = positions[i, 1] - orig_y
-        tz = positions[i, 2] - orig_z
-        res_mv[i] = _mmlut_lookup_core(
-            tx, ty, tz, mmlut_nr, mmlut_nz, mmlut_rw, mmlut_data
-        )
+    _mmlut_lookup_batch_core(
+        positions, mmlut_origin, mmlut_nr, mmlut_nz, mmlut_rw, mmlut_data, res_mv
+    )
 
     return result
 
@@ -708,7 +816,65 @@ def _set_axis_row(data, nr, nz):
     return data
 
 
-def init_mmlut(vpar, cpar, cal):
+MMLUT_DEFAULT_TOL_PX = 0.002
+MMLUT_RW_MIN = 0.25
+MMLUT_RW_MAX = 16.0
+# Hard cap on table size when refining: beyond this the lookup cache cost
+# outweighs the accuracy gain; the achieved error is recorded honestly in
+# MmLut.max_err_px instead of refining indefinitely.
+MMLUT_MAX_CELLS = 300_000
+
+
+def _mmlut_validation_points(vpar, corner_pts=(), n_random=600, seed=20261211):
+    """Deterministic sample points for validating an MmLut table.
+
+    The image-corner frustum points (at the volume depth extremes, where
+    interpolation error is largest) plus seeded uniform points in the
+    volume bounding box.
+    """
+    x_lay = np.asarray(vpar.X_lay, dtype=np.float64)
+    xmin, xmax = float(x_lay[0]), float(x_lay[1])
+    if len(x_lay) >= 4:
+        ymin, ymax = float(x_lay[2]), float(x_lay[3])
+    else:
+        ymin, ymax = xmin, xmax
+    lo = np.array([xmin, ymin, float(np.min(vpar.Zmin_lay))])
+    hi = np.array([xmax, ymax, float(np.max(vpar.Zmax_lay))])
+    rng = np.random.default_rng(seed)
+    pts = [rng.uniform(lo, hi, size=(n_random, 3))] if n_random else []
+    if len(corner_pts):
+        pts.append(np.asarray(corner_pts, dtype=np.float64))
+    return np.vstack(pts) if pts else np.empty((0, 3))
+
+
+def _validate_mmlut(cal, cpar, pts) -> float:
+    """Max projection error [px] of cal's current MmLut vs the iterative solve.
+
+    Compares full projections with the table installed and with it removed
+    (the exact fallback path), so it measures table interpolation error only.
+    Returns inf when no table is installed or any value is non-finite.
+    """
+    from .imgcoord import img_coord_batch
+
+    saved = cal.mmlut.data
+    if saved is None or len(pts) == 0:
+        return float("inf")
+    xy_lut = img_coord_batch(pts, cal, cpar.mm)
+    cal.mmlut.data = None
+    try:
+        xy_ref = img_coord_batch(pts, cal, cpar.mm)
+    finally:
+        cal.mmlut.data = saved
+    err = np.maximum(
+        np.abs(xy_lut[:, 0] - xy_ref[:, 0]) / cpar.pix_x,
+        np.abs(xy_lut[:, 1] - xy_ref[:, 1]) / cpar.pix_y,
+    )
+    if not np.all(np.isfinite(err)):
+        return float("inf")
+    return float(np.max(err)) if len(err) else float("inf")
+
+
+def init_mmlut(vpar, cpar, cal, rw=None, tol_px=MMLUT_DEFAULT_TOL_PX, n_validate=600):
     """Initialize multimedia look-up table for a single camera.
 
     Translates C init_mmlut from lib/src/multimed.c.
@@ -717,14 +883,23 @@ def init_mmlut(vpar, cpar, cal):
         vpar: VolumePar with Zmin_lay, Zmax_lay.
         cpar: ControlPar with imx, imy, pix_x, pix_y, chfield, mm.
         cal: Calibration object. Modified in-place (mmlut populated).
+        rw: grid spacing [mm]. None (default) picks it adaptively from the
+            rig geometry (image-corner frustum extent and axial extent in
+            glass coordinates), then builds and *validates* the table
+            against the iterative solve: halving rw while the max error
+            exceeds ``tol_px``, then coarsening by ×2 while it stays within
+            tolerance. Weak-refraction rigs therefore land on a coarser,
+            cheaper grid than the historical fixed 2 mm; strong rigs refine
+            below it. The chosen spacing and measured error are recorded in
+            ``cal.mmlut.rw`` / ``cal.mmlut.max_err_px``.
+        tol_px: validation tolerance [px] for the adaptive choice.
+        n_validate: number of random validation points (plus frustum corners).
 
     Returns:
         The modified Calibration object.
     """
     from .ray_tracing import ray_tracing
     from .trafo import correct_brown_affin, pixel_to_metric
-
-    rw = 2.0
 
     xc = [0.0, float(cpar.imx)]
     yc = [0.0, float(cpar.imy)]
@@ -736,12 +911,10 @@ def init_mmlut(vpar, cpar, cal):
     if vpar.Zmax_lay[1] > Zmax:
         Zmax = vpar.Zmax_lay[1]
 
-    Zmin -= Zmin % rw
-    Zmax += rw - Zmax % rw
-
     Zmin_t = Zmin
     Zmax_t = Zmax
     Rmax = 0.0
+    corner_pts = []
 
     # cal_t starts as copy of cal's exterior
     cal_t_x0 = cal.ext_par.x0
@@ -792,6 +965,7 @@ def init_mmlut(vpar, cpar, cal):
             )
 
             xyz = move_along_ray(Zmin, pos, a)
+            corner_pts.append(np.asarray(xyz, dtype=np.float64))
             xyz_t, cross_p, cross_c, ext_t_z0 = trans_cam_point(
                 xyz,
                 cal.ext_par.x0,
@@ -819,6 +993,7 @@ def init_mmlut(vpar, cpar, cal):
                 Rmax = R
 
             xyz = move_along_ray(Zmax, pos, a)
+            corner_pts.append(np.asarray(xyz, dtype=np.float64))
             xyz_t, cross_p, cross_c, ext_t_z0 = trans_cam_point(
                 xyz,
                 cal.ext_par.x0,
@@ -845,29 +1020,27 @@ def init_mmlut(vpar, cpar, cal):
             if R > Rmax:
                 Rmax = R
 
-    Rmax += rw - (Rmax % rw)
-
-    nr = int(Rmax / rw + 1)
-    nz = int((Zmax_t - Zmin_t) / rw + 1)
-
-    cal.mmlut.origin = np.array([cal_t_x0, cal_t_y0, Zmin_t], dtype=np.float64)
-    cal.mmlut.nr = nr
-    cal.mmlut.nz = nz
-    cal.mmlut.rw = rw
-
-    if cal.mmlut.data is None:
+    # --- build at a given spacing (table padded by 2 cells on every side so
+    # in-volume points do not fall through to the iterative solve) ----------
+    def _build(rw_try):
+        margin = 2.0 * rw_try
+        rmax_b = np.ceil(Rmax / rw_try) * rw_try + margin
+        zmin_b = np.floor(Zmin_t / rw_try) * rw_try - margin
+        zmax_b = np.ceil(Zmax_t / rw_try) * rw_try + margin
+        nr_b = int(rmax_b / rw_try + 1)
+        nz_b = int((zmax_b - zmin_b) / rw_try + 1)
         if cpar.mm.nlay == 1:
             from .track_kernels import (
                 init_mmlut_data_fast as _init_mmlut_data_fast,
             )
-            data = _init_mmlut_data_fast(
-                nr,
-                nz,
-                rw,
+            data_b = _init_mmlut_data_fast(
+                nr_b,
+                nz_b,
+                rw_try,
                 cal_t_x0,
                 cal_t_y0,
                 cal_t_z0,
-                Zmin_t,
+                zmin_b,
                 cpar.mm.n1,
                 cpar.mm.n2[0],
                 cpar.mm.n3,
@@ -879,28 +1052,84 @@ def init_mmlut(vpar, cpar, cal):
             from .track_kernels import (
                 init_mmlut_data_nlay_fast as _init_mmlut_data_nlay_fast,
             )
-            data = _init_mmlut_data_nlay_fast(
-                nr,
-                nz,
-                rw,
+            data_b = _init_mmlut_data_nlay_fast(
+                nr_b,
+                nz_b,
+                rw_try,
                 cal_t_x0,
                 cal_t_y0,
                 cal_t_z0,
-                Zmin_t,
+                zmin_b,
                 cpar.mm.n1,
                 cpar.mm.n3,
                 n2_arr,
                 d_arr,
                 cpar.mm.nlay,
             )
+        return _set_axis_row(data_b, nr_b, nz_b), nr_b, nz_b, zmin_b
 
-        cal.mmlut.data = _set_axis_row(data, nr, nz)
+    def _install(rw_try, built):
+        data_b, nr_b, nz_b, zmin_b = built
+        cal.mmlut.origin = np.array([cal_t_x0, cal_t_y0, zmin_b], dtype=np.float64)
+        cal.mmlut.nr = nr_b
+        cal.mmlut.nz = nz_b
+        cal.mmlut.rw = float(rw_try)
+        cal.mmlut.data = data_b
 
+    val_pts = _mmlut_validation_points(vpar, corner_pts, n_random=n_validate)
+
+    # An existing table is kept only if it still validates against the
+    # current calibration (callers that mutated parameters without
+    # invalidating, or a table cached from an older calibration).
+    if cal.mmlut.data is not None and rw is None:
+        err = _validate_mmlut(cal, cpar, val_pts)
+        cal.mmlut.max_err_px = err
+        if err <= tol_px:
+            return cal
+        cal.mmlut.data = None
+
+    if rw is not None:
+        rw_try = float(rw)
+        _install(rw_try, _build(rw_try))
+        cal.mmlut.max_err_px = _validate_mmlut(cal, cpar, val_pts)
+        return cal
+
+    extent = min(Rmax, Zmax_t - Zmin_t)
+    rw_try = float(np.clip(extent / 48.0, 0.5, 8.0)) if extent > 0 else 2.0
+    built = _build(rw_try)
+    _install(rw_try, built)
+    err = _validate_mmlut(cal, cpar, val_pts)
+    while err > tol_px and rw_try > MMLUT_RW_MIN:
+        finer = max(MMLUT_RW_MIN, rw_try / 2.0)
+        est_cells = ((Rmax + 4.0 * finer) / finer) * ((Zmax_t - Zmin_t + 4.0 * finer) / finer)
+        if est_cells > MMLUT_MAX_CELLS:
+            break
+        rw_try = finer
+        built = _build(rw_try)
+        _install(rw_try, built)
+        err = _validate_mmlut(cal, cpar, val_pts)
+    while rw_try * 2.0 <= MMLUT_RW_MAX:
+        cand_rw = rw_try * 2.0
+        cand = _build(cand_rw)
+        _install(cand_rw, cand)
+        cand_err = _validate_mmlut(cal, cpar, val_pts)
+        if cand_err <= tol_px:
+            rw_try, built, err = cand_rw, cand, cand_err
+        else:
+            break
+    _install(rw_try, built)
+    cal.mmlut.max_err_px = err
     return cal
 
 
 def prepare_mmluts(
-    vpar, cpar, cals, store: Any | None = None, n_workers: int | None = None
+    vpar,
+    cpar,
+    cals,
+    store: Any | None = None,
+    n_workers: int | None = None,
+    rw=None,
+    tol_px=MMLUT_DEFAULT_TOL_PX,
 ) -> None:
     """Build the multimedia LUT for every camera that lacks one in parallel.
 
@@ -913,8 +1142,12 @@ def prepare_mmluts(
     - Idempotent: cameras whose LUT is already initialized are skipped, so it
       is safe to call at several pipeline entry points.
     - Persistent Store Caching: If a RunStore is provided and has cached MMLUT
-      tables, loads directly in 0.000s. Otherwise writes computed tables to store.
+      tables, loads them only after validating against the current
+      calibration (a table cached from an older calibration is rejected and
+      rebuilt). Otherwise writes computed tables to store.
     - Multi-camera parallel: initializes multiple cameras concurrently using a thread pool.
+    - ``rw``/``tol_px`` are forwarded to :func:`init_mmlut` (adaptive spacing
+      by default; see there).
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -937,12 +1170,24 @@ def prepare_mmluts(
                     # tables cached before the axis-row fix still hold 1.0
                     cal.mmlut.data = _set_axis_row(data, nr, nz)
 
+    # Validate store-loaded tables against the current calibration: the store
+    # keys tables by camera index only, so a recalibration in the same store
+    # would otherwise silently reuse a stale table.
+    val_pts = _mmlut_validation_points(vpar, (), n_random=400)
+    for cal in cals:
+        if cal.mmlut.is_initialized:
+            err = _validate_mmlut(cal, cpar, val_pts)
+            cal.mmlut.max_err_px = err
+            if err > tol_px:
+                cal.mmlut.data = None
+                cal.mmlut.max_err_px = -1.0
+
     uninit_cals = [(i, cal) for i, cal in enumerate(cals) if not cal.mmlut.is_initialized]
     if not uninit_cals:
         return
 
     if len(uninit_cals) == 1:
-        init_mmlut(vpar, cpar, uninit_cals[0][1])
+        init_mmlut(vpar, cpar, uninit_cals[0][1], rw=rw, tol_px=tol_px)
     else:
         max_workers = (
             min(len(uninit_cals), os.cpu_count() or 1)
@@ -951,7 +1196,7 @@ def prepare_mmluts(
         )
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = [
-                executor.submit(init_mmlut, vpar, cpar, cal)
+                executor.submit(init_mmlut, vpar, cpar, cal, rw, tol_px)
                 for _, cal in uninit_cals
             ]
             for fut in futures:

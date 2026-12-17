@@ -247,7 +247,10 @@ def point_to_pixel_fast(
     pos_t_2 = dist_point_glas
 
     # mmlut lookup + multimed_nlay
-    radial_shift = 1.0
+    # radial_shift < 0 = no valid LUT entry (miss / invalid cell); a LUT
+    # value of exactly 1.0 is a hit. Fallback is single-layer: multi-layer
+    # rigs rely on LUT coverage (built over the volume + margin).
+    radial_shift = -1.0
     if has_mmlut:
         tx = pos_t_0 - mmlut_origin[0]
         ty = -mmlut_origin[1]
@@ -255,7 +258,7 @@ def point_to_pixel_fast(
         mmf = _mmlut_lookup_core(tx, ty, tz, mmlut_nr, mmlut_nz, mmlut_rw, mmlut_data)
         if mmf > 0.0:
             radial_shift = mmf
-    if radial_shift == 1.0:
+    if radial_shift < 0.0:
         radial_shift = _multimed_r_nlay_1layer(
             pos_t_0,
             0.0,
@@ -268,6 +271,8 @@ def point_to_pixel_fast(
             mm_n3,
             mm_d0,
         )
+        if radial_shift != radial_shift:
+            radial_shift = 1.0
     X_t = pos_t_0 * radial_shift
 
     # back_trans_point
