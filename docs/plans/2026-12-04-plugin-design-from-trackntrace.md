@@ -1,5 +1,7 @@
 # What our plugins and GUI could take from TrackNTrace
 
+> **Status 2026-12-17:** Done apart from step 6 (apply settings to other folders); see the [open-work plan](2026-12-17-open-work.md), section 5.
+
 Status: direction decided (below); steps in progress. Written 2026-12-04 after reading
 [TrackNTrace](https://github.com/scstein/TrackNTrace) (MATLAB, commit d01c3a7,
 2022; Stein & Thiart, *Sci. Rep.* 6, 37947, 2016), a plugin-based framework

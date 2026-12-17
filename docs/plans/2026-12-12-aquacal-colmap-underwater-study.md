@@ -1,5 +1,7 @@
 # Learning from AquaCal and COLMAP Underwater: refractive calibration concepts for OpenPTV2
 
+> **Status 2026-12-17:** Study done; ray residuals built (#85). Open: shared-interface fit, depth-binned scale check, conditioning audit; see the [open-work plan](2026-12-17-open-work.md), section 3.
+
 Status: **study, 2026-12-12. No code changed.** Branch `explore/aquacal-colmap-underwater`,
 based on `origin/main` (`0414e35c`). Companion work on the VSC stack branch
 (`feat/volume-self-calibration`, PR #80/#81) is referenced where it matters but is

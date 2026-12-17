@@ -1,5 +1,7 @@
 # Two-rig setup: why the cameras disagree on bubbles, and how to recalibrate (plan, for approval)
 
+> **Status 2026-12-17:** Phases 0 and 1 done (#86, #87). Open: phase 3 (narrower matching zone) and the rig-to-rig map refit; see the [open-work plan](2026-12-17-open-work.md), section 2.
+
 Status: Phase 0 done (§3a); Phase 1 done (§3b), new cameras written beside `cal/`, not yet adopted. Context: the setup's own notes on how the plate calibration was
 made, the [median background](archive/2026-12-11-background-creator.md), and the
 [soap-bubble detector plan](archive/2026-12-12-soap-bubble-detector.md).

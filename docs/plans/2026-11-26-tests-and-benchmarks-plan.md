@@ -4,6 +4,8 @@
 
 # Tests & Benchmarks Plan — openptv2
 
+> **Status 2026-12-17:** P1 done. Open: P2, the benchmark gate B1–B3, GUI tests in CI; see the [open-work plan](2026-12-17-open-work.md), section 6.
+
 ## Current State Summary
 
 **Test suite** (~150 unit + ~16 batch + ~56 GUI + ~2 benchmark + ~1 perf):

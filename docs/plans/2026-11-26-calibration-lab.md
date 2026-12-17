@@ -1,5 +1,7 @@
 # Calibration lab: verify the imaging assumptions one by one, then use what they teach
 
+> **Status 2026-12-17:** Layers 1–3 done. Open: the dumbbell anchor on a real recording, a GUI button; see the [open-work plan](2026-12-17-open-work.md), section 3.
+
 Date 2026-11-26. Status: layers 1-3 built and tested on rendered syn1 (3 calibrations x 3 trackers) and on real wp1 / wp2 (two ranges).
 
 ## Why
