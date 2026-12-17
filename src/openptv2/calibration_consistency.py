@@ -530,6 +530,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", help="selfcal: folder for the new .ori/.addpar files (default <run>/cal_selfcal)")
     ap.add_argument("--min-yield", type=float, default=1.0,
                     help="selfcal: refuse new cameras that match fewer 4-camera points than the old ones on held-out frames (ratio, default 1.0; 0 = off)")
+    ap.add_argument("--residual-mode", default="reprojection",
+                    choices=("reprojection", "ray", "ray_then_reprojection"),
+                    help="selfcal: fit scoring (default reprojection; ray_then_reprojection = ray main fit + "
+                         "short photo-dot polish, for refractive recalibration — see docs/ray-hybrid-calibration.md)")
     ap.add_argument("--force", action="store_true", help="align: apply even if the cameras are consistent / it was applied before")
     a = ap.parse_args(argv)
     run = Path(a.run)
@@ -546,7 +550,8 @@ def main(argv: list[str] | None = None) -> int:
         print(rep.text())
         return 0 if rep.verdict in ("consistent", "not applicable") else 1
     if a.action == "selfcal":
-        res = self_calibrate_from_store(store, frames, cals, cpar, vpar, min_yield=a.min_yield)
+        res = self_calibrate_from_store(store, frames, cals, cpar, vpar, min_yield=a.min_yield,
+                                        residual_mode=a.residual_mode)
         print(res.text())
         if res.accepted:
             out = Path(a.out) if a.out else run / "cal_selfcal"

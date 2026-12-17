@@ -77,6 +77,10 @@ def main() -> None:
     ap.add_argument("--n-fit", type=int, default=12000)
     ap.add_argument("--variants", nargs="*", default=["ext", "ext+pp", "ext+pp+k", "all"])
     ap.add_argument("--nfev", type=int, default=25)
+    ap.add_argument("--residual-mode", default="reprojection",
+                    choices=["reprojection", "ray", "ray_then_reprojection"],
+                    help="error scoring of the fit: photo-dot comparison, backward ray distance, or ray main fit "
+                         "+ short photo-dot polish (recommended)")
     ap.add_argument("--ext-sigma-scale", type=float, default=1.0,
                     help="scale of the soft prior on the exterior parameters (smaller = the cameras move less)")
     ap.add_argument("--body", action="store_true",
@@ -129,7 +133,8 @@ def main() -> None:
     for name in a.variants:
         t0 = time.time()
         res = joint_self_calibrate(xy[fit_idx], pos0[fit_idx], cals, cpar, max_nfev=a.nfev, ext_sigma_scale=a.ext_sigma_scale,
-                                  body=body, body_sigma_mm=a.body_sigma_mm, hold_cam=-1 if a.free_all else 0, **kinds[name])
+                                  body=body, body_sigma_mm=a.body_sigma_mm, hold_cam=-1 if a.free_all else 0,
+                                  residual_mode=a.residual_mode, **kinds[name])
         after = loco_rms(xy[test], res.cals, cpar, vpar)
         print(f"{name:10s} params {res.n_params:3d}  fit rms {res.rms_before_px:.4f} -> {res.rms_after_px:.4f} px | "
               f"nfev {res.nfev} ok={res.success} | held-out LOCO per camera {np.round(after, 4).tolist()} mean {np.mean(after):.4f} "
