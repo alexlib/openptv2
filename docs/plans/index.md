@@ -4,6 +4,13 @@ These pages are kept out of the navigation on purpose: they are dated, often sup
 
 ## Plans (dated ones newest first, then undated)
 
+* [Track-guided improvements (STB-lite): what to build now, what to build later (plan)](2026-12-11-stb-lite-plan.md) — `plans/2026-12-11-stb-lite-plan.md`
+* [What Shake-The-Box taught us, checked on nine cases (2026-12-11)](2026-12-11-stb-insights.md) — `plans/2026-12-11-stb-insights.md`
+* [Plan: better rigs and better calibration (draft)](2026-12-11-rig-design-and-calibration.md) — `plans/2026-12-11-rig-design-and-calibration.md`
+* [Parallel stereo matching inside one frame: what to learn from ShakeTheBox (plan)](2026-12-11-matching-parallelism.md) — `plans/2026-12-11-matching-parallelism.md`
+* [Shake-The-Box in openptv2: the decision reopened, and a plan (2026-12-10)](2026-12-10-shake-the-box.md) — `plans/2026-12-10-shake-the-box.md`
+* [Denser seeding on top of the image calibration: what to build next (plan, 2026-12-10)](2026-12-10-dense-route.md) — `plans/2026-12-10-dense-route.md`
+* [Image-based volume self-calibration: correlate the images, do not match particles (plan, 2026-12-08)](2026-12-08-image-correlation-self-calibration.md) — `plans/2026-12-08-image-correlation-self-calibration.md`
 * [Learning from AquaCal and COLMAP Underwater: refractive calibration concepts for OpenPTV2](2026-12-12-aquacal-colmap-underwater-study.md) — `plans/2026-12-12-aquacal-colmap-underwater-study.md`
 * [Ray residuals in calibration fits, and ray-based plate pose seeds](2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md) — `plans/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md`
 * [Soap-bubble detector: a detection plugin that gives one target per bubble](2026-12-12-soap-bubble-detector.md) — `plans/2026-12-12-soap-bubble-detector.md`
