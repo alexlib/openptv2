@@ -109,6 +109,9 @@ def test_parallel_preprocessing_parity(temp_cavity_dir):
             )
 
             for idx, (p_t, s_t) in enumerate(zip(parallel_targs, seq_targs)):
+                assert p_t.pnr() == idx, (
+                    f"parallel pnr {p_t.pnr()} != sorted index {idx}"
+                )
                 assert p_t.pnr() == s_t.pnr(), f"pnr mismatch at target {idx}"
                 assert np.allclose(p_t.pos(), s_t.pos(), atol=1e-7), (
                     f"pos mismatch at target {idx}"
