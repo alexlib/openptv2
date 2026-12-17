@@ -18,7 +18,10 @@ depend on a particular dataset:
 * :func:`pnp_pose` / :func:`pinhole_calibration` -- a pure-pinhole camera from
   one plate view.
 * :func:`prepare_bundle` -- the three view gates and the initial poses for
-  :func:`openptv2.plate_bundle.bundle_plate_poses`.
+  :func:`openptv2.plate_bundle.bundle_plate_poses`.  With seed calibrations
+  (``seed_cals`` + ``cpar`` for a refractive rig) gate 1 and the seeds come
+  from exact rays -- triangulated plate pose, scored by exact reprojection --
+  instead of pinhole PnP; without them the pinhole path is unchanged.
 * checks that fit nothing: :func:`triangulate_plate` +
   :func:`plate_frame_metrics` (planarity, pitch, deviation from the rigid
   grid, ray-convergence miss), :func:`epipolar_curve_misses` and
@@ -34,6 +37,7 @@ OpenCV is needed only for the PnP steps and is imported where they run.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -604,6 +608,85 @@ def fit_shared_cc(
 # --------------------------------------------------------------------------
 
 
+def _mm_is_air(mm: Any) -> bool:
+    """True when the multimedia stack does not bend light (all indices 1)."""
+    if mm is None:
+        return True
+    return bool(
+        float(mm.n1) == 1.0
+        and float(mm.n3) == 1.0
+        and np.all(np.asarray(mm.n2, float) == 1.0)
+        and np.all(np.asarray(mm.d, float) == 0.0)
+    )
+
+
+def _seed_camera_opencv_pose(cal: Calibration) -> tuple[np.ndarray, np.ndarray]:
+    """``(R, t)`` mapping world points into the seed camera's OpenCV frame.
+
+    Inverse of :func:`openptv2.calibration_import.calibration_from_opencv`:
+    the library rotation ``dm`` is ``R_cv.T @ diag(1, -1, -1)`` and the camera
+    centre is ``get_pos()``, so ``R_cv = S @ dm.T`` and ``t_cv = -R_cv @ C``.
+    """
+    dm = np.asarray(cal.get_rotation_matrix(), float)
+    centre = np.asarray(cal.get_pos(), float)
+    R = np.diag([1.0, -1.0, -1.0]) @ dm.T
+    return R, -R @ centre
+
+
+def _exact_reprojection_rms_px(
+    world_pts: np.ndarray, px: np.ndarray, cal: Calibration, cpar: ControlPar
+) -> float:
+    """RMS pixel error of ``world_pts`` projected exactly through ``cal``."""
+    from openptv2.loco import project_pixels
+
+    if len(world_pts) == 0:
+        return np.inf
+    q = project_pixels(np.asarray(world_pts, float), cal, cpar)
+    if not np.isfinite(q).all():
+        return np.inf
+    return float(np.sqrt(np.mean(np.sum((q - np.asarray(px, float)) ** 2, 1))))
+
+
+def _refine_plate_pose_ray(
+    obj: np.ndarray,
+    px: np.ndarray,
+    cal: Calibration,
+    cpar: ControlPar,
+    R0: np.ndarray,
+    t0: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Refit one plate pose (world) on exact ray residuals, from ``(R0, t0)``.
+
+    Used for views whose frame has no multi-camera triangulation to seed
+    from: the pinhole PnP pose converted into the seed world is the start, and
+    a few Gauss-Newton steps on point-to-ray distances (Step 1) remove the
+    systematic start bias so the exact-model score tests the labels.
+    """
+    from scipy.optimize import least_squares
+
+    from openptv2.loco import ray_residuals
+
+    obs = np.asarray(px, float).reshape(-1, 1, 2)
+
+    def resid(x: np.ndarray) -> np.ndarray:
+        posed = obj @ rodrigues(x[:3]).T + x[3:]
+        rr = ray_residuals(posed, obs, [cal], cpar)[:, 0]
+        return np.asarray(
+            np.nan_to_num(rr.ravel(), nan=1e3, posinf=1e3, neginf=-1e3), dtype=np.float64
+        )
+
+    x0 = np.concatenate([rotvec(np.asarray(R0, float)), np.asarray(t0, float)])
+    try:
+        sol = least_squares(
+            resid, x0, x_scale=np.array([0.01, 0.01, 0.01, 1.0, 1.0, 1.0]), max_nfev=100
+        )
+    except Exception:  # pragma: no cover - optimiser failure keeps the PnP start
+        return np.asarray(R0, float), np.asarray(t0, float)
+    if not np.isfinite(sol.x).all():
+        return np.asarray(R0, float), np.asarray(t0, float)
+    return rodrigues(sol.x[:3]), np.asarray(sol.x[3:], float)
+
+
 @dataclass
 class BundleSetup:
     """Everything :func:`openptv2.plate_bundle.bundle_plate_poses` needs."""
@@ -632,6 +715,8 @@ def prepare_bundle(
     view_gate_px: float = 1.0,
     tilt_gate_deg: float = 5.0,
     agree_mm: float = 100.0,
+    seed_cals: Sequence[Calibration] | None = None,
+    cpar: ControlPar | None = None,
 ) -> BundleSetup:
     """Gate the views and build the bundle's observations and initial poses.
 
@@ -652,17 +737,95 @@ def prepare_bundle(
 
     The reference frame must survive gate 1 in every camera; its plate pose is
     the gauge.
+
+    With ``seed_cals`` + ``cpar`` for a refractive rig (the normal in-situ
+    recalibration, where the rig is assembled first and calibrated in place),
+    gate 1 and the seeds use the exact model instead of the pinhole: each
+    frame's plate pose is rigid-fitted from dots triangulated through the seed
+    calibrations (:func:`triangulate_plate` + :func:`ray_plate_pose`), every
+    view is scored by exact reprojection through its seed calibration, and
+    views without a multi-camera triangulation are seeded by PnP converted
+    into the seed world and refitted on ray residuals.  The returned poses
+    keep the ``(rvec, tvec, rms)`` object -> camera convention, so gates 2-3
+    and the bundle seeds are unchanged.  Without seed calibrations -- or when
+    the multimedia is all-air, where rays are straight -- the pinhole path
+    above runs exactly as before.
     """
+    if (seed_cals is None) != (cpar is None):
+        raise ValueError("seed_cals and cpar must be given together (or neither)")
+    seed_list: list[Calibration] = []
+    use_ray = False
+    if seed_cals is not None and cpar is not None:
+        seed_list = list(seed_cals)
+        if len(seed_list) != ncam:
+            raise ValueError(f"seed_cals has {len(seed_list)} cameras, expected {ncam}")
+        use_ray = not _mm_is_air(cpar.mm)
+        if use_ray:
+            # Private copies with any MmLut dropped: exact scoring must not
+            # read a table baked for other parameters.
+            seed_list = [copy.deepcopy(c) for c in seed_list]
+            for c in seed_list:
+                c.mmlut.data = None
+
     frames_all = sorted({f for _, f in views})
     good = {}
-    for fr in frames_all:
-        for ci in range(ncam):
-            if (ci, fr) not in views or len(views[(ci, fr)][0]) < min_dots:
+    if use_ray:
+        assert cpar is not None
+        # One rigid plate pose per frame in the seed world, from dots seen by
+        # at least two cameras and triangulated through the exact rays.
+        frame_pose: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        for fr in frames_all:
+            per = {
+                ci: views[(ci, fr)]
+                for ci in range(ncam)
+                if (ci, fr) in views and len(views[(ci, fr)][0]) >= min_dots
+            }
+            if len(per) < 2:
                 continue
-            ids, px = views[(ci, fr)]
-            p = pnp_pose(grid.object_points(ids), px, K)
-            if p is not None and p[2] < view_gate_px:
-                good[(ci, fr)] = p
+            tri = triangulate_plate(per, seed_list, cpar, min_dots=6)
+            if tri is None:
+                continue
+            R_plate, t_plate = _trimmed_rigid_pose(
+                grid.object_points(tri.ids), tri.pos
+            )
+            frame_pose[fr] = (R_plate, t_plate)
+        for fr in frames_all:
+            for ci in range(ncam):
+                if (ci, fr) not in views or len(views[(ci, fr)][0]) < min_dots:
+                    continue
+                ids, px = views[(ci, fr)]
+                obj = grid.object_points(ids)
+                if fr in frame_pose:
+                    R_plate, t_plate = frame_pose[fr]
+                else:
+                    p = pnp_pose(obj, px, K)
+                    if p is None:
+                        continue
+                    R_cam, t_cam = _seed_camera_opencv_pose(seed_list[ci])
+                    R_plate = R_cam.T @ rodrigues(p[0])
+                    t_plate = R_cam.T @ (p[1] - t_cam)
+                    R_plate, t_plate = _refine_plate_pose_ray(
+                        obj, px, seed_list[ci], cpar, R_plate, t_plate
+                    )
+                rms = _exact_reprojection_rms_px(
+                    obj @ R_plate.T + t_plate, px, seed_list[ci], cpar
+                )
+                if np.isfinite(rms) and rms < view_gate_px:
+                    R_cam, t_cam = _seed_camera_opencv_pose(seed_list[ci])
+                    good[(ci, fr)] = (
+                        rotvec(R_cam @ R_plate),
+                        R_cam @ t_plate + t_cam,
+                        rms,
+                    )
+    else:
+        for fr in frames_all:
+            for ci in range(ncam):
+                if (ci, fr) not in views or len(views[(ci, fr)][0]) < min_dots:
+                    continue
+                ids, px = views[(ci, fr)]
+                p = pnp_pose(grid.object_points(ids), px, K)
+                if p is not None and p[2] < view_gate_px:
+                    good[(ci, fr)] = p
     if any((ci, ref) not in good for ci in range(ncam)):
         raise ValueError(f"reference frame {ref} is not clean in all {ncam} cameras")
     n_pnp = len(good)
@@ -865,6 +1028,58 @@ def rigid_fit(A: np.ndarray, B: np.ndarray) -> np.ndarray:
     R = U @ np.diag([1.0, 1.0, np.sign(np.linalg.det(U @ Vt))]) @ Vt
     out: np.ndarray = (A - ca) @ R + cb
     return out
+
+
+def ray_plate_pose(
+    object_pts: np.ndarray, triangulated_pts: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """``(R, t, rms_mm)`` placing plate object points on triangulated points.
+
+    Column convention, like the bundle's plate poses: world points are
+    ``object_pts @ R.T + t``.  Kabsch without scaling (the plate's pitch is
+    known), so ``rms_mm`` is the rigid-fit residual of the triangulated dots --
+    a labelling/consistency number that uses no camera model beyond the rays
+    the points were triangulated from.
+    """
+    A = np.asarray(object_pts, float)
+    B = np.asarray(triangulated_pts, float)
+    if len(A) < 3 or len(A) != len(B):
+        raise ValueError("need at least 3 paired points")
+    ca, cb = A.mean(0), B.mean(0)
+    U, _, Vt = np.linalg.svd((A - ca).T @ (B - cb))
+    R = Vt.T @ np.diag([1.0, 1.0, np.sign(np.linalg.det(U @ Vt))]) @ U.T
+    t = cb - R @ ca
+    fitted = A @ R.T + t
+    rms = float(np.sqrt(np.mean(np.sum((fitted - B) ** 2, 1))))
+    return np.asarray(R, float), np.asarray(t, float), rms
+
+
+def _trimmed_rigid_pose(
+    object_pts: np.ndarray, triangulated_pts: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Rigid plate pose with gross triangulated outliers trimmed away.
+
+    A mislabelled dot in one camera triangulates to a ghost position; plain
+    Kabsch over all dots lets those few points tilt the frame pose enough to
+    fail the exact gate for *good* views of the same frame.  Iterate: fit,
+    drop points further than ~4x the median residual (MAD-aware), refit.
+    On clean data nothing is dropped and this is :func:`ray_plate_pose`.
+    """
+    A = np.asarray(object_pts, float)
+    B = np.asarray(triangulated_pts, float)
+    keep = np.ones(len(A), bool)
+    R, t, _rms = ray_plate_pose(A, B)
+    for _ in range(4):
+        resid = np.linalg.norm(A @ R.T + t - B, axis=1)
+        med = float(np.median(resid[keep]))
+        mad = float(np.median(np.abs(resid[keep] - med)))
+        cutoff = med + max(3.0 * med, 6.0 * 1.4826 * mad, 1e-9)
+        new_keep = resid <= cutoff
+        if new_keep.sum() < 6 or np.array_equal(new_keep, keep):
+            break
+        keep = new_keep
+        R, t, _rms = ray_plate_pose(A[keep], B[keep])
+    return R, t
 
 
 @dataclass

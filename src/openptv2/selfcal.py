@@ -27,7 +27,7 @@ from typing import Any
 import numpy as np
 
 from openptv2.bundle import observation_sparsity, run_bundle
-from openptv2.loco import project_pixels
+from openptv2.loco import project_pixels, ray_residuals
 
 # parameter groups: name -> (getter, setter, prior sigma)
 _EXT_SIGMA = (0.5, 0.5, 0.5, 0.002, 0.002, 0.002)          # mm, rad
@@ -259,6 +259,7 @@ def joint_self_calibrate(
     huber_px: float = 0.7,
     anneal: tuple = (8.0, 3.0, 1.0),
     max_nfev: int = 25,
+    residual_mode: str = "reprojection",
     verbose: int = 0,
     body: KnownBody | None = None,
     dumbbell: Dumbbell | None = None,
@@ -268,7 +269,26 @@ def joint_self_calibrate(
 ) -> SelfCalResult:
     """Fit camera parameters and 3D positions to ``obs_px`` ``(N, C, 2)`` (NaN where a camera has no blob), starting from
     positions ``x0`` ``(N, 3)`` mm. ``body`` / ``dumbbell`` anchor the scale (see the module docstring; ``vpar`` is needed to
-    triangulate dumbbell starts when ``Dumbbell.xyz0`` is None). Returns new calibrations (the inputs are not modified)."""
+    triangulate dumbbell starts when ``Dumbbell.xyz0`` is None). Returns new calibrations (the inputs are not modified).
+
+    ``residual_mode="ray"`` replaces reprojection residuals with exact
+    point-to-ray distances (px-equivalent, see `loco.ray_residuals`): rays are
+    re-traced from the observations at the current parameters on every
+    evaluation, so no MmLut is needed — and none is used: any table carried by
+    the input calibrations is dropped on the private copies, because it was
+    baked for the starting parameters the fit then changes.
+
+    ``residual_mode="ray_then_reprojection"`` runs the two scorings **in
+    sequence, never together**: the ray
+    residuals carry the annealed main fit, then a short reprojection polish at
+    the final Huber scale finishes in plain image pixels — the units the
+    result is judged in. Sequential stages count each observation once
+    (simultaneous residuals would double-count it against the priors/anchors),
+    and the polish starts from the ray optimum, so normally a handful of
+    evaluations. Priors stay anchored at the original start across both
+    stages. ``rms_before_px``/``rms_after_px`` are image-space RMS for this
+    mode (px-equivalent ray RMS for ``"ray"``).
+    """
     obs_px = np.asarray(obs_px, float)
     x0 = np.asarray(x0, float)
     n_tr = len(obs_px)
@@ -296,14 +316,19 @@ def joint_self_calibrate(
     if extra_obs:
         obs_px = np.concatenate([obs_px] + extra_obs)
         x0 = np.concatenate([x0] + extra_x0)
+    if residual_mode not in ("reprojection", "ray", "ray_then_reprojection"):
+        raise ValueError(
+            f"residual_mode must be 'reprojection', 'ray' or 'ray_then_reprojection', got {residual_mode!r}"
+        )
     n = len(obs_px)
     cur = [copy.deepcopy(c) for c in cals]
     # Drop any MmLut carried over from the input calibrations: it was baked
     # for the *starting* parameters, and resid() below changes those
     # parameters every evaluation. Projecting with a stale table would
     # silently freeze mmf's dependence on them (wrong residual/Jacobian).
-    # The exact iterative solve is used throughout the fit instead; callers
-    # can rebake with multimed.prepare_mmluts afterwards (milliseconds).
+    # Reprojection mode then uses the exact iterative solve; ray mode does
+    # not use a table at all. Callers can rebake afterwards with
+    # multimed.prepare_mmluts (milliseconds).
     for c in cur:
         c.mmlut.data = None
         c.mmlut.max_err_px = -1.0
@@ -403,14 +428,25 @@ def joint_self_calibrate(
         if mm_names:
             _mm_set(x[mm_cols])
 
+    # the scoring used by resid(); switched between stages below (hybrid mode
+    # also scores the starting point in image pixels for the before-RMS)
+    stage_mode = "reprojection" if residual_mode == "ray_then_reprojection" else residual_mode
+
     def resid(x: Any) -> Any:
         apply(x)
         pts = x[n_par:].reshape(n, 3)
         out = []
-        for c in range(n_cams):
-            r = rows_of[c]
-            if len(r):
-                out.append((project_pixels(pts[r], cur[c], cpar) - obs_px[r, c]).ravel())
+        if stage_mode == "ray":
+            rr = ray_residuals(pts, obs_px, cur, cpar, valid)
+            for c in range(n_cams):
+                r = rows_of[c]
+                if len(r):
+                    out.append(rr[r, c].ravel())
+        else:
+            for c in range(n_cams):
+                r = rows_of[c]
+                if len(r):
+                    out.append((project_pixels(pts[r], cur[c], cpar) - obs_px[r, c]).ravel())
         out.append((x[:n_par] - x_cam0) / sig_all)
         if body_idx is not None:
             assert body is not None
@@ -466,11 +502,24 @@ def joint_self_calibrate(
     r0 = resid(x_start)[:n_res_obs]
     # coarse to fine: with a large starting error every residual looks like an outlier to a tight Huber loss and the fit
     # stalls; start with a wide one (``anneal`` = multiples of ``huber_px``, the last is the final loss) and narrow it.
+    # Hybrid mode: ray residuals carry the anneal, then ONE reprojection polish at the final scale (no anneal needed:
+    # it starts at the ray optimum).
+    stages: list[tuple[str, Any, int]] = []
+    if residual_mode == "ray_then_reprojection":
+        # polish cap: it starts at the ray optimum, so a few evaluations settle it
+        stages = [("ray", anneal or (1.0,), max_nfev), ("reprojection", (1.0,), min(max_nfev, 10))]
+    elif residual_mode == "ray":
+        stages = [("ray", anneal or (1.0,), max_nfev)]
+    else:
+        stages = [("reprojection", anneal or (1.0,), max_nfev)]
     x_cur, nfev_total = x_start, 0
-    for k, mult in enumerate(anneal or (1.0,)):
-        sol = run_bundle(resid, x_cur, sp, x_scale="jac", loss="huber", f_scale=huber_px * mult,
-                         max_nfev=max_nfev, tr_solver="lsmr", verbose=verbose)
-        x_cur, nfev_total = sol.x, nfev_total + int(sol.nfev)
+    sol = None
+    for stage_mode, stage_anneal, stage_nfev in stages:
+        for mult in stage_anneal:
+            sol = run_bundle(resid, x_cur, sp, x_scale="jac", loss="huber", f_scale=huber_px * mult,
+                             max_nfev=stage_nfev, tr_solver="lsmr", verbose=verbose)
+            x_cur, nfev_total = sol.x, nfev_total + int(sol.nfev)
+    assert sol is not None
     r1 = resid(sol.x)[:n_res_obs]
     apply(sol.x)
     names = ("ext", "pp", "radial", "decentering")
