@@ -87,7 +87,9 @@ Per run, starting from a copy of a known-good YAML in this dataset (or
 
 - **`cal_ori`** (`fixp_name`, `img_cal_name`, `img_ori`) and **`ptv.img_cal`**
   -- point at the shared calibration directory, relative to this YAML's own
-  location (see path resolution above).
+  location (see path resolution above). Processing reads the camera files named
+  in `cal_ori.img_ori`; `ptv.img_cal` + `.ori` only when `img_ori` is empty. A run
+  prints a warning for every camera where the two name different files.
 - **`man_ori.nr`** + **`man_ori_coordinates`** -- 4 calibration-body point
   IDs visible in *every* camera (check each camera's
   `calib_matches/cam{N}_matches.txt` -- an ID only appears there if it was

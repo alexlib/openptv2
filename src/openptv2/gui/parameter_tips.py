@@ -34,10 +34,10 @@ MAIN_TIPS: dict[str, tuple[str, str]] = {
     "Name_2_Image": ("ptv.img_name", "Image of camera 2 shown after Start, used to check detection."),
     "Name_3_Image": ("ptv.img_name", "Image of camera 3 shown after Start, used to check detection."),
     "Name_4_Image": ("ptv.img_name", "Image of camera 4 shown after Start, used to check detection."),
-    "Cali_1_Image": ("ptv.img_cal", "Calibration of camera 1: the base name of its .ori and .addpar files."),
-    "Cali_2_Image": ("ptv.img_cal", "Calibration of camera 2: the base name of its .ori and .addpar files."),
-    "Cali_3_Image": ("ptv.img_cal", "Calibration of camera 3: the base name of its .ori and .addpar files."),
-    "Cali_4_Image": ("ptv.img_cal", "Calibration of camera 4: the base name of its .ori and .addpar files."),
+    "Cali_1_Image": ("ptv.img_cal", "Calibration of camera 1 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ)."),
+    "Cali_2_Image": ("ptv.img_cal", "Calibration of camera 2 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ)."),
+    "Cali_3_Image": ("ptv.img_cal", "Calibration of camera 3 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ)."),
+    "Cali_4_Image": ("ptv.img_cal", "Calibration of camera 4 for parameter sets without cal_ori.img_ori: the base name of its .ori and .addpar files. When cal_ori.img_ori names a file, that file is read and this one is ignored (with a warning if they differ)."),
     "Refr_Air": ("ptv.mmp_n1", "Refractive index where the cameras are (air: 1.0)."),
     "Refr_Glass": ("ptv.mmp_n2", "Refractive index of the window (glass about 1.5, acrylic 1.49)."),
     "Refr_Water": ("ptv.mmp_n3", "Refractive index of the fluid (water 1.33). Equal to air for no refraction."),
@@ -127,7 +127,7 @@ CAL_TIPS: dict[str, tuple[str, str]] = {
        for n in (2, 3, 4)},
     "ori_cam_1": ("cal_ori.img_ori", "The calibration result of camera 1 (e.g. cal/cam1.tif.ori): the camera's "
                   "position and angles. The lens and sensor terms go to the .addpar file of the same name. "
-                  "The orientation buttons overwrite both and keep a .bck copy."),
+                  "The orientation buttons overwrite both and keep a .bck copy. Processing reads this file."),
     **{f"ori_cam_{n}": ("cal_ori.img_ori", f"The calibration result of camera {n} (.ori, with its .addpar).")
        for n in (2, 3, 4)},
     "fixp_name": ("cal_ori.fixp_name", "The calibration target's known points: one line per dot, 'id x y z' in "

@@ -96,15 +96,16 @@ def _resolve(name: str, folder: Path) -> Path:
 
 
 def _calibration_files(params: dict, folder: Path) -> list[Path]:
-    """The files the run engine reads a camera's calibration from (``ptv.img_cal``
-    plus ``.ori`` and ``.addpar``, as ``pipeline.calibration`` does)."""
+    """The files the run engine reads a camera's calibration from (``pipeline.calibration.calibration_files``:
+    ``cal_ori.img_ori``, else ``ptv.img_cal`` plus ``.ori``), with their ``.addpar``."""
+    from openptv2.pipeline.calibration import calibration_files
+
+    n = int(params.get("num_cams") or max(len((params.get("cal_ori") or {}).get("img_ori") or []),
+                                          len((params.get("ptv") or {}).get("img_cal") or [])))
     out = []
-    for base in (params.get("ptv") or {}).get("img_cal") or []:
-        if not base:
-            continue
-        b = str(base)
-        ori, addpar = (b, b[:-4] + ".addpar") if b.endswith(".ori") else (b + ".ori", b + ".addpar")
-        out += [_resolve(ori, folder), _resolve(addpar, folder)]
+    for ori, addpar in calibration_files(params, n):
+        if ori:
+            out += [_resolve(ori, folder), _resolve(addpar, folder)]
     return out
 
 
