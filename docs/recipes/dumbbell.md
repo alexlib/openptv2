@@ -26,14 +26,14 @@ python scripts/synthetic_dumbbell.py dumbbell_demo
 ```text
 frames used 40 of 40; true bar 46.0 mm, told to the program 46.0 mm
 camera   position error (mm)   angle error (deg)
-  2       3.40 ->  0.13        0.203 -> 0.013
+  2       3.40 ->  0.13        0.203 -> 0.014
   3       3.20 ->  0.05        0.336 -> 0.004
   4       2.61 ->  0.17        0.547 -> 0.021
-bar length measured with the cameras: 45.76 -> 45.99 mm
+bar length measured with the cameras: 45.69 -> 45.99 mm
 ```
 
 Read it like this: before the fit the cameras were 2.6 to 3.4 mm from the truth, after it 0.05 to 0.17 mm. The bar, measured with the cameras
-you have, went from 45.76 mm to 45.99 mm. **This last number is your check.** On real data you do not know the camera errors,
+you have, went from 45.69 mm to 45.99 mm. **This last number is your check.** On real data you do not know the camera errors,
 but you do know the bar.
 
 ## 3. What a wrong bar length does
@@ -47,10 +47,10 @@ python scripts/synthetic_dumbbell.py dumbbell_demo_wrong --claimed-length 47
 ```text
 frames used 40 of 40; true bar 46.0 mm, told to the program 47.0 mm
 camera   position error (mm)   angle error (deg)
-  2       3.40 ->  5.19        0.203 -> 0.017
-  3       3.20 -> 22.35        0.336 -> 0.002
-  4       2.61 -> 21.48        0.547 -> 0.013
-bar length measured with the cameras: 45.76 -> 47.00 mm
+  2       3.40 ->  5.12        0.203 -> 0.017
+  3       3.20 -> 22.46        0.336 -> 0.002
+  4       2.61 -> 21.55        0.547 -> 0.016
+bar length measured with the cameras: 45.69 -> 47.00 mm
 ```
 
 The cameras are now worse than before (up to 22 mm off). They are *consistent*, the bar measures 47.00 mm, and the fit looks perfect.
