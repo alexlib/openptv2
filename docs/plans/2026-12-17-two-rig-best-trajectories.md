@@ -47,11 +47,22 @@ jump 2.0 % / 2.4 % (now 7.3 % / 6.4 %), points on jump-free tracks of 50+ frames
 The cleaning takes 15 minutes per 200 frames, nearly all in the smoothing spline (19 ms per track with GCV, five
 passes); a speed-up belongs in postptv (Savitzky–Golay for the inner passes, spline only at the end).
 
+## Whole recording (rig 1–4: 1901–2400, rig 5–8: 1901–2332)
+
+| | before | confirm 12 + both + despike 6 |
+|---|---|---|
+| switches, rig 1–4 / rig 5–8 (cross-rig check, each against the other rig of the same pipeline) | 275 / 279 | 11 / 13 |
+| right links (agreeing), rig 1–4 | 699k | 712k |
+| jumps per 1000 points, merged | 2.17 | 0.57 |
+| share of points on a track with a jump, merged | 15.5 % | 6.0 % |
+| points on jump-free tracks of 50+ frames, merged | 1.54 M | 1.73 M |
+| median track length, merged (10+ frames) | 107 | 115 |
+
 ## Plan
 
 1. Despike before cleaning: done, `build_postptv_clean.py --despike 6` (bench/despike.py).
 2. Stage-2 YAMLs: `track.confirm_tol: 12`, `track.direction: both`; despike in the cleaning.
-3. Rebuild the whole recording (`run_selfcal8_c12*.zarr`, `merged_selfcal8_c12*.zarr`) (tracking only: the matched points do not change), clean, merge; report against
+3. Done: rebuild the whole recording (`run_selfcal8_c12*.zarr`, `merged_selfcal8_c12*.zarr`) (tracking only: the matched points do not change), clean, merge; report against
    the current merged dataset with the two checks above.
 4. Safer stitch test (cubic through both pieces) in postptv/flowtracks, where joining lives.
 5. One position per bubble from both rigs (stage 2, step 4 of the user's workflow). openptv2's matching handles
