@@ -74,3 +74,25 @@ passes); a speed-up belongs in postptv (Savitzky–Golay for the inner passes, s
    enters or leaves the overlap, the position steps between one rig's copy and the fused point (1–2 mm, the bend
    left between the rigs), which adds kinks: the fused product needs a smooth hand-over (or the bend removed)
    before it is better everywhere.
+
+## Safer joining (postptv branch `feat/safe-stitch`, all settings off by default)
+
+The joint cubic alone is not a safe join test. On the cleaned tracks, a cubic through 5 + 5 points fits true joins
+within 5–6 mm (99.5th pct.), but at gaps of 4 frames or more it also fits 70–99 % of wrong candidates (another
+bubble near the extrapolated position with a similar velocity): bubbles move alike, and over 1 s a path is not
+predictable to better than the bubble spacing. So a join needs three things: the old extrapolation test, one cubic
+through both pieces within `stitch_fit_mm`, and no second candidate at either end (`stitch_unique`). At the end of
+the chain, points whose second difference is still above `jump_mm` are dropped and the track cut there; pieces that
+fit one cubic are joined again (a single bad point heals, a switch does not), and a last cut removes any jump left.
+
+Frames 2101–2300, rig 1–4 (confirm 12 + both + despike 6), cross-rig check against rig 5–8 at steps of 1, 4 and 12
+frames (a wrong join across a gap shows up at the longer steps):
+
+| cleaning | median length | jumps > 10 mm | jumps > 5 mm per 1000 pts | points on jump-free 50+ tracks | switches lag 1 / 4 / 12 |
+|---|---|---|---|---|---|
+| today's chain | 101 | 176 | 7.1 | 488k | 5 / 55 / 105 |
+| + jump removal only | 100 | 0 | 6.5 | 496k | 5 / 50 / 91 |
+| + fit 5 mm, unique, jump removal | 93 | 0 | 6.0 | 491k | 5 / 41 / 76 |
+| same, gaps ≤ 3 frames | 78 | 0 | 5.9 | 476k | 5 / 34 / 74 |
+
+Chosen: fit 5 mm + unique + jump removal 10 mm (gaps as before), for the whole recording.
