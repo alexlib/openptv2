@@ -11,7 +11,7 @@ from openptv2.plugins.loader import (
     BUILTIN_TRACKING_PLUGINS,
     resolve_plugin_module,
 )
-from openptv2.tracking_presets import apply_preset
+from openptv2.tracking_setup import apply_tracking_setup, resolve_tracking_setup
 
 
 def test_builtin_plugins_registration():
@@ -22,7 +22,6 @@ def test_builtin_plugins_registration():
         "standard_forward",
         "two_directional",
         "fast_3d",
-        "splitter_tracking",
     ]
     for plugin_name in expected_plugins:
         assert plugin_name in BUILTIN_TRACKING_PLUGINS
@@ -32,11 +31,12 @@ def test_builtin_plugins_registration():
 
 
 @pytest.mark.parametrize(
-    "preset_name",
-    ["fast_3d", "standard_forward", "full_multipass", "splitter_tracking"],
+    ("name", "tracker"),
+    [("fast_3d", "fast_3d"), ("standard_forward", "trackcorr"), ("full_multipass", "trackcorr"),
+     ("splitter_tracking", "fast_3d")],
 )
-def test_apply_preset_preserves_kinematic_bounds(preset_name):
-    """Verify that applying a preset or plugin choice does not touch or overwrite kinematic search limits."""
+def test_tracker_choice_preserves_kinematic_bounds(name, tracker):
+    """Choosing a tracker (also by an old name) does not touch the kinematic search limits."""
     custom_track = {
         "dvxmin": -42.5,
         "dvxmax": 88.0,
@@ -49,9 +49,8 @@ def test_apply_preset_preserves_kinematic_bounds(preset_name):
     }
     plugins_cfg = {}
 
-    updated_track, updated_plugins = apply_preset(
-        preset_name, custom_track, plugins_cfg
-    )
+    setup = resolve_tracking_setup(custom_track, {"selected_tracking": name})
+    updated_track, updated_plugins = apply_tracking_setup(setup, custom_track, plugins_cfg)
 
     # Check that every single custom kinematic limit is preserved without modification
     assert updated_track["dvxmin"] == -42.5
@@ -63,8 +62,7 @@ def test_apply_preset_preserves_kinematic_bounds(preset_name):
     assert updated_track["angle"] == 135.0
     assert updated_track["dacc"] == 9.5
 
-    # Check that selected_tracking is set correctly in plugins section
-    assert updated_plugins["selected_tracking"] == preset_name
+    assert updated_track["tracker"] == tracker
 
 
 def test_custom_plugin_name_preserves_kinematic_bounds():
@@ -81,14 +79,10 @@ def test_custom_plugin_name_preserves_kinematic_bounds():
     }
     plugins_cfg = {}
 
-    updated_track, updated_plugins = apply_preset(
-        "custom_plugin",
-        custom_track,
-        plugins_cfg,
-        custom_plugin_name="my_research_plugin",
-    )
+    setup = resolve_tracking_setup(custom_track, {"selected_tracking": "my_research_plugin"})
+    assert setup.custom
+    updated_track, updated_plugins = apply_tracking_setup(setup, custom_track, plugins_cfg)
 
-    assert updated_plugins["selected_tracking"] == "my_research_plugin"
     assert updated_track["dvxmin"] == -5.0
     assert updated_track["dvxmax"] == 5.0
 

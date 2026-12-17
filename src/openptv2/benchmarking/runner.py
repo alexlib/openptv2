@@ -29,8 +29,6 @@ _CORE_PRESETS = {
     "full_multipass",
     "cython_epipolar_tracking",
     "openptv_epipolar",
-    "4be",
-    "four_be",
 }
 
 

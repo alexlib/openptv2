@@ -4,6 +4,17 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+### The retired trackers are removed
+
+* The code of the trackers retired in 2026-11 is deleted: the `unified`, `4be`/`four_be`, `hybrid_deltat_3d`/`multi_deltat_3d` and
+  `holistic` plugins, and the modules only they used (`tracking_presets`, `tracking_probe`, `tracking_estimator`), about 3,700 lines.
+  Three trackers remain: `two_phase` (default), `trackcorr` and `fast_3d`; `track.holistic_rounds` adds the merged-blob loop to
+  `two_phase`.
+* Nothing changes for a YAML or script that names an old tracker: as before, it runs on the nearest kept tracker with a warning
+  (`unified`, `holistic` -> `two_phase`, `holistic` with two merged-blob rounds; `4be`, `hybrid_deltat_3d`, `multi_deltat_3d`,
+  `splitter_tracking` -> `fast_3d`).
+* The unreferenced notebook `notebooks/marimo_ui_parameters.py` (replaced by the parameters notebook of the GUI) is removed.
+
 ## 0.6.1 (2026-11-29)
 
 Fixes the parallel sequence step and the trajectory ROI, adds Python 3.14 wheels, and speeds up the spatial consensus. Nothing in the

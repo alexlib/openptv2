@@ -127,18 +127,3 @@ class TestTrackerContract:
             assert prev.dtype == np.int32 or prev.dtype == np.int64
             assert nxt.dtype == np.int32 or nxt.dtype == np.int64
 
-
-class TestPresetConfigContract:
-    def test_preset_configs_have_required_keys(self):
-        from openptv2.tracking_presets import PRESET_CONFIGS
-        required = {"track_mode", "flagNewParticles", "postprocess", "selected_tracking"}
-        for name, cfg in PRESET_CONFIGS.items():
-            assert required.issubset(cfg.keys()), f"preset {name} missing keys"
-
-    def test_preset_config_values_sane(self):
-        from openptv2.tracking_presets import PRESET_CONFIGS
-        for name, cfg in PRESET_CONFIGS.items():
-            assert cfg["track_mode"] in (0, 1), f"preset {name} bad track_mode"
-            assert cfg["flagNewParticles"] in (True, False)
-            assert cfg["postprocess"] in (True, False)
-            assert isinstance(cfg["selected_tracking"], str)

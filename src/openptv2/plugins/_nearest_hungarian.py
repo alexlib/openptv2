@@ -1,7 +1,8 @@
 """Frame-by-frame 3D kinematic prediction + Hungarian assignment.
 
-Private helper: the coarse pass of the hybrid_deltat_3d plugin. It is not a
-tracking plugin of its own.
+Private helper, kept for the analysis scripts that use it (``scripts/analyze_tracking_gap.py``,
+``scripts/extract_tracking_params_from_myptv.py``). It was the coarse pass of the retired ``hybrid_deltat_3d``
+plugin, deleted on 2026-12-17; it is not a tracking plugin of its own.
 
 - 2-frame velocity-bounded initialization
 - Multi-frame polynomial position prediction with acceleration search bounds

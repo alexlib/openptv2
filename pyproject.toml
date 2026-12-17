@@ -326,14 +326,6 @@ module = "openptv2.plugins.default_tracking"
 disallow_untyped_defs = false
 
 [[tool.mypy.overrides]]
-module = "openptv2.plugins.four_be_tracking"
-disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
-module = "openptv2.plugins.hybrid_deltat_3d"
-disallow_untyped_defs = false
-
-[[tool.mypy.overrides]]
 module = "openptv2.plugins._nearest_hungarian"
 disallow_untyped_defs = false
 
