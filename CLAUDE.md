@@ -58,6 +58,15 @@ uv run python setup.py build_ext --inplace
 # annotate=True is already set in setup.py — every rebuild generates <module>.html
 ```
 
+### GUI tests: run them locally before pushing
+
+CI does not run `tests/gui` (no display; decided 2026-12-17, it stays so). Run them on your machine before every
+push that touches the GUI, the pipeline or the plugins:
+
+```bash
+uv run pytest tests/gui -q
+```
+
 ### Pure-Python fallback tests
 
 `uv run python scripts/run_fallback_tests.py` runs the `algorithms/*.py` sources

@@ -1,6 +1,6 @@
 # One clear tracker setup: three trackers, two switches, one add-on
 
-> **Status 2026-12-17:** Stages 1–5 done. Open: stage 6, deleting the retired trackers; see the [open-work plan](2026-12-17-open-work.md), section 1.
+> **Status 2026-12-17:** Stages 1–5 done. Stage 6 (deleting the retired trackers) decided for now, without the one-release wait; see the [open-work plan](2026-12-17-open-work.md), section 1.
 
 Date: 2026-11-21. Branch `plan/what-we-missed`. Follows the comparison of `3d_hybrid` and `two_phase`
 (they are near-twins under different names) and the legacy comparison in
