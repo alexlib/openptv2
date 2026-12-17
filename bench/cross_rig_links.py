@@ -7,7 +7,10 @@ t+1, A's point at t+1 must be near B's point at t+1 too: the link "agrees". If i
 two rigs' copies drifting apart). Against a fixed rig B, fewer disagreeing links means fewer wrong links
 in A; more agreeing links means more correct links kept.
 
-    uv run python bench/cross_rig_links.py --b B_STORE A_STORE [A_STORE ...] [--first F --last L] [--near 6]
+    uv run python bench/cross_rig_links.py --b B_STORE A_STORE [A_STORE ...] [--first F --last L] [--near 6] [--lag 1]
+
+With --lag L the step is t -> t+L on the same track instead of t -> t+1: a wrong join across a gap (points
+filled in between) shows up as a switch at the lags that span it.
 
 Both stores must be in the same world (the 8-camera calibration puts both rigs in one).
 """
@@ -30,7 +33,7 @@ def by_frame(tm):
     return {int(f): order[a:b] for f, a, b in zip(frames, start, stop)}
 
 
-def check(a_store: Path, b, near: float, far: float, first, last) -> dict:
+def check(a_store: Path, b, near: float, far: float, first, last, lag: int = 1) -> dict:
     tjb, tmb, pb, fb, trees, nxt_b = b
     tja, tma, pa = load(a_store, first=first, last=last)
     pa = pa * unit_scale(pa)
@@ -42,13 +45,15 @@ def check(a_store: Path, b, near: float, far: float, first, last) -> dict:
         d, j = trees[f].query(pa[idx], distance_upper_bound=near)
         ok = np.isfinite(d)
         partner[idx[ok]] = fb[f][j[ok]]
-    link = np.flatnonzero((tja[1:] == tja[:-1]) & (np.diff(tma) == 1))  # A link i -> i+1
+    link = np.flatnonzero((tja[lag:] == tja[:-lag]) & (tma[lag:] - tma[:-lag] == lag))  # A link i -> i+lag
     p = partner[link]
     has = p >= 0
-    p_next = np.where(has, nxt_b[np.maximum(p, 0)], -1)  # B's next point on the same track, or -1
+    p_next = np.where(has, p, -1)
+    for _ in range(lag):  # B's point lag frames later on the same track, or -1
+        p_next = np.where(p_next >= 0, nxt_b[np.maximum(p_next, 0)], -1)
     testable = has & (p_next >= 0)
     i = link[testable]
-    dist = np.linalg.norm(pa[i + 1] - pb[p_next[testable]], axis=1)
+    dist = np.linalg.norm(pa[i + lag] - pb[p_next[testable]], axis=1)
     agree = dist < near
     switch = dist > far
     return {
@@ -82,9 +87,10 @@ def main() -> None:
     ap.add_argument("--far", type=float, default=15.0, help="another bubble when farther than this [mm]")
     ap.add_argument("--first", type=int, default=None)
     ap.add_argument("--last", type=int, default=None)
+    ap.add_argument("--lag", type=int, default=1, help="step t -> t+lag on the same track (default 1)")
     args = ap.parse_args()
     b = load_b(args.b, args.near, args.first, args.last)
-    rows = [check(s, b, args.near, args.far, args.first, args.last) for s in args.a_stores]
+    rows = [check(s, b, args.near, args.far, args.first, args.last, args.lag) for s in args.a_stores]
     print(f"reference B: {args.b}; same bubble < {args.near} mm, switch > {args.far} mm")
     for k in rows[0]:
         print(f"{k:18s} " + " ".join(f"{r[k]:>12.2f}" if isinstance(r[k], float) else f"{r[k]!s:>12s}"

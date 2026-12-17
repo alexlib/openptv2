@@ -1,0 +1,426 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the volume fills the screen; a quiet header (what this is, live counts) and a control dock float over it. */
+:root {
+  --bg: #06080c;
+  --panel: rgba(13, 17, 24, 0.84);
+  --rule: #243040;
+  --fg: #e3e8ee;
+  --muted: #8d9aab;
+  --accent: #ffb25c;
+  --display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --text: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--text); overflow: hidden; }
+#stage { position: fixed; inset: 0; touch-action: none; }
+#gl, #ov { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#gl { cursor: grab; }
+#gl.dragging { cursor: grabbing; }
+#ov { pointer-events: none; }
+.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { position: absolute; top: 0; left: 0; right: 0; padding-top: calc(env(safe-area-inset-top, 0px) + 14px);
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 24px; flex-wrap: wrap; pointer-events: none; }
+h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.45rem; letter-spacing: 0.01em; text-wrap: balance; }
+.sub { margin-top: 2px; color: var(--muted); font-size: 0.86rem; }
+.facts { margin-top: 8px; display: flex; gap: 6px 18px; flex-wrap: wrap; font-family: var(--mono); font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.facts b { color: var(--fg); font-weight: 500; }
+.legend { pointer-events: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; min-width: 200px; font-size: 0.74rem; }
+.legend .lab { font-family: var(--display); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.68rem; color: var(--muted); margin-bottom: 6px; }
+.ramp { height: 8px; border-radius: 2px; }
+.ticks { display: flex; justify-content: space-between; font-family: var(--mono); color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.sw { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+.sw i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+footer { position: absolute; left: 0; right: 0; bottom: 0; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); padding-top: 10px;
+  background: linear-gradient(to top, rgba(6, 8, 12, 0.92) 55%, rgba(6, 8, 12, 0)); display: grid; gap: 8px; }
+.row { display: flex; align-items: center; gap: 10px 18px; flex-wrap: wrap; }
+.row.time { flex-wrap: nowrap; }
+button, select { font: 500 0.82rem var(--text); color: var(--fg); background: #141b25; border: 1px solid var(--rule); border-radius: 5px; padding: 6px 12px; cursor: pointer; }
+button:hover, select:hover { border-color: #3a4b60; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#play { min-width: 76px; font-weight: 600; }
+#frame { flex: 1; min-width: 0; accent-color: var(--accent); }
+#clock { font-family: var(--mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fg); min-width: 15ch; text-align: right; }
+label.ctl { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+label.ctl input[type=range] { width: 110px; accent-color: var(--accent); }
+label.ctl output { font-family: var(--mono); color: var(--fg); min-width: 3.5ch; font-variant-numeric: tabular-nums; }
+.hint { font-size: 0.74rem; color: var(--muted); margin-left: auto; }
+[hidden] { display: none !important; }
+#msg { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-size: 0.85rem; color: var(--muted); pointer-events: none; }
+@media (max-width: 640px) { .hint { display: none; } h1 { font-size: 1.2rem; } label.ctl input[type=range] { width: 80px; } .legend { min-width: 0; } }
+</style>
+
+<div id="stage">
+  <canvas id="gl" aria-label="3D view of the bubble trajectories; drag to turn, wheel to zoom, shift-drag to pan"></canvas>
+  <canvas id="ov"></canvas>
+  <div id="msg">Unpacking trajectories…</div>
+  <header class="gutter">
+    <div>
+      <h1 id="title">__TITLE__</h1>
+      <div class="sub" id="subtitle"></div>
+      <div class="facts" id="facts"></div>
+    </div>
+    <div class="legend" id="legend" aria-live="polite"></div>
+  </header>
+  <footer class="gutter">
+    <div class="row time">
+      <button id="play" type="button" aria-label="Play or pause">Pause</button>
+      <input id="frame" type="range" min="0" max="1" value="0" step="1" aria-label="Frame">
+      <span id="clock">frame –</span>
+    </div>
+    <div class="row">
+      <label class="ctl">Tail <input id="tail" type="range" min="1" max="80" value="25"><output id="tailv">25</output></label>
+      <label class="ctl">Min. length <input id="minlen" type="range" min="10" max="300" value="10" step="5"><output id="minlenv">10</output></label>
+      <label class="ctl">Colour
+        <select id="mode"><option value="0">speed</option><option value="1">vertical velocity</option><option value="2">rig</option></select></label>
+      <label class="ctl">Playback
+        <select id="rate"><option value="5">0.5×</option><option value="10" selected>1× (10 Hz)</option><option value="20">2×</option><option value="40">4×</option></select></label>
+      <button id="reset" type="button">Reset view</button>
+      <span class="hint">drag: turn · shift-drag: pan · wheel: zoom · space: play</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const META = /*__META__*/null;
+const EMBED = /*__DATA__*/null;
+const UP = { x: 0, y: 1, z: 2 }[META.up || "y"];
+
+async function loadBytes() {
+  let u8;
+  if (EMBED) {
+    const s = atob(EMBED);
+    u8 = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  } else {
+    const r = await fetch("tracks.dat");
+    if (!r.ok) throw new Error("tracks.dat: " + r.status);
+    u8 = new Uint8Array(await r.arrayBuffer());
+  }
+  if (u8[0] === 0x1f && u8[1] === 0x8b) {
+    const st = new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"));
+    u8 = new Uint8Array(await new Response(st).arrayBuffer());
+  }
+  return u8;
+}
+
+function unpack(u8) {
+  const n = META.n_tracks, N = META.n_points, F = META.n_frames, q = META.q;
+  const b = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+  let off = 0;
+  const tf = new Uint16Array(b, off, n); off += 2 * n;
+  const tl = new Uint16Array(b, off, n); off += 2 * n;
+  const first = new Uint16Array(b, off, 3 * n); off += 6 * n;
+  const steps = new Int16Array(b, off, 3 * (N - n)); off += 6 * (N - n);
+  const tr = new Uint8Array(b, off, n); off += n;
+  const dfr = new Uint8Array(b, off, N - n);
+  // display axes: [a, UP, c] -> GL x, y, z with y up
+  const ax = [0, 1, 2].filter((k) => k !== UP);
+  const perm = [ax[0], UP, ax[1]];
+  const size = META.size, lo = META.lo;
+  const half = [size[0] / 2, size[1] / 2, size[2] / 2];
+  const P = new Float32Array(3 * N), A = new Float32Array(4 * N), R = new Uint8Array(N);
+  const raw = [0, 0, 0];
+  let v = 0, s = 0;
+  for (let k = 0; k < n; k++) {
+    let qx = first[3 * k], qy = first[3 * k + 1], qz = first[3 * k + 2];
+    const L = tl[k];
+    let f = tf[k];
+    for (let j = 0; j < L; j++) {
+      if (j > 0) { qx += steps[3 * s]; qy += steps[3 * s + 1]; qz += steps[3 * s + 2]; f += dfr[s]; s++; }
+      raw[0] = qx * q - half[0]; raw[1] = qy * q - half[1]; raw[2] = qz * q - half[2];
+      P[3 * v] = raw[perm[0]]; P[3 * v + 1] = raw[perm[1]]; P[3 * v + 2] = raw[perm[2]];
+      A[4 * v] = f; A[4 * v + 1] = L; R[v] = tr[k];
+      v++;
+    }
+  }
+  // speed and vertical velocity [m/s] from central differences of the (smoothed) positions
+  const fps = META.fps;
+  v = 0;
+  for (let k = 0; k < n; k++) {
+    const L = tl[k];
+    for (let j = 0; j < L; j++, v++) {
+      const a = j > 0 ? v - 1 : v, c = j < L - 1 ? v + 1 : v, d = (A[4 * c] - A[4 * a]) || 1;
+      const dx = P[3 * c] - P[3 * a], dy = P[3 * c + 1] - P[3 * a + 1], dz = P[3 * c + 2] - P[3 * a + 2];
+      A[4 * v + 2] = Math.hypot(dx, dy, dz) / d * fps / 1000;
+      A[4 * v + 3] = dy / d * fps / 1000;
+    }
+  }
+  // line segments sorted by the frame they end in; heads sorted by frame
+  const segCount = new Int32Array(F + 1), headCount = new Int32Array(F + 1);
+  v = 0;
+  for (let k = 0; k < n; k++) {
+    const L = tl[k];
+    for (let j = 0; j < L; j++, v++) { const f = A[4 * v]; headCount[f + 1]++; if (j > 0) segCount[f + 1]++; }
+  }
+  for (let i = 1; i <= F; i++) { segCount[i] += segCount[i - 1]; headCount[i] += headCount[i - 1]; }
+  const segOff = segCount.slice(), headOff = headCount.slice();
+  const seg = new Uint32Array(2 * (N - n)), head = new Uint32Array(N);
+  const sc = segOff.slice(), hc = headOff.slice();
+  v = 0;
+  for (let k = 0; k < n; k++) {
+    const L = tl[k];
+    for (let j = 0; j < L; j++, v++) {
+      const f = A[4 * v];
+      head[hc[f]++] = v;
+      if (j > 0) { const p = sc[f]++; seg[2 * p] = v - 1; seg[2 * p + 1] = v; }
+    }
+  }
+  // colour scales from the data: 99th percentile of speed, 98th of |vertical velocity|
+  const sample = (fn, p) => { const m = Math.min(N, 40000), xs = new Float32Array(m);
+    for (let i = 0; i < m; i++) xs[i] = fn(Math.floor(i * N / m)); xs.sort(); return xs[Math.floor(p * (m - 1))]; };
+  const vmax = sample((i) => A[4 * i + 2], 0.99), vdiv = sample((i) => Math.abs(A[4 * i + 3]), 0.98);
+  return { P, A, R, seg, segOff, head, headOff, vmax, vdiv, N, n, F };
+}
+
+// ---- small matrix helpers (column-major) ----
+function persp(fovy, asp, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return [f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
+}
+function lookAt(e, t, u) {
+  let zx = e[0] - t[0], zy = e[1] - t[1], zz = e[2] - t[2]; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+  let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx; l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+  return [xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+    -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1];
+}
+function mul(a, b) {
+  const o = new Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s;
+  }
+  return o;
+}
+
+const VS = `#version 300 es
+in vec3 aPos; in vec4 aMeta; in float aRig;
+uniform mat4 uMVP; uniform float uFrame, uTail, uMinLen, uMode, uVmax, uVdiv, uPt, uHead, uAlpha;
+out vec4 vCol;
+vec3 seq(float t) { t = clamp(t, 0., 1.);
+  vec3 a = vec3(0.16, 0.28, 0.52), b = vec3(0.17, 0.62, 0.80), c = vec3(0.93, 0.97, 1.0);
+  return t < 0.5 ? mix(a, b, t * 2.) : mix(b, c, (t - 0.5) * 2.); }
+vec3 div(float t) { vec3 n = vec3(0.52, 0.55, 0.60), lo = vec3(0.27, 0.56, 0.98), hi = vec3(1.0, 0.60, 0.22);
+  return t < 0. ? mix(n, lo, clamp(-t, 0., 1.)) : mix(n, hi, clamp(t, 0., 1.)); }
+void main() {
+  float age = uFrame - aMeta.x;
+  float a = uHead > 0.5 ? 1.0 : 1.0 - age / uTail;
+  gl_Position = uMVP * vec4(aPos, 1.);
+  if (aMeta.y < uMinLen) gl_Position = vec4(2., 2., 2., 1.);
+  vec3 c = uMode < 0.5 ? seq(aMeta.z / uVmax) : (uMode < 1.5 ? div(aMeta.w / uVdiv)
+         : (aRig < 0.5 ? vec3(1.0, 0.66, 0.30) : vec3(0.40, 0.68, 1.0)));
+  vCol = vec4(c, clamp(a, 0., 1.) * uAlpha);
+  gl_PointSize = uPt;
+}`;
+const FS = `#version 300 es
+precision highp float; in vec4 vCol; uniform float uHead; out vec4 o;
+void main() { if (uHead > 0.5) { vec2 d = gl_PointCoord - 0.5; if (dot(d, d) > 0.25) discard; } o = vCol; }`;
+const VS2 = `#version 300 es
+in vec3 aPos; uniform mat4 uMVP; void main() { gl_Position = uMVP * vec4(aPos, 1.); }`;
+const FS2 = `#version 300 es
+precision mediump float; uniform vec4 uCol; out vec4 o; void main() { o = uCol; }`;
+
+function program(gl, vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+
+const fmt = (x) => x.toLocaleString("en-US");
+const $ = (id) => document.getElementById(id);
+
+async function main() {
+  $("subtitle").textContent = META.subtitle || "";
+  const canvas = $("gl"), ov = $("ov"), ctx = ov.getContext("2d");
+  const gl = canvas.getContext("webgl2", { antialias: true, premultipliedAlpha: false });
+  if (!gl) { $("msg").textContent = "This page needs WebGL 2 (any current Chrome, Edge, Firefox or Safari)."; return; }
+  const D = unpack(await loadBytes());
+  $("msg").hidden = true;
+  $("facts").innerHTML = [
+    `<span><b>${fmt(D.n)}</b> trajectories</span>`, `<span><b>${(D.N / 1e6).toFixed(2)} M</b> positions</span>`,
+    `<span>median length <b>${META.median_len}</b> frames</span>`,
+    `<span><b>${D.F}</b> frames at ${META.fps} Hz</span>`, `<span>in view now <b id="now">–</b></span>`].join("");
+
+  const prog = program(gl, VS, FS), prog2 = program(gl, VS2, FS2);
+  const U = {}; for (const k of ["uMVP", "uFrame", "uTail", "uMinLen", "uMode", "uVmax", "uVdiv", "uPt", "uHead", "uAlpha"]) U[k] = gl.getUniformLocation(prog, k);
+  const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+  const bP = buf(gl.ARRAY_BUFFER, D.P), bA = buf(gl.ARRAY_BUFFER, D.A), bR = buf(gl.ARRAY_BUFFER, D.R);
+  function vao(indices) {
+    const va = gl.createVertexArray(); gl.bindVertexArray(va);
+    const at = (name, b, size, type) => { const l = gl.getAttribLocation(prog, name); if (l < 0) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, type, false, 0, 0); };
+    at("aPos", bP, 3, gl.FLOAT); at("aMeta", bA, 4, gl.FLOAT); at("aRig", bR, 1, gl.UNSIGNED_BYTE);
+    buf(gl.ELEMENT_ARRAY_BUFFER, indices);
+    gl.bindVertexArray(null); return va;
+  }
+  const vaSeg = vao(D.seg), vaHead = vao(D.head);
+  // bounding box
+  const s = META.size, ax = [0, 1, 2].filter((k) => k !== UP), perm = [ax[0], UP, ax[1]];
+  const H = [s[perm[0]] / 2, s[perm[1]] / 2, s[perm[2]] / 2];
+  const box = [];
+  for (const [i, j] of [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]])
+    for (const c of [i, j]) box.push(c & 1 ? H[0] : -H[0], c & 2 ? H[1] : -H[1], c & 4 ? H[2] : -H[2]);
+  const vaBox = gl.createVertexArray(); gl.bindVertexArray(vaBox);
+  buf(gl.ARRAY_BUFFER, new Float32Array(box));
+  const lb = gl.getAttribLocation(prog2, "aPos"); gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(lb, 3, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  // ---- view state ----
+  const R0 = Math.hypot(H[0], H[1], H[2]);
+  const home = { yaw: -0.6, pitch: 0.32, dist: 2.6 * R0, tx: 0, ty: 0, tz: 0 };
+  const cam = { ...home };
+  const st = { frame: Math.min(40, D.F - 1), playing: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    tail: 25, minLen: 10, mode: 0, rate: 10 };
+  const slider = $("frame"); slider.max = D.F - 1; slider.value = st.frame;
+  $("minlen").min = META.min_len; $("minlen").value = Math.max(META.min_len, 10);
+  let dirty = true, mvp = null;
+
+  function legend() {
+    const L = $("legend");
+    if (st.mode === 0) L.innerHTML = `<div class="lab">Speed, m/s</div><div class="ramp" style="background:linear-gradient(90deg,#29478a,#2c9ecc,#edf7ff)"></div>
+      <div class="ticks"><span>0</span><span>${(D.vmax / 2).toFixed(2)}</span><span>≥ ${D.vmax.toFixed(2)}</span></div>`;
+    else if (st.mode === 1) L.innerHTML = `<div class="lab">Vertical velocity, m/s</div><div class="ramp" style="background:linear-gradient(90deg,#458ffa,#858c99,#ff9938)"></div>
+      <div class="ticks"><span>≤ −${D.vdiv.toFixed(2)} down</span><span>0</span><span>up ≥ ${D.vdiv.toFixed(2)}</span></div>`;
+    else L.innerHTML = `<div class="lab">Trajectory from</div><span class="sw"><i style="background:#ffa84d"></i>rig 1–4</span><span class="sw"><i style="background:#66adff"></i>rig 5–8</span>`;
+  }
+  legend();
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of [canvas, ov]) { c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr); }
+    dirty = true;
+  }
+  window.addEventListener("resize", resize); resize();
+
+  function matrices() {
+    const cp = Math.cos(cam.pitch), e = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
+    const v = lookAt(e, [cam.tx, cam.ty, cam.tz], [0, 1, 0]);
+    const p = persp(0.6, canvas.width / canvas.height, cam.dist / 50, cam.dist * 6);
+    return { mvp: mul(p, v), view: v };
+  }
+
+  function project(x, y, z) {
+    const m = mvp, w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if (w <= 0) return null;
+    return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w * 0.5 + 0.5) * ov.width, (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * 0.5) * ov.height];
+  }
+
+  function overlay() {
+    ctx.clearRect(0, 0, ov.width, ov.height);
+    const dpr = ov.width / ov.clientWidth;
+    ctx.font = `${10 * dpr}px "JetBrains Mono", ui-monospace, monospace`;
+    ctx.fillStyle = "#7d8a9b"; ctx.strokeStyle = "#7d8a9b"; ctx.lineWidth = dpr;
+    const names = ["xyz"[perm[0]], "xyz"[perm[1]], "xyz"[perm[2]]];
+    const lo = META.lo, size = META.size;
+    for (let a = 0; a < 3; a++) {
+      const worldLo = lo[perm[a]], worldHi = lo[perm[a]] + size[perm[a]];
+      const step = size[perm[a]] > 2500 ? 1000 : 500;
+      const p0 = [-H[0], -H[1], H[2]]; // front-bottom-left corner as the axis origin
+      for (let t = Math.ceil(worldLo / step) * step; t <= worldHi; t += step) {
+        const pt = p0.slice(); pt[a] = t - worldLo - H[a];
+        const s2 = project(pt[0], pt[1], pt[2]); if (!s2) continue;
+        ctx.beginPath(); ctx.arc(s2[0], s2[1], 1.5 * dpr, 0, 7); ctx.fill();
+        ctx.fillText(String(Math.round(t)), s2[0] + 4 * dpr, s2[1] - 4 * dpr);
+      }
+      const end = p0.slice(); end[a] = H[a] + 0.06 * (2 * H[a]);
+      const se = project(end[0], end[1], end[2]);
+      if (se) { ctx.fillStyle = "#c9d2dd"; ctx.fillText(names[a] + " [mm]" + (a === 1 ? " ↑" : ""), se[0], se[1]); ctx.fillStyle = "#7d8a9b"; }
+    }
+  }
+
+  function draw() {
+    const m = matrices(); mvp = m.mvp;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.024, 0.031, 0.047, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(prog2); gl.uniformMatrix4fv(gl.getUniformLocation(prog2, "uMVP"), false, mvp);
+    gl.uniform4f(gl.getUniformLocation(prog2, "uCol"), 0.35, 0.42, 0.52, 0.55);
+    gl.bindVertexArray(vaBox); gl.drawArrays(gl.LINES, 0, 24);
+    const f = st.frame, dpr = canvas.width / canvas.clientWidth;
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(U.uMVP, false, mvp);
+    gl.uniform1f(U.uFrame, f); gl.uniform1f(U.uTail, st.tail); gl.uniform1f(U.uMinLen, st.minLen);
+    gl.uniform1f(U.uMode, st.mode); gl.uniform1f(U.uVmax, D.vmax); gl.uniform1f(U.uVdiv, D.vdiv);
+    // tails
+    const a = D.segOff[Math.max(0, f - st.tail + 1)], b = D.segOff[f + 1];
+    gl.uniform1f(U.uHead, 0); gl.uniform1f(U.uAlpha, 0.85); gl.uniform1f(U.uPt, 1);
+    gl.bindVertexArray(vaSeg); if (b > a) gl.drawElements(gl.LINES, 2 * (b - a), gl.UNSIGNED_INT, 8 * a);
+    // heads
+    const h0 = D.headOff[f], h1 = D.headOff[f + 1];
+    gl.uniform1f(U.uHead, 1); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uPt, 3.2 * dpr);
+    gl.bindVertexArray(vaHead); if (h1 > h0) gl.drawElements(gl.POINTS, h1 - h0, gl.UNSIGNED_INT, 4 * h0);
+    gl.bindVertexArray(null);
+    let now = 0; for (let i = h0; i < h1; i++) if (D.A[4 * D.head[i] + 1] >= st.minLen) now++;
+    $("now").textContent = fmt(now);
+    $("clock").textContent = `frame ${META.f0 + f} · ${(f / META.fps).toFixed(1)} s`;
+    slider.value = f;
+    overlay();
+  }
+
+  // ---- controls ----
+  const play = $("play");
+  const setPlay = (p) => { st.playing = p; play.textContent = p ? "Pause" : "Play"; };
+  setPlay(st.playing);
+  play.onclick = () => setPlay(!st.playing);
+  slider.oninput = () => { st.frame = +slider.value; dirty = true; };
+  $("tail").oninput = (e) => { st.tail = +e.target.value; $("tailv").textContent = st.tail; dirty = true; };
+  $("minlen").oninput = (e) => { st.minLen = +e.target.value; $("minlenv").textContent = st.minLen; dirty = true; };
+  $("minlenv").textContent = $("minlen").value; st.minLen = +$("minlen").value;
+  $("mode").onchange = (e) => { st.mode = +e.target.value; legend(); dirty = true; };
+  $("rate").onchange = (e) => { st.rate = +e.target.value; };
+  $("reset").onclick = () => { Object.assign(cam, home); dirty = true; };
+  if (!META.has_rig) $("mode").querySelector('option[value="2"]').remove();
+  window.addEventListener("keydown", (e) => {
+    if (e.target.closest && e.target.closest("input, select, button")) return;
+    if (e.code === "Space") { e.preventDefault(); setPlay(!st.playing); }
+    else if (e.key === "ArrowRight") { st.frame = Math.min(D.F - 1, st.frame + 1); dirty = true; }
+    else if (e.key === "ArrowLeft") { st.frame = Math.max(0, st.frame - 1); dirty = true; }
+  });
+
+  // drag to turn, shift/right/two-finger to pan, wheel/pinch to zoom
+  const ptrs = new Map(); let pinch0 = 0, dist0 = 0;
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY, e.shiftKey || e.button === 2]); canvas.classList.add("dragging");
+    if (ptrs.size === 2) { const [p, q] = [...ptrs.values()]; pinch0 = Math.hypot(p[0] - q[0], p[1] - q[1]); dist0 = cam.dist; } });
+  const end = (e) => { ptrs.delete(e.pointerId); if (!ptrs.size) canvas.classList.remove("dragging"); };
+  canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end);
+  canvas.addEventListener("pointermove", (e) => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p[0], dy = e.clientY - p[1];
+    if (ptrs.size === 2) {
+      p[0] = e.clientX; p[1] = e.clientY; const [a, b] = [...ptrs.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0 > 0) cam.dist = Math.max(0.2 * R0, Math.min(8 * R0, dist0 * pinch0 / d));
+    } else if (p[2]) {
+      const k = cam.dist / canvas.clientHeight * 0.9, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      cam.tx += -dx * k * cy; cam.tz += dx * k * sy; cam.ty += dy * k;
+    } else {
+      cam.yaw -= dx * 0.006; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * 0.006));
+    }
+    p[0] = e.clientX; p[1] = e.clientY; dirty = true;
+  });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); cam.dist = Math.max(0.2 * R0, Math.min(8 * R0, cam.dist * Math.exp(e.deltaY * 0.0012))); dirty = true; }, { passive: false });
+
+  let last = performance.now(), acc = 0;
+  function tick(t) {
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    if (st.playing) { acc += dt * st.rate; const k = Math.floor(acc); if (k > 0) { acc -= k; st.frame = (st.frame + k) % D.F; dirty = true; } }
+    if (dirty) { dirty = false; draw(); }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+main().catch((e) => { $("msg").hidden = false; $("msg").textContent = "Could not show the trajectories: " + e.message; console.error(e); });
+</script>
