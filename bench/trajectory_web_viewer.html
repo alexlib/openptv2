@@ -81,6 +81,7 @@ label.ctl output { font-family: var(--mono); color: var(--fg); min-width: 3.5ch;
         <select id="mode"><option value="0">speed</option><option value="1">vertical velocity</option><option value="2">rig</option></select></label>
       <label class="ctl">Playback
         <select id="rate"><option value="5">0.5×</option><option value="10" selected>1× (10 Hz)</option><option value="20">2×</option><option value="40">4×</option></select></label>
+      <label class="ctl" id="chamberctl"><input id="chamber" type="checkbox" checked> Chamber</label>
       <button id="reset" type="button">Reset view</button>
       <span class="hint">drag: turn · shift-drag: pan · wheel: zoom · space: play</span>
     </div>
@@ -124,8 +125,9 @@ function unpack(u8) {
   // display axes: [a, UP, c] -> GL x, y, z with y up
   const ax = [0, 1, 2].filter((k) => k !== UP);
   const perm = [ax[0], UP, ax[1]];
-  const size = META.size, lo = META.lo;
-  const half = [size[0] / 2, size[1] / 2, size[2] / 2];
+  // positions relative to the centre of the view box (data and chamber)
+  const vlo = META.view_lo, vsz = META.view_size;
+  const half = [0, 1, 2].map((k) => vlo[k] + vsz[k] / 2 - META.lo[k]);
   const P = new Float32Array(3 * N), A = new Float32Array(4 * N), R = new Uint8Array(N);
   const raw = [0, 0, 0];
   let v = 0, s = 0;
@@ -267,8 +269,8 @@ async function main() {
     gl.bindVertexArray(null); return va;
   }
   const vaSeg = vao(D.seg), vaHead = vao(D.head);
-  // bounding box
-  const s = META.size, ax = [0, 1, 2].filter((k) => k !== UP), perm = [ax[0], UP, ax[1]];
+  // bounding box of the data and the chamber
+  const s = META.view_size, ax = [0, 1, 2].filter((k) => k !== UP), perm = [ax[0], UP, ax[1]];
   const H = [s[perm[0]] / 2, s[perm[1]] / 2, s[perm[2]] / 2];
   const box = [];
   for (const [i, j] of [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]])
@@ -277,13 +279,28 @@ async function main() {
   buf(gl.ARRAY_BUFFER, new Float32Array(box));
   const lb = gl.getAttribLocation(prog2, "aPos"); gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(lb, 3, gl.FLOAT, false, 0, 0);
   gl.bindVertexArray(null);
+  // the measurement chamber: a cylinder (world mm) drawn as two rims, a mid-height ring and 16 wall lines
+  let vaCyl = null, nCyl = 0;
+  if (META.chamber) {
+    const C = META.chamber, axis = { x: 0, y: 1, z: 2 }[C.axis], o = [0, 1, 2].filter((k) => k !== axis);
+    const toView = (w) => { const l = [0, 1, 2].map((k) => w[k] - (META.view_lo[k] + META.view_size[k] / 2)); return [l[perm[0]], l[perm[1]], l[perm[2]]]; };
+    const pt = (ang, h) => { const w = C.c.slice(); w[o[0]] += C.r * Math.cos(ang); w[o[1]] += C.r * Math.sin(ang); w[axis] += h; return toView(w); };
+    const v = [], K = 160;
+    for (const h of [-C.h / 2, 0, C.h / 2]) for (let i = 0; i < K; i++) v.push(...pt(2 * Math.PI * i / K, h), ...pt(2 * Math.PI * (i + 1) / K, h));
+    const rings = v.length / 3;
+    for (let i = 0; i < 16; i++) v.push(...pt(2 * Math.PI * i / 16, -C.h / 2), ...pt(2 * Math.PI * i / 16, C.h / 2));
+    vaCyl = gl.createVertexArray(); gl.bindVertexArray(vaCyl);
+    buf(gl.ARRAY_BUFFER, new Float32Array(v));
+    gl.enableVertexAttribArray(lb); gl.vertexAttribPointer(lb, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null); nCyl = v.length / 3; vaCyl.rings = rings;
+  } else $("chamberctl").remove();
 
   // ---- view state ----
   const R0 = Math.hypot(H[0], H[1], H[2]);
-  const home = { yaw: -0.6, pitch: 0.32, dist: 2.6 * R0, tx: 0, ty: 0, tz: 0 };
+  const home = { yaw: -0.6, pitch: 0.32, dist: 2.75 * R0, tx: 0, ty: -0.18 * H[1], tz: 0 };
   const cam = { ...home };
   const st = { frame: Math.min(40, D.F - 1), playing: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    tail: 25, minLen: 10, mode: 0, rate: 10 };
+    tail: 25, minLen: 10, mode: 0, rate: 10, chamber: true };
   const slider = $("frame"); slider.max = D.F - 1; slider.value = st.frame;
   $("minlen").min = META.min_len; $("minlen").value = Math.max(META.min_len, 10);
   let dirty = true, mvp = null;
@@ -324,7 +341,7 @@ async function main() {
     ctx.font = `${10 * dpr}px "JetBrains Mono", ui-monospace, monospace`;
     ctx.fillStyle = "#7d8a9b"; ctx.strokeStyle = "#7d8a9b"; ctx.lineWidth = dpr;
     const names = ["xyz"[perm[0]], "xyz"[perm[1]], "xyz"[perm[2]]];
-    const lo = META.lo, size = META.size;
+    const lo = META.view_lo, size = META.view_size;
     for (let a = 0; a < 3; a++) {
       const worldLo = lo[perm[a]], worldHi = lo[perm[a]] + size[perm[a]];
       const step = size[perm[a]] > 2500 ? 1000 : 500;
@@ -347,8 +364,14 @@ async function main() {
     gl.clearColor(0.024, 0.031, 0.047, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(prog2); gl.uniformMatrix4fv(gl.getUniformLocation(prog2, "uMVP"), false, mvp);
-    gl.uniform4f(gl.getUniformLocation(prog2, "uCol"), 0.35, 0.42, 0.52, 0.55);
+    const uCol = gl.getUniformLocation(prog2, "uCol");
+    gl.uniform4f(uCol, 0.35, 0.42, 0.52, vaCyl && st.chamber ? 0.22 : 0.55);
     gl.bindVertexArray(vaBox); gl.drawArrays(gl.LINES, 0, 24);
+    if (vaCyl && st.chamber) {
+      gl.bindVertexArray(vaCyl);
+      gl.uniform4f(uCol, 0.62, 0.72, 0.86, 0.75); gl.drawArrays(gl.LINES, 0, vaCyl.rings);
+      gl.uniform4f(uCol, 0.62, 0.72, 0.86, 0.35); gl.drawArrays(gl.LINES, vaCyl.rings, nCyl - vaCyl.rings);
+    }
     const f = st.frame, dpr = canvas.width / canvas.clientWidth;
     gl.useProgram(prog);
     gl.uniformMatrix4fv(U.uMVP, false, mvp);
@@ -381,6 +404,7 @@ async function main() {
   $("minlenv").textContent = $("minlen").value; st.minLen = +$("minlen").value;
   $("mode").onchange = (e) => { st.mode = +e.target.value; legend(); dirty = true; };
   $("rate").onchange = (e) => { st.rate = +e.target.value; };
+  if ($("chamber")) $("chamber").onchange = (e) => { st.chamber = e.target.checked; dirty = true; };
   $("reset").onclick = () => { Object.assign(cam, home); dirty = true; };
   if (!META.has_rig) $("mode").querySelector('option[value="2"]').remove();
   window.addEventListener("keydown", (e) => {

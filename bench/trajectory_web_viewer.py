@@ -5,7 +5,8 @@ Colour by speed, by vertical velocity, or by the rig a trajectory came from (a m
 track_info/rig). Positions are packed in 0.1 mm units inside the store's bounding box (coarser for a volume wider
 than 6.5 m), first point per trajectory plus int16 steps and the frame step to each point, gzipped; the page unpacks them with the browser's DecompressionStream.
 
-    uv run python bench/trajectory_web_viewer.py STORE OUT_DIR [--title T] [--min-len 10] [--up y]
+    uv run python bench/trajectory_web_viewer.py STORE OUT_DIR [--title T] [--min-len 10] [--up y] \
+        [--cylinder R H --cylinder-axis y --cylinder-center X Y Z]   # the chamber, mm in the store's frame
 
 writes OUT_DIR/index.html (page content; data beside it in tracks.dat, for a web server or a published page) and
 OUT_DIR/<name>.html (a whole page with the data inside: opens from disk by double-click, can be mailed).
@@ -82,9 +83,22 @@ def main() -> None:
     ap.add_argument("--fps", type=float, default=10.0, help="recording frame rate [Hz]")
     ap.add_argument("--up", default="y", choices=["x", "y", "z"])
     ap.add_argument("--name", default="trajectories_3d")
+    ap.add_argument("--cylinder", type=float, nargs=2, metavar=("R", "H"), help="draw a cylindrical chamber [mm]")
+    ap.add_argument("--cylinder-axis", default="y", choices=["x", "y", "z"])
+    ap.add_argument("--cylinder-center", type=float, nargs=3, default=[0.0, 0.0, 0.0], metavar=("X", "Y", "Z"))
     args = ap.parse_args()
     data, meta = pack(args.store, args.min_len)
     meta.update(title=args.title, subtitle=args.subtitle, fps=args.fps, up=args.up)
+    lo, hi = np.array(meta["lo"]), np.array(meta["lo"]) + np.array(meta["size"])
+    if args.cylinder:
+        r, h = args.cylinder
+        ax = "xyz".index(args.cylinder_axis)
+        c = np.array(args.cylinder_center)
+        ext = np.full(3, r)
+        ext[ax] = h / 2
+        lo, hi = np.minimum(lo, c - ext), np.maximum(hi, c + ext)
+        meta["chamber"] = dict(r=r, h=h, axis=args.cylinder_axis, c=c.tolist())
+    meta.update(view_lo=lo.round(3).tolist(), view_size=(hi - lo).round(3).tolist())
     page = TEMPLATE.read_text()
     page = page.replace("__TITLE__", args.title).replace("/*__META__*/null", json.dumps(meta))
     args.out.mkdir(parents=True, exist_ok=True)
