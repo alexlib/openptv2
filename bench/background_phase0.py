@@ -1,4 +1,4 @@
-"""Phase 0 of docs/plans/2026-12-11-background-creator.md: which background, measured on one openptv2 case.
+"""Phase 0 of docs/plans/archive/2026-12-11-background-creator.md: which background, measured on one openptv2 case.
 
 Per camera, from up to ``--samples`` frames spread over first..last (read like the sequence step reads them, splitter
 and negative included, no background):

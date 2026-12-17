@@ -1,4 +1,4 @@
-"""Where does the velocity error of a tracker come from? (docs/plans/2026-11-29-hidden-partners-pairs-over-time.md, section 7)
+"""Where does the velocity error of a tracker come from? (docs/plans/archive/2026-11-29-hidden-partners-pairs-over-time.md, section 7)
 
     uv run python scripts/study_hidden_partners/headroom_repair.py CASE TRACKER [TRACKER ...]   (runs in SYNTH_BENCH_WORK)
 

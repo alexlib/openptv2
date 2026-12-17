@@ -264,7 +264,7 @@ several times. `vfc_bootstrap` and `vfc_affine` double the time for about 1 % mo
 **Conclusion.** Nothing new to build for idea 2: the prior is already in the tracker, and the combination
 holistic + spatial consensus (+ the brightness check for births at 2x) is the best accuracy setting measured on dense
 benchmark data. It buys accuracy with yield and speed. The next hypothesis is **bridging gaps with the neighbour prior**: across a gap the own velocity
-extrapolates badly, the neighbours' flow does not, so the prior may join pieces that the tracker leaves apart. How to use it: [recipe](../recipes/accuracy-spatial-consensus.md).
+extrapolates badly, the neighbours' flow does not, so the prior may join pieces that the tracker leaves apart. How to use it: [recipe](../../recipes/accuracy-spatial-consensus.md).
 
 ## Reproduce
 

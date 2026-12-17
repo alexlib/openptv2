@@ -1,5 +1,5 @@
 """Why are the points a variant adds (not in the reference output) noisier? Position error vs truth, velocity of their
-tracks, track lengths: common vs extra points. (docs/plans/2026-11-20-holistic-ptv.md)
+tracks, track lengths: common vs extra points. (docs/plans/archive/2026-11-20-holistic-ptv.md)
 
     uv run python scripts/joint_extra_points.py <case> <label> <ref case> <ref label>
 """

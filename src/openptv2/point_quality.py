@@ -4,7 +4,7 @@ A 3D point built from camera rays that do not meet well (large ray miss
 distance, rcm) is more likely a ghost. The miss distance grows with the distance
 from the volume centre on real data, so it is divided by a smooth per-run curve
 first. The relative value and the camera count give a ghost probability
-(table measured on the synthetic real-jitter case, docs/plans/2026-09-30-tracker-plan.md).
+(table measured on the synthetic real-jitter case, docs/plans/archive/2026-09-30-tracker-plan.md).
 
 Nothing here deletes a point; callers use the probability softly.
 """
@@ -135,7 +135,7 @@ def frame_brightness_spread(store: Any, frame: int) -> np.ndarray:
 
 # Logistic model on [1, log rel_rcm, 3-camera flag, log(spread + 0.05),
 # log(spread + 0.05) * 3-camera flag]; fitted on the synthetic real-jitter case with
-# realistic per-camera brightness scatter (docs/plans/2026-09-30-tracker-plan.md, A10).
+# realistic per-camera brightness scatter (docs/plans/archive/2026-09-30-tracker-plan.md, A10).
 _BLOB_W = np.array([-1.71, 2.34, 2.5, 1.73, 0.57])
 
 

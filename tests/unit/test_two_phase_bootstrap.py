@@ -6,7 +6,7 @@ two_phase tracker.  Instead of v = 0 at frame 0, the tracker estimates a coarse,
 pairs (``compute_bootstrap_velocity_field``) and uses it to initialise the
 frame-0 tracks.
 
-Plan: docs/plans/2026-10-12-ideal-tracker-bootstrap-and-affine-consensus.md
+Plan: docs/plans/archive/2026-10-12-ideal-tracker-bootstrap-and-affine-consensus.md
 """
 
 from __future__ import annotations

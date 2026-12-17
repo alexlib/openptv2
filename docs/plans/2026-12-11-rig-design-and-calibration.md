@@ -69,7 +69,7 @@ Today neither is measured routinely, so users find out only when tracking looks 
 3. Measure the gain on the twin (truth) and on test_cavity (also 6×), and report velocity and acceleration errors split into sideways and depth.
 
 ## Path 5: background (already proposed)
-A per-pixel median background per camera or splitter view. It is the biggest single fix measured for test_cavity, two-rig setup and the twin, and it also makes the calibration and spot-shape steps in Paths 2–3 cleaner. Plan: [Background creator](2026-12-11-background-creator.md) (measurements in `docs/plans/2026-12-11-stb-insights.md`, section 9).
+A per-pixel median background per camera or splitter view. It is the biggest single fix measured for test_cavity, two-rig setup and the twin, and it also makes the calibration and spot-shape steps in Paths 2–3 cleaner. Plan: [Background creator](archive/2026-12-11-background-creator.md) (measurements in `docs/plans/2026-12-11-stb-insights.md`, section 9).
 
 ## Order and checks
 1. Path 2's report, plus the two-rig setup band check: quick, and it decides what to trust.

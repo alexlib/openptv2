@@ -1,5 +1,5 @@
 """Reconstruct trackcorr's real per-particle candidate search for interactive
-debugging (see docs/plans/2026-08-21-trackcorr-interactive-debug.md).
+debugging (see docs/plans/archive/2026-08-21-trackcorr-interactive-debug.md).
 
 trackcorr only (track_mode=0). The compiled kernel
 (``track_kernels_corr.trackcorr_loop_fast``) writes each particle's

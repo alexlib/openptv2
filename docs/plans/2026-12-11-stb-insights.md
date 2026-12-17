@@ -200,7 +200,7 @@ openptv2 never removes background; it high-passes each image and can subtract on
 subtracting it instead of high-passing cut the false detections away from particles from 835 to 21 per frame and the
 leftover near particles by a third.
 
-Now written up as its own plan: [Background creator](2026-12-11-background-creator.md). Original sketch:
+Now written up as its own plan: [Background creator](archive/2026-12-11-background-creator.md). Original sketch:
 - per camera (per split view for splitter recordings): per-pixel median (or a low percentile) over N frames spread
   through the run, from the raw images after the splitter and negative steps;
 - a running/windowed version for slow lighting changes (choose window by a test of how the background drifts);

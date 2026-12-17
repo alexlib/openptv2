@@ -80,7 +80,7 @@ uv run --project C:\Users\alex\projects\openptv2 python run_batch_experiment.py 
 
 ## 3. Stage 3: Scientific Parameter Selection & Deduction via MyPTV
 
-To determine the exact physical velocity and acceleration bounds for high-speed tracking (`priority_segment_3d`), we execute the nearest-neighbour Hungarian tracker (the coarse pass of `hybrid_deltat_3d`) on a sample sequence to extract the empirical velocity and acceleration distributions $(\vec{v}, \vec{a})$:
+To determine the exact physical velocity and acceleration bounds for high-speed tracking (`priority_segment_3d`), we execute the nearest-neighbour Hungarian tracker (`plugins/_nearest_hungarian.py`, once the coarse pass of the retired `hybrid_deltat_3d`) on a sample sequence to extract the empirical velocity and acceleration distributions $(\vec{v}, \vec{a})$:
 
 ```python
 from openptv2.plugins._nearest_hungarian import NearestHungarian3DTracker

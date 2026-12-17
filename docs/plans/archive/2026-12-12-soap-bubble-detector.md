@@ -109,7 +109,7 @@ Settings, in its own `soap_bubble:` YAML section (`SoapBubbleParams`):
 
 Files: `src/openptv2/plugins/soap_bubble_detection.py` (`join_blobs`, `bubble_centres`, `group_targets`, the plugin),
 `tests/unit/test_soap_bubble_detection.py`, `bench/bubble_join.py`, `bench/bubble_residuals.py` (the
-[recalibration diagnosis](2026-12-12-two-rig-setup-recalibration.md) §3a).
+[recalibration diagnosis](../2026-12-12-two-rig-setup-recalibration.md) §3a).
 
 Not done: drawing the joined spots in the review notebook. The bubble diameter from the glint separation (§1) is
 dropped: at 2–3.5 mm per pixel the glints are not resolved.

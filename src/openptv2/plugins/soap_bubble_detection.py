@@ -7,7 +7,7 @@ two blobs 1-3 px apart for one bubble. This plugin runs the standard detector (t
 under Particle recognition), then joins blobs closer than ``group_radius`` into one target. Measured on a
 two-rig setup: as many long tracks, 6-15 % smoother, fewer wrong matches; 5 px and more joins different
 bubbles. On dense round tracers, 3 px merges real neighbours: use 2 px or less there.
-docs/plans/2026-12-12-soap-bubble-detector.md.
+docs/plans/archive/2026-12-12-soap-bubble-detector.md.
 
     plugins:
       selected_detection: soap_bubble

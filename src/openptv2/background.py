@@ -1,6 +1,6 @@
 """Background subtraction before detection (YAML ``masking`` section), and the median background creator.
 
-See docs/recipes/background.md (how to use it) and docs/plans/2026-12-11-background-creator.md (why, with measurements).
+See docs/recipes/background.md (how to use it) and docs/plans/archive/2026-12-11-background-creator.md (why, with measurements).
 
 Two ways to give each camera a background image:
 
@@ -246,7 +246,7 @@ def suggested_threshold(noise: float) -> int:
     """A grey threshold for detection after the background: 3 x the camera noise, at least 3. Thresholds chosen for
     the high-pass are usually much higher; after the background they hide faint particles (a two-rig setup, cameras 1-4:
     15 -> 4 gave 18 times more particles on long moving tracks; cameras 5-8 matched best at 2-3; the aorta twin
-    found 77.6 % at 3 against 75.7 % at 10; docs/plans/2026-12-11-background-creator.md section 13)."""
+    found 77.6 % at 3 against 75.7 % at 10; docs/plans/archive/2026-12-11-background-creator.md section 13)."""
     return int(max(3, np.ceil(3.0 * float(noise))))
 
 

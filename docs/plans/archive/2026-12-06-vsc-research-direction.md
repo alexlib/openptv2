@@ -1,7 +1,7 @@
 # Volume self-calibration: where we stand and where the research goes next
 
 Status: research note, 2026-12-06, branch `feat/volume-self-calibration` (local, not pushed). Return
-here before continuing VSC work. Details and numbers: [../vsc-disparity-and-3d.md](../vsc-disparity-and-3d.md);
+here before continuing VSC work. Details and numbers: [../vsc-disparity-and-3d.md](../../vsc-disparity-and-3d.md);
 first plan and benchmark baseline: [2026-12-05-volume-self-calibration.md](2026-12-05-volume-self-calibration.md).
 
 ## The goal (the user, 2026-12-06)
@@ -375,4 +375,4 @@ With the focal length of each camera unknown too, the numbers move by under 10 %
 Wieneke 2018 (FT), Wieneke patent US8120755 (FT), Michaelis et al. ISPIV 2021 (FT), Novara et al.
 ISPIV 2019 (FT), Schanz et al. ISPIV 2019 (FT), Barta, Liberzon & Shnapp 2025 (FT), Zhang et al. 2026
 (FT), Ling et al. 2026 (FT), Treibitz et al. 2012 (FT), Seegraeber et al. 2024 (FT), Zhang et al. 2026 MST 486001 (FT), Xu et al. 2026 (FT), the calibmar source (read); Wieneke 2008, Cornic et al. 2016, Discetti & Astarita 2014 (abstracts only). Code: proPTV,
-MyPTV, OpenLPT (read, not run). Links in [../vsc-disparity-and-3d.md](../vsc-disparity-and-3d.md).
+MyPTV, OpenLPT (read, not run). Links in [../vsc-disparity-and-3d.md](../../vsc-disparity-and-3d.md).

@@ -1,5 +1,5 @@
 """Truth-based bounds for the joint matching+tracking idea
-(docs/plans/2026-11-19-joint-tracker.md, step 0, B1-B6).
+(docs/plans/archive/2026-11-19-joint-tracker.md, step 0, B1-B6).
 
 The candidate pool is prototyped here from the existing matcher building blocks
 (pair adjacency + clique finders, without ``take_best_candidates``); it moves
@@ -427,7 +427,7 @@ def b3(case: str, n_frames: int = 12, order: int = 3) -> dict:
 def h1(case: str, rounds: int = 3, window: int = 9, order: int = 2, var_c: float = 0.01,
        write: bool = False, trust: bool = True, gate: float = 4.0, trust_support: float = 3.0,
        prior: bool = True, prior_scale: float = 1.0, mode: str = "effective") -> dict:
-    """H1 of docs/plans/2026-11-20-holistic-ptv.md: the blob model on PERFECTLY ASSOCIATED data.
+    """H1 of docs/plans/archive/2026-11-20-holistic-ptv.md: the blob model on PERFECTLY ASSOCIATED data.
 
     Every truth particle is a track with known blob membership (truth). The refinement itself is
     :func:`openptv2.merge_refine.refine_merged` (truth-free); this driver builds its input from the case,

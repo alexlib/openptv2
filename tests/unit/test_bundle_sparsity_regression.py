@@ -1,6 +1,6 @@
 """Characterisation tests for the five bundle-adjustment drivers, written
 before the unification refactor (see
-docs/plans/2026-12-11-unified-bundle-adjustment.md).
+docs/plans/archive/2026-12-11-unified-bundle-adjustment.md).
 
 The pitfall these lock: a Jacobian-sparsity pattern that misses a real
 dependency gives wrong gradients *silently* (the solver still converges,

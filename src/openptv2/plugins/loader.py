@@ -37,8 +37,6 @@ _DEPRECATED_TRACKING_PLUGINS = frozenset({
     "cython_3d_tracking",
     "standard_forward",
     "two_directional",
-    "four_be",
-    "4be",
     "full_multipass",
     "trackcorr",
     "cython_epipolar",
@@ -46,14 +44,22 @@ _DEPRECATED_TRACKING_PLUGINS = frozenset({
     "openptv_epipolar",
 })
 
-# Still resolvable by name (saved YAMLs, scripts), but not offered in pickers: use the kept trackers
-# ``two_phase`` (default), ``trackcorr`` and ``fast_3d``; ``holistic_rounds`` > 0 adds the merged-blob loop.
-RETIRED_TRACKING_PLUGINS = frozenset({
-    "4be", "four_be", "hybrid_deltat_3d", "multi_deltat_3d", "splitter_tracking",
-    "unified", "unified_tracking", "holistic",
-})
+# Retired trackers, their code deleted on 2026-12-17 (docs/plans/2026-11-21-tracker-setup.md, stage 6). A saved
+# YAML or script that names one still runs, with a warning, on the nearest kept tracker (the same translation as
+# openptv2.tracking_setup): ``two_phase`` (default), ``trackcorr`` or ``fast_3d``; ``holistic_rounds`` > 0 adds the
+# merged-blob loop to two_phase.
+RETIRED_TRACKING_PLUGINS: dict[str, str] = {
+    "4be": "fast_3d",
+    "four_be": "fast_3d",
+    "hybrid_deltat_3d": "fast_3d",
+    "multi_deltat_3d": "fast_3d",
+    "splitter_tracking": "fast_3d",
+    "unified": "two_phase",
+    "unified_tracking": "two_phase",
+    "holistic": "two_phase",
+}
 
-# The detection and correspondence stages (docs/plans/2026-12-05-split-detection-correspondence.md).
+# The detection and correspondence stages (docs/plans/archive/2026-12-05-split-detection-correspondence.md).
 # Built-ins are tried first in resolve_plugin_module, so an experiment-local file can never shadow
 # them -- deliberately. The old combined "sequence" names are translated by
 # openptv2.config.parameter_models.OLD_SEQUENCE_NAMES.
@@ -88,23 +94,15 @@ BUILTIN_TRACKING_PLUGINS = {
     "cython_epipolar": "openptv2.plugins.cython_epipolar_tracking",
     "fast": "openptv2.plugins.cython_3d_tracking",
     "fast_3d": "openptv2.plugins.cython_3d_tracking",
-    "4be": "openptv2.plugins.four_be_tracking",
-    "four_be": "openptv2.plugins.four_be_tracking",
-    "hybrid_deltat_3d": "openptv2.plugins.hybrid_deltat_3d",
-    "multi_deltat_3d": "openptv2.plugins.hybrid_deltat_3d",
     "trackcorr": "openptv2.plugins.cython_epipolar_tracking",
     "full_multipass": "openptv2.plugins.cython_epipolar_tracking",
     "standard_forward": "openptv2.plugins.cython_epipolar_tracking",
     "two_directional": "openptv2.plugins.cython_epipolar_tracking",
-    "splitter_tracking": "openptv2.plugins.cython_3d_tracking",
     "two_phase": "openptv2.plugins.two_phase_tracking",
-    "holistic": "openptv2.plugins.holistic_tracking",
-    "unified": "openptv2.plugins.unified_tracking",
-    "unified_tracking": "openptv2.plugins.unified_tracking",
 }
 
 LEGACY_ALIASES = {
-    "ext_tracker_splitter": "splitter_tracking",
+    "ext_tracker_splitter": "fast_3d",
     "fast": "priority_segment_3d",
     "fast_3d": "priority_segment_3d",
     "cython_3d": "cython_3d_tracking",
@@ -156,10 +154,11 @@ def resolve_plugin_module(
     """Resolve a plugin name to its module, built-ins first."""
     canonical = _canonical_name(name)
     if registry is BUILTIN_TRACKING_PLUGINS and name in RETIRED_TRACKING_PLUGINS:
+        canonical = RETIRED_TRACKING_PLUGINS[name]
         _log.warning(
-            "Tracking plugin %r is retired; use 'two_phase' (optionally with track.holistic_rounds), "
-            "'fast_3d' or 'trackcorr'.",
-            name,
+            "Tracking plugin %r was retired and its code removed; running %r instead. Use 'two_phase' "
+            "(optionally with track.holistic_rounds), 'fast_3d' or 'trackcorr'.",
+            name, canonical,
         )
     elif registry is BUILTIN_TRACKING_PLUGINS and (
         name in _DEPRECATED_TRACKING_PLUGINS

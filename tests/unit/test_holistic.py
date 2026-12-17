@@ -111,22 +111,6 @@ def test_linker_writing_through_another_store_object_keeps_rows_aligned(tmp_path
     assert len(stats["rounds"]) == 2
 
 
-def test_unified_delegates_to_holistic_when_asked(monkeypatch):
-    from types import SimpleNamespace
-
-    from openptv2.plugins import holistic_tracking, unified_tracking
-
-    called = []
-    monkeypatch.setattr(holistic_tracking.Tracking, "do_tracking", lambda self: called.append(1))
-    t = unified_tracking.Tracking(exp=SimpleNamespace())
-    monkeypatch.setattr(t, "_track_cfg", lambda exp: {"holistic": True})
-    monkeypatch.setattr(t, "_auto_regime", lambda *a, **k: {})
-    monkeypatch.setattr(t, "_apply_conditioning_gate", lambda *a, **k: None)
-    monkeypatch.setattr(t, "_resolve_store_and_range", lambda exp: (None, None, 1, 2))
-    t.do_tracking()
-    assert called == [1]
-
-
 def test_trajectories_cache_round_trip(tmp_path):
     import numpy as np
 
@@ -193,15 +177,11 @@ def test_holistic_rounds_win_over_shared_correction(monkeypatch):
     assert ran == [("holistic", 2, False)]
 
 
-def test_holistic_name_is_two_phase_with_two_rounds(monkeypatch):
-    from openptv2.plugins import holistic_tracking
+def test_holistic_name_is_two_phase_with_two_rounds():
+    from openptv2.tracking_setup import resolve_tracking_setup
 
-    tp, exp, ran = _stub_two_phase(monkeypatch, {})
-    holistic_tracking.Tracking(exp=exp).do_tracking()
-    assert ran == [("holistic", 2, False)]
-    tp, exp, ran = _stub_two_phase(monkeypatch, {"holistic_rounds": 0})
-    holistic_tracking.Tracking(exp=exp).do_tracking()
-    assert ran == ["linker"]
+    assert resolve_tracking_setup({}, {"selected_tracking": "holistic"}).holistic_rounds == 2
+    assert resolve_tracking_setup({"holistic_rounds": 0}, {"selected_tracking": "holistic"}).holistic_rounds == 0
 
 
 def test_retired_trackers_are_hidden_but_resolve():
@@ -217,10 +197,13 @@ def test_retired_trackers_are_hidden_but_resolve():
     assert TRACKERS == ("two_phase", "trackcorr", "fast_3d")
     assert resolve_tracking_setup({}, {"selected_tracking": "unified"}).tracker == "two_phase"
     assert resolve_tracking_setup({}, {"selected_tracking": "holistic"}).tracker == "two_phase"
-    for name in ("unified", "4be", "hybrid_deltat_3d", "holistic"):          # old YAMLs keep running
-        from openptv2.plugins.loader import BUILTIN_TRACKING_PLUGINS
+    from openptv2.plugins.loader import BUILTIN_TRACKING_PLUGINS
 
-        assert resolve_plugin_module(name, BUILTIN_TRACKING_PLUGINS) is not None
+    # the retired code is gone; old names run on the nearest kept tracker (old YAMLs and scripts keep running)
+    for name, module in (("unified", "two_phase_tracking"), ("holistic", "two_phase_tracking"),
+                         ("4be", "cython_3d_tracking"), ("hybrid_deltat_3d", "cython_3d_tracking"),
+                         ("splitter_tracking", "cython_3d_tracking")):
+        assert resolve_plugin_module(name, BUILTIN_TRACKING_PLUGINS).__name__ == f"openptv2.plugins.{module}"
 
 
 def test_shared_only_round_is_skipped_when_no_blob_is_shared(monkeypatch):

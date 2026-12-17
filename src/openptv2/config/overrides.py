@@ -5,7 +5,7 @@ values that differ from the file (another tracker, frame range, output store,
 ...), it writes them into the file first, once, from the parent process, so the
 file describes the results it last produced. The run log keeps every changed
 key with its old and new value and the file's previous text.
-docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 5-7.
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decisions 5-7.
 
 Only the overridden keys change; the rest of the file is kept as it was (key
 order kept; comments are not, as with the GUI's save). A tracker choice is

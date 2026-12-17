@@ -246,7 +246,7 @@ def targ_rec_scaled(
     converted image.  Giving ``targ_rec`` native 16-bit thresholds means a
     fused-type kernel and re-reading every threshold in every parameter file --
     a separate piece of work, gated on the parity suite.  See
-    docs/plans/2026-08-31-16bit-image-handling.md step 3.
+    docs/plans/archive/2026-08-31-16bit-image-handling.md step 3.
     """
     import numpy as np
 

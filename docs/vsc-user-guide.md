@@ -155,4 +155,4 @@ uneven sampling of an unsteady flow also produces them).
 - [calibration_best_practices.md](calibration_best_practices.md): what to change for the best results
 - [vsc-applicability.md](vsc-applicability.md): each method's limits and the tests behind them
 - [vsc-disparity-and-3d.md](vsc-disparity-and-3d.md): why particles alone cannot place the volume
-- `docs/plans/2026-12-08-calibration-twists.md` and the `twistN-results.md` notes: the studies this came from
+- `docs/plans/archive/2026-12-08-calibration-twists.md` and the `twistN-results.md` notes: the studies this came from

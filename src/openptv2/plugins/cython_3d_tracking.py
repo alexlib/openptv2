@@ -66,7 +66,7 @@ class Cython3DTracker:
         handed ``dvxmax``, a velocity gate, as an acceleration-scale
         tolerance. Both fixed -- see
         docs/plans/2026-08-16-tracking-next-steps.md §3.1/§3.2 and the
-        measured table in ``tracking_presets.PRESET_CONFIGS``: mean
+        measured table in the former ``tracking_presets.PRESET_CONFIGS``: mean
         trajectory length +49% at 220 particles/frame (7.13 -> 10.61) and
         +35% at 970 (8.18 -> 11.04), for under a point of precision.
         Trajectory length is what determines the quality of the Lagrangian

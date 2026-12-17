@@ -119,7 +119,7 @@ On real data there is no truth, so these show consistency and track length, not 
 
 ### Benchmark with truth (L1: rendered blobs with merges, false targets, dropouts)
 
-`scripts/synth_bench.py` with `SYNTH_BENCH_CAL_SCALE` multiplying the calibration error of the Synthetic-CompleteTest images (1 = that error), 60 frames, about 1500 particles per frame, 16 % of blobs missing. Change of the velocity error with `align_4cam` on (negative is better; one seed, the other seeds are in the [study record](plans/2026-11-28-align4cam-study.md)):
+`scripts/synth_bench.py` with `SYNTH_BENCH_CAL_SCALE` multiplying the calibration error of the Synthetic-CompleteTest images (1 = that error), 60 frames, about 1500 particles per frame, 16 % of blobs missing. Change of the velocity error with `align_4cam` on (negative is better; one seed, the other seeds are in the [study record](plans/archive/2026-11-28-align4cam-study.md)):
 
 | Calibration error | consistency check | `two_phase` | `fast_3d` | `trackcorr` |
 |---|---|---|---|---|

@@ -4,6 +4,17 @@ All notable user-facing changes to **OpenPTV2**, in plain language.
 
 ## Unreleased
 
+### The retired trackers are removed
+
+* The code of the trackers retired in 2026-11 is deleted: the `unified`, `4be`/`four_be`, `hybrid_deltat_3d`/`multi_deltat_3d` and
+  `holistic` plugins, and the modules only they used (`tracking_presets`, `tracking_probe`, `tracking_estimator`), about 3,700 lines.
+  Three trackers remain: `two_phase` (default), `trackcorr` and `fast_3d`; `track.holistic_rounds` adds the merged-blob loop to
+  `two_phase`.
+* Nothing changes for a YAML or script that names an old tracker: as before, it runs on the nearest kept tracker with a warning
+  (`unified`, `holistic` -> `two_phase`, `holistic` with two merged-blob rounds; `4be`, `hybrid_deltat_3d`, `multi_deltat_3d`,
+  `splitter_tracking` -> `fast_3d`).
+* The unreferenced notebook `notebooks/marimo_ui_parameters.py` (replaced by the parameters notebook of the GUI) is removed.
+
 ## 0.6.1 (2026-11-29)
 
 Fixes the parallel sequence step and the trajectory ROI, adds Python 3.14 wheels, and speeds up the spatial consensus. Nothing in the
@@ -28,7 +39,7 @@ default results changes except where a bug is named below.
 ### Benchmarking: Sobol sensitivity
 
 * New `openptv2.benchmarking.sensitivity` (`saltelli_sample`, `sobol_indices`; scipy only): which parameters move a scalar result. Study of the
-  differentiable-PTV branch with the first uses: `docs/plans/2026-11-29-differentiable-ptv-study.md`. Finding: the acceleration kurtosis is
+  differentiable-PTV branch with the first uses: `docs/plans/archive/2026-11-29-differentiable-ptv-study.md`. Finding: the acceleration kurtosis is
   not a usable tuning target (uncorrelated with the true error); on the 4x benchmark only `vfc_gate` moves `two_phase`'s error.
 
 ### A missing frame image is an error, not another frame's image
@@ -63,7 +74,7 @@ default results changes except where a bug is named below.
   more than this width (natural log, each camera divided by its own typical brightness) is dropped. On the truth
   benchmarks it cuts the wrong births by about half and the velocity error by 4 to 11 % (0.3 to 2 points less yield);
   on real wp2 the effect is marginal, so it stays off. `merge_post.birth_points(..., brightness_width=...)` is the
-  library form. Study and negative results: `docs/plans/2026-11-29-hidden-partners-pairs-over-time.md`.
+  library form. Study and negative results: `docs/plans/archive/2026-11-29-hidden-partners-pairs-over-time.md`.
 
 ### Camera-subset alignment (opt-in)
 

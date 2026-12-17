@@ -53,6 +53,8 @@ class TestDefaultTrackingSetsTracker:
             exp.target_filenames = experiment.pm.get_target_filenames()
 
             assert not hasattr(exp, "tracker")
+            # tracking reads res/run.zarr; a fresh checkout has none, so match the two frames first
+            ptv.py_sequence_loop(exp)
             # trackcorr / fast_3d hand the GUI a tracker object; two_phase (the default) does not
             exp.pm.parameters.setdefault("track", {}).update({"tracker": "fast_3d"})
             ptv.run_tracking_plugin(exp)

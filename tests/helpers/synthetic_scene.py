@@ -4,7 +4,7 @@ Replaces the fixed 5-frame test_data/burgers fixture for new tests.
 Uses the real test_cavity calibration (non-ideal pinhole + distortion) as
 projection truth so pixel_noise is physically meaningful.
 
-See docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md
+See docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md
 """
 
 from __future__ import annotations

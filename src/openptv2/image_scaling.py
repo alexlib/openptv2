@@ -143,7 +143,7 @@ def from_parameters(par: dict | None) -> dict:
     if mode not in MODES:
         raise ValueError(
             f"ptv.grey_scaling is {mode!r}; expected one of {MODES}. "
-            f"See docs/plans/2026-08-31-16bit-image-handling.md"
+            f"See docs/plans/archive/2026-08-31-16bit-image-handling.md"
         )
     rng = ptv.get("grey_range")
     lo, hi = (float(rng[0]), float(rng[1])) if rng else (None, None)

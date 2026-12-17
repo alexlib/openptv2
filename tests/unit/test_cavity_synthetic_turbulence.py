@@ -5,7 +5,7 @@
 test_cavity_like (spacing 3.8 vs motion 0.3) — here we verify that
 mean track length stays high with realistic test_cavity optics.
 
-See docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md Phase 2.
+See docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md Phase 2.
 """
 
 from pathlib import Path

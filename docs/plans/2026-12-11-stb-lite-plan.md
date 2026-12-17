@@ -14,7 +14,7 @@ Sources:
   - [STB insights](2026-12-11-stb-insights.md), with nine cases.
 
 Related plans:
-- [Background creator](2026-12-11-background-creator.md);
+- [Background creator](archive/2026-12-11-background-creator.md);
 - [Better rigs and calibration](2026-12-11-rig-design-and-calibration.md);
 - [Parallel stereo matching](2026-12-11-matching-parallelism.md).
 
@@ -77,7 +77,7 @@ measurements justify a default.
 
 ### Step 1. Background creator
 
-Its own plan: [background creator](2026-12-11-background-creator.md).
+Its own plan: [background creator](archive/2026-12-11-background-creator.md).
 - **What:** a per-pixel median background per camera, plus a noise map.
 - **Also:** it fixes today's broken mask subtraction (dark pixels wrap around to bright).
 - **Expected:** the biggest single gain. Ghosts on the twin 7.4 % → 0.7 %; on two-rig setup, the wires, cable and

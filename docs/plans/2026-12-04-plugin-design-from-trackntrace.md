@@ -1,5 +1,7 @@
 # What our plugins and GUI could take from TrackNTrace
 
+> **Status 2026-12-17:** Done apart from step 6 (apply settings to other folders); see the [open-work plan](2026-12-17-open-work.md), section 5.
+
 Status: direction decided (below); steps in progress. Written 2026-12-04 after reading
 [TrackNTrace](https://github.com/scstein/TrackNTrace) (MATLAB, commit d01c3a7,
 2022; Stein & Thiart, *Sci. Rep.* 6, 37947, 2016), a plugin-based framework
@@ -262,7 +264,7 @@ broken plugin warns and the rest load; entry-point plugins are listed.
 **Done (GUI part)** (ff635ceb): the Tracking Parameters tracker field lists
 the kept trackers, then the custom tracking plugins with the first line of
 their `Tracking` docstring; a custom selection is shown and survives OK (it
-used to be replaced by two_phase). **Done (sequence picker)** (2026-12-05, docs/plans/2026-12-05-method-pickers-and-generated-forms.md):
+used to be replaced by two_phase). **Done (sequence picker)** (2026-12-05, docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md):
 the Plugins dialog is gone; the sequence method is picked at the top of Main
 parameters → Sequence, with the method's description and options, like the
 tracker. Still to do: `retired`/aliases as plugin attributes instead of the

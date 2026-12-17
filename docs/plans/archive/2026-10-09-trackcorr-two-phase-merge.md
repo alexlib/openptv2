@@ -1,7 +1,7 @@
 # Plan: bring two_phase's good ideas into trackcorr
 
 Date: 2026-10-09. Status: plan, nothing implemented yet.
-Related: `docs/plans/2026-09-30-tracker-plan.md` (benchmark facts),
+Related: `docs/plans/archive/2026-09-30-tracker-plan.md` (benchmark facts),
 `docs/two-phase-tracking.md` (how two_phase works).
 
 ## 1. Goal, in one paragraph
@@ -34,7 +34,7 @@ is the same algorithm with the extensions openptv2 already has; each one has a
 
 ## 3. What the benchmark already told us
 
-From `docs/plans/2026-09-30-tracker-plan.md` and the synthetic benchmark
+From `docs/plans/archive/2026-09-30-tracker-plan.md` and the synthetic benchmark
 (`scripts/synth_bench.py`):
 
 1. **Confirmation is why two_phase wins.** Its 2D leaf cost does not matter:

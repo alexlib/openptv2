@@ -67,8 +67,8 @@ and `4be` are all driven by the
 same eight `track.par` / YAML `track:` fields** — `dvxmin`, `dvxmax`,
 `dvymin`, `dvymax`, `dvzmin`, `dvzmax`, `dacc`, `angle`. Every tracker's own
 parameter names (`v_max`, `a_max`, `maxvel`, ...) are derived FROM these
-same eight fields by `src/openptv2/tracking_presets.py`'s
-`unified_velocity_bound()` / `unified_angle_deg()` — not independent
+same eight fields (formerly by `tracking_presets.py`'s
+`unified_velocity_bound()` / `unified_angle_deg()`, removed 2026-12-17) — not independent
 settings. Verified directly (`scripts/benchmark_utils.py`'s
 `run_tracker`/`runner.py`, lines ~206-213): every override you pass maps
 onto exactly these `TrackPar` setters, regardless of which tracker you
@@ -238,7 +238,7 @@ project's history prints `"Running TrackCorr Tracking (Forward only)..."`
 — the `trackcorr` preset, as actually invoked by `run_tracker`/`bench_*`
 scripts, runs **forward-only**. If you need forward+backward, request the
 `full_multipass` preset explicitly (or set `track.postprocess`/direction
-config per `tracking_presets.infer_direction`) — do not assume `trackcorr`
+`track.direction: both`, see [trackers](trackers.md)) — do not assume `trackcorr`
 gives you the three-pass pipeline the registry's display name implies.
 
 **Parameters**: exactly the shared surface in §2. No tracker-specific

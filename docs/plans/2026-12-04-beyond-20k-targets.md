@@ -1,5 +1,7 @@
 # Going past 20,000 targets per camera: what stops us today
 
+> **Status 2026-12-17:** Items 1–4 done (#70). Open: the 2-D grid for the epipolar scan; see the [open-work plan](2026-12-17-open-work.md), section 4.
+
 Status (2026-12-04, branch `feat/beyond-20k-targets`): items 1-4 done; the
 candidate limit of item 3 is the best 200 by quality, with a note on when to
 reconsider no limit. Written 2026-12-04, from comparing

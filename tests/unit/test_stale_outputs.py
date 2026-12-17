@@ -1,6 +1,6 @@
 """A stage run removes the later stages' outputs it makes stale, and logs it.
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decision 13: a sequence run
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decision 13: a sequence run
 clears all linkage, the aligned positions and the trajectory cache (a sequence
 rerun used to leave the old linkage, whose rows then pointed into the new
 correspondences); a tracker clears its own linkage before writing (two_phase

@@ -2,7 +2,7 @@
 
 Study for volume self-calibration (VSC), 2026-12-06. Code: `openptv2.vsc.frame` (what the disparity
 cannot see), `openptv2.vsc.correct` (correction with fixed points), `openptv2.vsc.benchmark` (truth
-benchmark). Plan: [plans/2026-12-05-volume-self-calibration.md](plans/2026-12-05-volume-self-calibration.md).
+benchmark). Plan: [plans/archive/2026-12-05-volume-self-calibration.md](plans/archive/2026-12-05-volume-self-calibration.md).
 
 ## 1. The reason, in one line
 

@@ -18,7 +18,7 @@ Without it, openptv2 removes slow brightness changes with a high-pass filter. Th
 filter box (25 px): edges, wires, struts, reflections. They are detected as particles, match with each other or with
 real particles, and become ghosts.
 
-Measured (`docs/plans/2026-12-11-background-creator.md`):
+Measured (`docs/plans/archive/2026-12-11-background-creator.md`):
 
 | case | high-pass (today's default) | median background |
 |---|---|---|

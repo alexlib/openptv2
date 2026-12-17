@@ -1,6 +1,6 @@
 """The run log: every run, in ``<experiment folder>/run_log.jsonl``.
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 8-10: two lines per
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decisions 8-10: two lines per
 run with one run id ("started" before anything runs, "finished" or "failed"
 after); the YAML and its SHA-256; the store, frames, steps, plugins, versions;
 the SHA-256 of the input files the YAML names (images: pattern and count);

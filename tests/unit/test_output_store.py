@@ -1,6 +1,6 @@
 """The YAML names its output store (``output.store``).
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 1-3 and 7: the path
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decisions 1-3 and 7: the path
 is relative to the YAML's folder (absolute allowed, must end in ``.zarr``); a
 YAML without the key behaves as before; a folder whose YAMLs name different
 stores is ambiguous and says so; saving a YAML writes the key.

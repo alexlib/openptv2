@@ -1,7 +1,7 @@
 """The experiment model with traits, for the GUI's tree and dialogs.
 
 The model itself lives in ``openptv2.config.experiment`` and is toolkit-free
-(ADR-002; docs/plans/2026-12-04-yaml-source-of-truth.md, decision 17). The GUI
+(ADR-002; docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decision 17). The GUI
 needs traits objects for its TreeEditor (``node_for=[Experiment]``,
 ``children="paramsets"``), so this module subclasses the model and declares the
 same fields as traits; the methods are the model's, shared with batch.

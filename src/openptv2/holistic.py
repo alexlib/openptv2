@@ -1,5 +1,5 @@
 """The holistic loop: stereo matching and tracking resolve each other's ambiguities
-(docs/plans/2026-11-20-holistic-ptv.md).
+(docs/plans/archive/2026-11-20-holistic-ptv.md).
 
 Starting from a run store with targets and correspondences, and a linker (by default ``two_phase``):
 
@@ -15,7 +15,7 @@ Starting from a run store with targets and correspondences, and a linker (by def
     the output is the last linkage; the final tracks are also written to ``trajectories/`` (see
     :func:`write_trajectories_cache`).
 
-Pure library code; :mod:`openptv2.plugins.holistic_tracking` runs it in the pipeline.
+Pure library code; the ``two_phase`` tracker runs it in the pipeline when ``track.holistic_rounds`` > 0.
 """
 
 from __future__ import annotations

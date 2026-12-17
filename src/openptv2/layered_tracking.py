@@ -1,6 +1,6 @@
 """Layered / 2-Pass Clean-and-Claim tracking (Milestone K + B7).
 
-Implements the 2-Pass Clean-and-Claim strategy (``docs/plans/unified-tracker-implementation.md``
+Implements the 2-Pass Clean-and-Claim strategy (``docs/plans/archive/unified-tracker-implementation.md``
 §12.5) plus conflict-component Hungarian matching (B7) and K1 quality-layering primitives:
 
 1. **Pass 1 (Tight-Core):** Filter correspondences to a high-purity core

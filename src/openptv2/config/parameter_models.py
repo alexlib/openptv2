@@ -282,7 +282,7 @@ class ManOriCamera(SectionModel):
 
 class OutputParams(SectionModel):
     # the run's store, relative to the YAML's folder (absolute allowed);
-    # docs/plans/2026-12-04-yaml-source-of-truth.md, decisions 1-3
+    # docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decisions 1-3
     store: str = "res/run.zarr"
 
     @model_validator(mode="after")
