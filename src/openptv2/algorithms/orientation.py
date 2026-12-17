@@ -304,9 +304,14 @@ def point_position_batch(targets, num_cams: cython.int, mm, cals, method="pairs"
         g_z: cython.double = cal_obj.glass_par.vec_z
         norm_g: cython.double = c_sqrt(g_x * g_x + g_y * g_y + g_z * g_z)
 
-        glass_dir_x_mv[cam] = g_x / norm_g
-        glass_dir_y_mv[cam] = g_y / norm_g
-        glass_dir_z_mv[cam] = g_z / norm_g
+        if norm_g > 0.0:
+            glass_dir_x_mv[cam] = g_x / norm_g
+            glass_dir_y_mv[cam] = g_y / norm_g
+            glass_dir_z_mv[cam] = g_z / norm_g
+        else:  # no glass normal: every ray of this camera fails the checks below
+            glass_dir_x_mv[cam] = np.nan
+            glass_dir_y_mv[cam] = np.nan
+            glass_dir_z_mv[cam] = np.nan
 
         c: cython.double = norm_g + mm_d0
         dist_cam_glass_mv[cam] = (
@@ -351,6 +356,7 @@ def point_position_batch(targets, num_cams: cython.int, mm, cals, method="pairs"
     g_dx: cython.double
     g_dy: cython.double
     g_dz: cython.double
+    q: cython.double
 
     coord_unused: cython.double = COORD_UNUSED
     for i in range(num_pts):
@@ -391,6 +397,11 @@ def point_position_batch(targets, num_cams: cython.int, mm, cals, method="pairs"
             dot_glass_start = (
                 g_dx * start_dir_x + g_dy * start_dir_y + g_dz * start_dir_z
             )
+            # validity checks as in ray_tracing._ray_tracing_core; an invalid
+            # ray leaves this camera out of the triangulation
+            if not (dot_glass_start * dot_glass_start >= 1e-20):  # parallel
+                used_mv[cam] = 0
+                continue
             d1 = -dist_cam_glass_mv[cam] / dot_glass_start
 
             Xb_x = ext_x0_mv[cam] + start_dir_x * d1
@@ -407,8 +418,18 @@ def point_position_batch(targets, num_cams: cython.int, mm, cals, method="pairs"
                 bp_y /= norm_bp
                 bp_z /= norm_bp
 
-            p = c_sqrt(1.0 - n * n) * mm_n1 / mm_n2_0
+            q = 1.0 - n * n
+            if not (q >= 0.0):
+                used_mv[cam] = 0
+                continue
+            p = c_sqrt(q) * mm_n1 / mm_n2_0
+            if not (p <= 1.0):  # total internal reflection (air -> glass)
+                used_mv[cam] = 0
+                continue
             n_glass = c_sqrt(1.0 - p * p) if n >= 0 else -c_sqrt(1.0 - p * p)
+            if not (n_glass * n_glass >= 1e-20):  # grazing incidence
+                used_mv[cam] = 0
+                continue
 
             a2_x = bp_x * p + g_dx * n_glass
             a2_y = bp_y * p + g_dy * n_glass
@@ -431,13 +452,32 @@ def point_position_batch(targets, num_cams: cython.int, mm, cals, method="pairs"
                 bp_y /= norm_bp
                 bp_z /= norm_bp
 
-            p = c_sqrt(1.0 - n_a2 * n_a2)
+            q = 1.0 - n_a2 * n_a2
+            if not (q >= 0.0):
+                used_mv[cam] = 0
+                continue
+            p = c_sqrt(q)
             p = p * mm_n2_0 / mm_n3
+            if not (p <= 1.0):  # total internal reflection (glass -> water)
+                used_mv[cam] = 0
+                continue
             n_final = c_sqrt(1.0 - p * p) if n_a2 >= 0 else -c_sqrt(1.0 - p * p)
 
             out_x = bp_x * p + g_dx * n_final
             out_y = bp_y * p + g_dy * n_final
             out_z = bp_z * p + g_dz * n_final
+
+            # require a finite refracted water-side ray (a NaN pixel gets here)
+            if not (
+                X_x == X_x
+                and X_y == X_y
+                and X_z == X_z
+                and out_x == out_x
+                and out_y == out_y
+                and out_z == out_z
+            ):
+                used_mv[cam] = 0
+                continue
 
             vertices_mv[cam, 0] = X_x
             vertices_mv[cam, 1] = X_y
@@ -513,10 +553,13 @@ def point_position_batch(targets, num_cams: cython.int, mm, cals, method="pairs"
                     wz += sin2 * midpoint_mv[2]
 
         if num_used_pairs == 0:
-            pos_mv[i, 0] = 0.0
-            pos_mv[i, 1] = 0.0
-            pos_mv[i, 2] = 0.0
-            dist_mv[i] = 0.0
+            # Fewer than two valid refracted rays (n_valid < 2): no
+            # triangulation possible; emit NaN rather than a plausible
+            # (0,0,0)/dist-0 point.
+            pos_mv[i, 0] = np.nan
+            pos_mv[i, 1] = np.nan
+            pos_mv[i, 2] = np.nan
+            dist_mv[i] = np.nan
         else:
             pos_mv[i, 0] = pt_tot_x / num_used_pairs
             pos_mv[i, 1] = pt_tot_y / num_used_pairs
@@ -1512,7 +1555,9 @@ def single_cam_point_positions(targets, cpar, cals, vpar):
             mm.n3,
             mm.d[0],
         )
-        if abs(direct[2]) > 1e-10:
+        if not (np.all(np.isfinite(pos)) and np.all(np.isfinite(direct))):
+            res[pt] = np.nan  # refracted ray invalid (parallel / TIR / grazing)
+        elif abs(direct[2]) > 1e-10:
             t = (z_mid - pos[2]) / direct[2]
             res[pt] = pos + t * direct
         else:

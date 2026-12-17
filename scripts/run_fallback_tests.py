@@ -44,6 +44,7 @@ def main() -> int:
                 *unit.glob("test_*_coverage.py"),
                 unit / "test_epi_dataclasses.py",
                 unit / "test_assess_sentinel.py",
+                unit / "test_ray_tracing_robustness.py",
             ]
             cmd = [
                 sys.executable, "-m", "pytest",

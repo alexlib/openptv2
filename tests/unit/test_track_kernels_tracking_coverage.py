@@ -771,14 +771,14 @@ def test_ray_tracing_out_with_glass():
 
 
 def test_point_position_out_unused_targets():
-    """All targets COORD_UNUSED → no valid cams → out stays zeros."""
+    """All targets COORD_UNUSED -> no valid cams -> NaN (n_valid < 2)."""
     nc = 1
     cal = _make_cal_arr(nc)
     targets = np.full((nc, 2), COORD_UNUSED_K, dtype=np.float64, order="C")
     out = np.zeros(3, dtype=np.float64)
     scratch = np.zeros(6, dtype=np.float64)
     _point_position_out(targets, nc, cal, out, scratch)
-    assert np.all(out == 0.0)
+    assert np.all(np.isnan(out))
 
 
 def test_point_position_out_two_cams_pair_loop():

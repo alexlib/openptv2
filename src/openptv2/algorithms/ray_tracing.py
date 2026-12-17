@@ -36,6 +36,7 @@ def _ray_tracing_core(
     pos: cython.double[:],
     out: cython.double[:],
 ) -> cython.void:
+    k: cython.int
     # Initial ray direction in camera coordinate system
     norm_tmp1: cython.double = c_sqrt(x * x + y * y + int_cc * int_cc)
     tx: cython.double = x / norm_tmp1
@@ -59,6 +60,19 @@ def _ray_tracing_core(
         + glass_vec_y * glass_vec_y
         + glass_vec_z * glass_vec_z
     )
+    # --- validity of the refracted ray ---
+    # A pixel whose ray cannot be refracted into the measurement volume (no
+    # glass normal, ray parallel to the interface, total internal reflection
+    # at either interface, grazing incidence) has no water-side ray: it is
+    # reported as NaN so triangulation leaves the camera out. Each check sits
+    # before the division or square root it protects (the interpreted build
+    # raises on 1/0 and sqrt(<0)) and is written `not (x >= limit)` so that a
+    # NaN input fails it too.
+    if not (norm_glass > 0.0):  # no glass normal: interface undefined
+        for k in range(3):
+            pos[k] = np.nan
+            out[k] = np.nan
+        return
     glass_dir_x: cython.double = glass_vec_x / norm_glass
     glass_dir_y: cython.double = glass_vec_y / norm_glass
     glass_dir_z: cython.double = glass_vec_z / norm_glass
@@ -73,6 +87,11 @@ def _ray_tracing_core(
         + glass_dir_y * start_dir_y
         + glass_dir_z * start_dir_z
     )
+    if not (dot_glass_start * dot_glass_start >= 1e-20):  # parallel to the interface
+        for k in range(3):
+            pos[k] = np.nan
+            out[k] = np.nan
+        return
     d1: cython.double = -dist_cam_glass / dot_glass_start
 
     # Xb = primary_point + start_dir * d1
@@ -96,13 +115,29 @@ def _ray_tracing_core(
         bp_z /= norm_bp
 
     # Transform direction inside glass using Snell's law
-    p: cython.double = c_sqrt(1.0 - n * n) * mm_n1 / mm_n2_0  # glass parallel
+    q: cython.double = 1.0 - n * n
+    if not (q >= 0.0):  # |cos| rounded above 1: no direction
+        for k in range(3):
+            pos[k] = np.nan
+            out[k] = np.nan
+        return
+    p: cython.double = c_sqrt(q) * mm_n1 / mm_n2_0  # glass parallel
+    if not (p <= 1.0):  # total internal reflection (air -> glass)
+        for k in range(3):
+            pos[k] = np.nan
+            out[k] = np.nan
+        return
     # Refraction never reverses which side of the interface the ray heads
     # toward, so the outgoing glass-normal component keeps the sign of the
     # incoming one `n` (a camera looking the other way through the glass,
     # n > 0, previously always got a forced-negative -- i.e. mirrored --
     # outgoing direction here).
     n_glass: cython.double = c_sqrt(1.0 - p * p) if n >= 0 else -c_sqrt(1.0 - p * p)
+    if not (n_glass * n_glass >= 1e-20):  # grazing: refracted ray along the interface
+        for k in range(3):
+            pos[k] = np.nan
+            out[k] = np.nan
+        return
 
     # Propagation length in glass
     a2_x: cython.double = bp_x * p + glass_dir_x * n_glass
@@ -130,8 +165,19 @@ def _ray_tracing_core(
         bp_y /= norm_bp
         bp_z /= norm_bp
 
-    p = c_sqrt(1.0 - n_a2 * n_a2)
+    q = 1.0 - n_a2 * n_a2
+    if not (q >= 0.0):  # |cos| rounded above 1: no direction
+        for k in range(3):
+            pos[k] = np.nan
+            out[k] = np.nan
+        return
+    p = c_sqrt(q)
     p = p * mm_n2_0 / mm_n3
+    if not (p <= 1.0):  # total internal reflection (glass -> water)
+        for k in range(3):
+            pos[k] = np.nan
+            out[k] = np.nan
+        return
     n_final: cython.double = c_sqrt(1.0 - p * p) if n_a2 >= 0 else -c_sqrt(1.0 - p * p)
 
     out_x: cython.double = bp_x * p + glass_dir_x * n_final
@@ -249,6 +295,10 @@ def ray_tracing_batch(xy, cal, mm):
         + glass_vec_y * glass_vec_y
         + glass_vec_z * glass_vec_z
     )
+    if not (norm_glass > 0.0):  # no glass normal: no ray can be refracted
+        positions[:] = np.nan
+        directions[:] = np.nan
+        return positions, directions
     glass_dir_x: cython.double = glass_vec_x / norm_glass
     glass_dir_y: cython.double = glass_vec_y / norm_glass
     glass_dir_z: cython.double = glass_vec_z / norm_glass
@@ -285,6 +335,7 @@ def ray_tracing_batch(xy, cal, mm):
     a2_z: cython.double
     dot_glass_a2: cython.double
     d2: cython.double
+    q: cython.double
     X_x: cython.double
     X_y: cython.double
     X_z: cython.double
@@ -315,6 +366,15 @@ def ray_tracing_batch(xy, cal, mm):
             + glass_dir_y * start_dir_y
             + glass_dir_z * start_dir_z
         )
+        # validity checks: see _ray_tracing_core
+        if not (dot_glass_start * dot_glass_start >= 1e-20):  # parallel to the interface
+            pos_mv[i, 0] = np.nan
+            pos_mv[i, 1] = np.nan
+            pos_mv[i, 2] = np.nan
+            dir_mv[i, 0] = np.nan
+            dir_mv[i, 1] = np.nan
+            dir_mv[i, 2] = np.nan
+            continue
         d1 = -dist_cam_glass / dot_glass_start
 
         # Xb = primary_point + start_dir * d1
@@ -338,10 +398,35 @@ def ray_tracing_batch(xy, cal, mm):
             bp_z /= norm_bp
 
         # Transform direction inside glass using Snell's law
-        p = c_sqrt(1.0 - n_dot * n_dot) * mm_n1 / mm_n2_0  # glass parallel
+        q = 1.0 - n_dot * n_dot
+        if not (q >= 0.0):
+            pos_mv[i, 0] = np.nan
+            pos_mv[i, 1] = np.nan
+            pos_mv[i, 2] = np.nan
+            dir_mv[i, 0] = np.nan
+            dir_mv[i, 1] = np.nan
+            dir_mv[i, 2] = np.nan
+            continue
+        p = c_sqrt(q) * mm_n1 / mm_n2_0  # glass parallel
+        if not (p <= 1.0):  # total internal reflection (air -> glass)
+            pos_mv[i, 0] = np.nan
+            pos_mv[i, 1] = np.nan
+            pos_mv[i, 2] = np.nan
+            dir_mv[i, 0] = np.nan
+            dir_mv[i, 1] = np.nan
+            dir_mv[i, 2] = np.nan
+            continue
         # Same sign rule as _ray_tracing_core: refraction never reverses
         # which side of the interface the ray heads toward.
         n_glass = c_sqrt(1.0 - p * p) if n_dot >= 0 else -c_sqrt(1.0 - p * p)
+        if not (n_glass * n_glass >= 1e-20):  # grazing incidence
+            pos_mv[i, 0] = np.nan
+            pos_mv[i, 1] = np.nan
+            pos_mv[i, 2] = np.nan
+            dir_mv[i, 0] = np.nan
+            dir_mv[i, 1] = np.nan
+            dir_mv[i, 2] = np.nan
+            continue
 
         # Propagation length in glass
         a2_x = bp_x * p + glass_dir_x * n_glass
@@ -367,8 +452,25 @@ def ray_tracing_batch(xy, cal, mm):
             bp_y /= norm_bp
             bp_z /= norm_bp
 
-        p = c_sqrt(1.0 - n_a2 * n_a2)
+        q = 1.0 - n_a2 * n_a2
+        if not (q >= 0.0):
+            pos_mv[i, 0] = np.nan
+            pos_mv[i, 1] = np.nan
+            pos_mv[i, 2] = np.nan
+            dir_mv[i, 0] = np.nan
+            dir_mv[i, 1] = np.nan
+            dir_mv[i, 2] = np.nan
+            continue
+        p = c_sqrt(q)
         p = p * mm_n2_0 / mm_n3
+        if not (p <= 1.0):  # total internal reflection (glass -> water)
+            pos_mv[i, 0] = np.nan
+            pos_mv[i, 1] = np.nan
+            pos_mv[i, 2] = np.nan
+            dir_mv[i, 0] = np.nan
+            dir_mv[i, 1] = np.nan
+            dir_mv[i, 2] = np.nan
+            continue
         n_final = c_sqrt(1.0 - p * p) if n_a2 >= 0 else -c_sqrt(1.0 - p * p)
 
         out_x = bp_x * p + glass_dir_x * n_final
