@@ -135,7 +135,7 @@ def main() -> None:
     ap.add_argument("--root", type=Path, required=True)
     ap.add_argument("--first", type=int, required=True)
     ap.add_argument("--last", type=int, required=True)
-    ap.add_argument("--radii", type=float, nargs="+", default=[3, 5, 7])
+    ap.add_argument("--radii", type=float, nargs="*", default=[3, 5, 7], help="join radii (none: the standard detector only)")
     ap.add_argument("--centres", nargs="+", default=["midpoint", "weighted", "brightest", "box"])
     ap.add_argument("--link", action="append", default=[], help="name=path, symlinked into every run folder")
     ap.add_argument("--root-link", action="append", default=[], help="name=path, symlinked into --root")

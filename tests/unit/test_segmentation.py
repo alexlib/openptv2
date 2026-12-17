@@ -149,3 +149,38 @@ def test_targ_rec_matches_c_dummy_target_when_no_particle_found():
     assert targets[0].pnr == 1
     assert targets[0].x == 1
     assert targets[0].y == 1
+
+
+def test_target_recognition_rejects_out_of_bounds_geometry():
+    import pytest
+
+    from openptv2.parameters import ControlParams, TargetParams
+    from openptv2.segmentation import target_recognition
+
+    cpar = ControlParams(4)
+    cpar.set_image_size((12, 12))
+    tpar = TargetParams(
+        gvthresh=[20, 20, 20, 20],
+        discont=100,
+        nnmin=1,
+        nnmax=20,
+        nxmin=1,
+        nxmax=12,
+        nymin=1,
+        nymax=12,
+        sumg_min=0,
+    )
+
+    valid_img = np.zeros((12, 12), dtype=np.uint8)
+    small_img = np.zeros((8, 8), dtype=np.uint8)
+
+    with pytest.raises(ValueError, match="Invalid search window"):
+        target_recognition(small_img, tpar, 0, cpar)
+    with pytest.raises(ValueError, match="Invalid search window"):
+        target_recognition(valid_img, tpar, 0, cpar, subrange_x=(-1, 11))
+    with pytest.raises(ValueError, match="Invalid search window"):
+        target_recognition(valid_img, tpar, 0, cpar, subrange_x=(1, 13))
+    with pytest.raises(ValueError, match="Invalid search window"):
+        target_recognition(valid_img, tpar, 0, cpar, subrange_y=(0, 11))
+    with pytest.raises(ValueError, match="2D array"):
+        target_recognition(np.zeros((12, 12, 3), dtype=np.uint8), tpar, 0, cpar)

@@ -66,6 +66,10 @@ def main():
     ap.add_argument("--store", default="run_fulldiam.zarr",
                     help="run store filename inside rigdir/res")
     ap.add_argument("--out", default="run_fulldiam_clean.zarr")
+    ap.add_argument("--despike", type=float, default=0.0, metavar="K",
+                    help="before cleaning, put points farther than max(K sigma, --despike-min-mm) from the cubic "
+                         "through their 4+4 neighbours back on it (bench/despike.py); 0 = off (default)")
+    ap.add_argument("--despike-min-mm", type=float, default=5.0)
     keys = {**RECONNECT_DEFAULTS, **CLEAN_DEFAULTS}
     for k, v in keys.items():
         ap.add_argument("--" + k.replace("_", "-"), dest=k,
@@ -100,6 +104,12 @@ def main():
     trajid0, time0, pos0 = read_linkage_arrays(res / args.store, first=args.first,
                                                last=args.last)
     print(f"linkage rows: {len(trajid0)}", flush=True)
+    if args.despike > 0:
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bench"))
+        from despike import despike
+        pos0, nrep, sig = despike(trajid0, time0, pos0, k=args.despike, min_mm=args.despike_min_mm, unit_mm=1000.0)
+        print(f"despike: {nrep} points put back on their track (sigma {sig:.2f} mm, k {args.despike:g})", flush=True)
     tj = reconnect_pieces(trajid0, time0, pos0, max_gap=rec["reconnect_max_gap"],
                           tol_sigmas=rec["reconnect_tol_sigmas"])
     trajs = clean_trajectories(tj, time0, pos0, c,
