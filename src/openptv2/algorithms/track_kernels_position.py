@@ -6,6 +6,9 @@ import numpy as np
 
 if cython.compiled:
     from cython.cimports.libc.math import (
+        NAN as c_nan,
+    )
+    from cython.cimports.libc.math import (
         acos as c_acos,
     )
     from cython.cimports.libc.math import (
@@ -14,6 +17,9 @@ if cython.compiled:
 else:
     from math import (
         acos as c_acos,
+    )
+    from math import (
+        nan as c_nan,
     )
     from math import (
         sqrt as c_sqrt,
@@ -157,6 +163,8 @@ def _ray_tracing_out(
     mm_n2_0: cython.double
     mm_n3: cython.double
     mm_d0: cython.double
+    q: cython.double
+    k: cython.int
     t0: cython.double
     t1: cython.double
     t2: cython.double
@@ -243,6 +251,19 @@ def _ray_tracing_out(
 
     dcg = gd0 * ext_x0 + gd1 * ext_y0 + gd2 * ext_z0 - c
     denom = gd0 * sd0 + gd1 * sd1 + gd2 * sd2
+    # --- validity of the refracted ray ---
+    # A pixel whose ray cannot be refracted into the measurement volume (no
+    # glass normal, ray parallel to the interface, total internal reflection
+    # at either interface, grazing incidence) has no water-side ray: it is
+    # reported as NaN so triangulation leaves the camera out. Each check sits
+    # before the division or square root it protects (the interpreted build
+    # raises on 1/0 and sqrt(<0)) and is written `not (x >= limit)` so that a
+    # NaN input fails it too.
+    # (A zero glass vector leaves gd = 0, so denom = 0 fails the first check.)
+    if not (denom * denom >= 1e-20):  # parallel to the interface
+        for k in range(6):
+            out[k] = c_nan
+        return 0
     d1 = -dcg / denom
 
     Xb0 = ext_x0 + sd0 * d1
@@ -259,8 +280,21 @@ def _ray_tracing_out(
         bp1 /= bpn
         bp2 /= bpn
 
-    p = c_sqrt(1.0 - n * n) * mm_n1 / mm_n2_0
+    q = 1.0 - n * n
+    if not (q >= 0.0):
+        for k in range(6):
+            out[k] = c_nan
+        return 0
+    p = c_sqrt(q) * mm_n1 / mm_n2_0
+    if not (p <= 1.0):  # total internal reflection (air -> glass)
+        for k in range(6):
+            out[k] = c_nan
+        return 0
     n_glass = c_sqrt(1.0 - p * p) if n >= 0 else -c_sqrt(1.0 - p * p)
+    if not (n_glass * n_glass >= 1e-20):  # grazing incidence
+        for k in range(6):
+            out[k] = c_nan
+        return 0
 
     a2_0 = bp0 * p + gd0 * n_glass
     a2_1 = bp1 * p + gd1 * n_glass
@@ -283,7 +317,16 @@ def _ray_tracing_out(
         bp1 /= bpn
         bp2 /= bpn
 
-    p2 = c_sqrt(1.0 - n_a2 * n_a2) * mm_n2_0 / mm_n3
+    q = 1.0 - n_a2 * n_a2
+    if not (q >= 0.0):
+        for k in range(6):
+            out[k] = c_nan
+        return 0
+    p2 = c_sqrt(q) * mm_n2_0 / mm_n3
+    if not (p2 <= 1.0):  # total internal reflection (glass -> water)
+        for k in range(6):
+            out[k] = c_nan
+        return 0
     n_final = c_sqrt(1.0 - p2 * p2) if n_a2 >= 0 else -c_sqrt(1.0 - p2 * p2)
 
     ox = bp0 * p2 + gd0 * n_final
@@ -327,6 +370,7 @@ def _point_position_out(
     oz: cython.double
     dtot: cython.double
     num_used: cython.int
+    ray_ok: cython.bint
     px: cython.double
     py: cython.double
     pz: cython.double
@@ -417,7 +461,17 @@ def _point_position_out(
         dirs_x[cam] = scratch_ray[3]
         dirs_y[cam] = scratch_ray[4]
         dirs_z[cam] = scratch_ray[5]
-        valid[cam] = 1
+        ray_ok = True
+        if (
+            scratch_ray[0] != scratch_ray[0]
+            or scratch_ray[1] != scratch_ray[1]
+            or scratch_ray[2] != scratch_ray[2]
+            or scratch_ray[3] != scratch_ray[3]
+            or scratch_ray[4] != scratch_ray[4]
+            or scratch_ray[5] != scratch_ray[5]
+        ):
+            ray_ok = False  # refracted ray invalid (parallel / TIR / grazing)
+        valid[cam] = 1 if ray_ok else 0
 
     dtot = 0.0
     num_used = 0
@@ -551,10 +605,12 @@ def _point_position_out(
                 ) / det
         return dtot * inv
     else:
-        out[0] = 0.0
-        out[1] = 0.0
-        out[2] = 0.0
-        return 0.0
+        # Fewer than two valid refracted rays (n_valid < 2): no triangulation
+        # possible; emit NaN rather than a plausible (0,0,0)/dist-0 point.
+        out[0] = c_nan
+        out[1] = c_nan
+        out[2] = c_nan
+        return c_nan
 
 
 @cython.ccall

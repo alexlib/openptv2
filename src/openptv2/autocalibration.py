@@ -726,13 +726,19 @@ def cross_camera_rcm(results: list[CamResult], cpar: Any) -> dict | None:
 
     cals = [cal_by_cam.get(c) or next(iter(cal_by_cam.values())) for c in range(n_cams)]
     _pos, rcm = multi_cam_point_positions(targets, cpar, cals)
+    rcm = np.asarray(rcm, dtype=np.float64)
+    # A point whose ray-convergence distance is non-finite (e.g. a refracted
+    # ray could not be used: parallel to an interface, total internal
+    # reflection, or grazing incidence) is excluded from the statistics
+    # instead of poisoning the median / percentiles / max.
+    rcm = rcm[np.isfinite(rcm)]
     return {
         "n_points": int(len(rcm)),
         "n_common": int(n_common),
-        "median": float(np.median(rcm)),
-        "p90": float(np.percentile(rcm, 90)),
-        "p95": float(np.percentile(rcm, 95)),
-        "max": float(np.max(rcm)),
+        "median": float(np.median(rcm)) if len(rcm) else float("nan"),
+        "p90": float(np.percentile(rcm, 90)) if len(rcm) else float("nan"),
+        "p95": float(np.percentile(rcm, 95)) if len(rcm) else float("nan"),
+        "max": float(np.max(rcm)) if len(rcm) else float("nan"),
     }
 
 
@@ -1192,7 +1198,8 @@ def _tracer_rcm_median(obs_list, cals, cpar):
     if len(obs_list) < 3:
         return None
     rcm = _tracer_rcm_array(obs_list, cals, cpar)
-    return float(np.median(rcm))
+    rcm = rcm[np.isfinite(rcm)]  # NaN: fewer than two usable rays
+    return float(np.median(rcm)) if len(rcm) else None
 
 
 def _tracer_ghost_probabilities(obs_list, seed_xyz, cals, cpar):
@@ -1448,7 +1455,8 @@ def retriangulate_store(
             targets[sel, cam, 0] = flat[:, 0] - cal.int_par.xh
             targets[sel, cam, 1] = flat[:, 1] - cal.int_par.yh
         new_pos, rcm_after = multi_cam_point_positions(targets, cpar, cals)
-        rcm_after_list.append(np.asarray(rcm_after, dtype=np.float64))
+        rcm_after = np.asarray(rcm_after, dtype=np.float64)
+        rcm_after_list.append(rcm_after[np.isfinite(rcm_after)])
         store.write_correspondences(f, np.asarray(new_pos, dtype=np.float64), cam_ids)
 
     rcm_all = (

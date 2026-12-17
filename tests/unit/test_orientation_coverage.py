@@ -182,13 +182,13 @@ def test_ppb_coord_unused_two_cams():
 
 
 def test_ppb_all_unused_zero():
-    """All cameras unused → zero position, zero distance."""
+    """All cameras unused -> no usable rays -> NaN (n_valid < 2)."""
     cals = _sym_cals()
     mm = _mm()
     targets = np.full((1, 4, 2), COORD_UNUSED)
     positions, distances = point_position_batch(targets, 4, mm, cals)
-    np.testing.assert_allclose(positions[0], [0.0, 0.0, 0.0])
-    assert distances[0] == 0.0
+    assert np.isnan(positions[0]).all()
+    assert np.isnan(distances[0])
 
 
 def test_ppb_multi_point_batch():

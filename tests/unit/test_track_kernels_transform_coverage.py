@@ -381,17 +381,17 @@ class TestPointPositionOut:
     the C-array UnboundLocalError."""
 
     def test_all_coord_unused_returns_zero(self):
-        """All targets COORD_UNUSED → no rays traced → out=[0,0,0], dist=0."""
+        """All targets COORD_UNUSED -> no usable rays -> NaN (n_valid < 2)."""
         targets = np.full((2, 2), COORD_UNUSED, dtype=np.float64)
         cal_arr = _make_cal_arr_batch(2)
         out = np.zeros(3, dtype=np.float64)
         scratch = np.zeros(6, dtype=np.float64)
         dist = _point_position_out(targets, 2, cal_arr, out, scratch)
-        assert dist == 0.0
-        assert list(out) == [0.0, 0.0, 0.0]
+        assert np.isnan(dist)
+        assert np.isnan(out).all()
 
     def test_one_valid_target_no_pairs(self):
-        """One camera has a valid target → one ray traced, no pairs → dist=0."""
+        """One camera has a valid target -> one ray traced, no pairs -> NaN (n_valid < 2)."""
         targets = np.full((2, 2), COORD_UNUSED, dtype=np.float64)
         targets[0, 0] = 0.0  # valid target for cam 0
         targets[0, 1] = 0.0
@@ -399,7 +399,8 @@ class TestPointPositionOut:
         out = np.zeros(3, dtype=np.float64)
         scratch = np.zeros(6, dtype=np.float64)
         dist = _point_position_out(targets, 2, cal_arr, out, scratch)
-        assert dist == 0.0  # num_used == 0 → else branch
+        assert np.isnan(dist)  # num_used == 0 -> NaN
+        assert np.isnan(out).all()
 
     def test_two_parallel_rays_scale_zero_branch(self):
         """Two cameras with identical dm and same-direction targets → parallel

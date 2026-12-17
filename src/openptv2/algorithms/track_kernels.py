@@ -53,7 +53,8 @@ def pack_cal_array(cal, mm):
     c[16] = gy
     c[17] = gz
     c[18] = dist_o_glas
-    c[19] = 1.0 / dist_o_glas
+    # zero glass vector: no interface (every ray of this camera is invalid)
+    c[19] = 1.0 / dist_o_glas if dist_o_glas > 0.0 else np.inf
     c[20] = mm.n1
     c[21] = mm.n2[0]
     c[22] = mm.n3
