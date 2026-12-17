@@ -1,6 +1,6 @@
 # Two-rig setup: why the cameras disagree on bubbles, and how to recalibrate (plan, for approval)
 
-Status: Phase 0 done (§3a); Phase 1 waits for a go. Context: the setup's own notes on how the plate calibration was
+Status: Phase 0 done (§3a); Phase 1 done (§3b), new cameras written beside `cal/`, not yet adopted. Context: the setup's own notes on how the plate calibration was
 made, the [median background](2026-12-11-background-creator.md), and the
 [soap-bubble detector plan](2026-12-12-soap-bubble-detector.md).
 
@@ -98,6 +98,63 @@ Next (needs a go): Phase 1, self-calibration on long bubble tracks. The result i
 setup's working folder (beside `cal/`), never over `cal/`, and the YAML is switched only once accepted. Target:
 the left-over 0.2 px median, i.e. the smooth field removed.
 
+## 3b. Phase 1 result (2026-12-13): the plate calibration lacked lens terms
+
+`bench/bubble_selfcal.py` on the 200-frame standard runs (1901–2100): points seen by all four cameras on tracks of 10+
+frames, 15,000 fitted on the odd frames, tested on the even frames. Anchor: the plate's reference frame (its known dots
+in the fit, then one rotation and shift of all cameras that puts them back on their known positions; the scale is the
+fit's own, because scaling onto the dots made the pitch worse at every depth).
+
+- **Cameras out of sync: no.** With a smooth field of the position in the model, the blob's velocity explains nothing
+  more (about 0.001 frame per px/frame).
+- **Camera position and principal point alone** cut the median miss by 15–35 %; the plate frames the fit never saw got
+  worse. **With k1, k2 and decentering p1, p2** (the plate calibration was a pure pinhole) the miss halves and the
+  unseen plate frames improve too. The prior on the lens terms (1 or 4 px at the sensor corner) makes no difference.
+
+| | rig 1–4 old → new | rig 5–8 old → new |
+|---|---|---|
+| bubbles, held out: median / p90 miss per camera (px) | 0.85–1.02 / 2.7–3.1 → 0.34–0.47 / 1.0–1.2 | 0.66–1.22 / 1.9–2.9 → 0.37–0.51 / 1.0–1.3 |
+| unseen plate frames: reprojection p90 (px) | 4.2–5.3 → 1.5–2.3 | 1.8–2.9 → 1.4–1.6 |
+| reference dots from known positions (mm) | 0.59 → 0.57 | 1.44 → 0.72 |
+| plate pitch error 2–3 m from the reference plane (mm) | 0.44 → 0.66 | 0.61 → 0.73 |
+| tracking on frames 2101–2300 (not fitted): ray miss p50 / p90 (mm) | 3.54 / 8.06 → 1.56 / 4.51 | 2.89 / 10.98 → 1.40 / 8.10 |
+| points on 10+ frame tracks per frame | 1,710 → 2,360 | 1,739 → 2,039 |
+| jitter | 0.107 → 0.098 | 0.108 → 0.099 |
+
+The bubble criterion of §4 is met on both rigs.
+
+**Phase 3 (2026-12-13), new cameras, frames 2101–2300, standard detector.** `eps0` 0.03 gives the most points on
+tracks of 10+ frames on both rigs (rig 1–4: 2,360 at 0.05 → 2,492; rig 5–8: 2,039 at 0.1 → 2,496), ray miss p90 4.5 → 3.5
+and 8.1 → 2.5 mm, about 70 s per 200 frames instead of hours on rig 5–8 (220 candidates per target at 0.1). 0.02 is
+close behind; 0.05 on rig 5–8 gives 2,379.
+
+**Joining the rigs (`bench/rig_join.py`).** The current calibrations are related by no turn (the merge's stored map
+says 180°: it was measured with earlier cameras). A free small turn (0.2–0.3°) helps. The two rigs' copies of a bubble
+are 3.3 mm apart (p50) with the old cameras and 3.9 mm with the new ones; a quadratic field of the position removes all
+but 0.9–1.0 mm in both cases. So the rigs bend against each other, by more with the new cameras (2.9 → 3.6 mm), while
+the random part shrinks (z rms 1.35 → 1.04 mm). Fitting each rig alone cannot see this bend.
+
+**Both rigs together (`bench/two_rig_selfcal.py`, 2026-12-13).** All eight cameras in one fit, a bubble both rigs see
+(mutual nearest, < 10 mm) is one point with eight observations; start: each rig's own fit, rig 5–8 moved by the rigid
+join; anchor: rig 1–4's reference plate; rig 5–8's plates stay out of the fit and check it. Fitted: exterior, principal
+point, focal length, k1 k2 p1 p2 (`--free-cc --edge-px 5 --ext-sigma-scale 10`; looser priors give the same).
+Held-out frames, start → fit:
+
+| | rig 1–4 | rig 5–8 |
+|---|---|---|
+| bubbles p90 per camera (px) | 0.97–1.23 → 0.78–1.12 | 0.96–1.34 → 0.92–1.25 |
+| plates not in the fit: pitch error by depth (mm) | (rig 1–4's reference frame is the anchor) 0.44 / 0.57 / 0.66 / 1.11 → 0.17 / 0.48 / 0.79 / 0.89 | 0.33 / 0.53 / 0.73 / 0.80 → 0.28 / 0.27 / 0.41 / 0.49 |
+| shared bubbles, the rigs' copies apart p50 / p90 (mm) | 3.78 / 6.98 → 2.16 / 4.44 | |
+
+Focal lengths move by 0.01–0.4 % (8.586 → 8.594–8.617, 8.631 → 8.632–8.659 mm). Tracking frames 2101–2300 at `eps0`
+0.03: ray miss p50 / p90 1.47 / 3.47 → 1.18 / 2.90 mm (rig 1–4) and 1.25 / 2.45 → 1.00 / 1.97 mm (rig 5–8), points on
+10+ frame tracks per frame 2,492 → 2,533 and 2,496 → 2,541. Rig 5–8's cameras are written in rig 1–4's world: the
+measured join is then a turn of 0.005° and a shift under 1 mm, and 21 % more bubbles are matched between the rigs.
+About 2 mm of smooth bend stays, the same with any prior: not a camera parameter. A 3–4 ms delay between the rigs is
+measured (0.03–0.04 frame) but moves a bubble only 0.5 mm; a bright spot seen from opposite sides of a bubble a few mm
+across would fit, not tested. Left: Phase 3 (narrow `eps0`), and the transform that joins the two
+rigs was fitted with the old cameras. Phase 2 (plate again) is not needed for a depth trend.
+
 ## 4. Success criteria
 
 - **The plate:** epipolar error stays at most 0.3 px median on the reference frame, and the triangulated pitch stays
@@ -114,4 +171,6 @@ Taken (2026-12-12):
 - The bubble Phase 0 before this one: done ([bubble plan](2026-12-12-soap-bubble-detector.md) §2a).
 - New calibration files go to the setup's working folder, beside `cal/`, never over it.
 
-Open: Phase 1 (self-calibration on long bubble tracks) now?
+- Phase 1: done, §3b (2026-12-13).
+
+Open: adopt `cal_selfcal_8cam/` with `eps0` 0.03 (switch the YAMLs), then rebuild the merged dataset of both rigs.
