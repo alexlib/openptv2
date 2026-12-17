@@ -42,3 +42,60 @@ see in the same frame: a 180° turn about the vertical and an offset of about
 same-frame points (closer than 20 mm) with an at least as long rig 1-4
 trajectory are duplicates; the merged store keeps the longer copy, or with
 `--keep-duplicates` keeps both and marks them in `track_info`.
+
+## Long, correct, smooth trajectories (2026-12)
+
+Settings and tools that took the merged result from 4,082 jumps (a point more
+than 10 mm off the line its neighbours draw) to none, with more points on long
+jump-free tracks (1.54 M → 1.82 M). The measurements behind each choice are in
+the plan [two-rig best trajectories](plans/2026-12-17-two-rig-best-trajectories.md).
+
+**Tracker (step 3).** In the rig's tracking YAML:
+
+```yaml
+track:
+  direction: both     # track forward and backward, keep the better links
+  confirm_tol: 12.0   # two-hop confirmation [mm]; two_phase turns it on by
+                      # default only for small search boxes
+```
+
+Against the other rig, this removed 95 % of the switches to another bubble.
+
+**Cleaning (step 4).** `build_postptv_clean.py` has two new kinds of options:
+
+- `--despike K`: before cleaning, a point farther than max(K σ,
+  `--despike-min-mm`) from the cubic through its 4 + 4 neighbours is put back
+  on that cubic (`bench/despike.py`). We used K = 6.
+- Every `flowtracks.clean.CLEAN_DEFAULTS` key is an option. The safe-joining
+  keys `--stitch-fit-mm 5 --stitch-unique 1 --jump-mm 10` need the postptv
+  version that has them (`stitch_fit_mm`, `stitch_unique`, `jump_mm`; see
+  postptv's README, "Cleaning tracker output").
+
+```bash
+uv run python scripts/plate_rigs/build_postptv_clean.py RIGDIR --params RIG_YAML \
+    --fps 10 --store run.zarr --out run_clean.zarr \
+    --despike 6 --stitch-fit-mm 5 --stitch-unique 1 --jump-mm 10
+```
+
+**Checks without ground truth** (`bench/`, each with usage in its docstring):
+
+| tool | what it measures |
+|---|---|
+| `track_quality.py STORE ...` | smoothness: second difference at every point, jumps (> `--jump-mm`) per 1000 points, share of points on a track with a jump, points on jump-free tracks of 50+ frames |
+| `cross_rig_links.py --b B_STORE A_STORE ...` | wrong links: where both rigs see a bubble, a link of rig A must land on rig B's track of the same bubble. `--lag L` checks steps t → t+L, which catches a wrong join across a gap |
+| `despike.py` | the despike step above, as a function (used by `build_postptv_clean.py`) |
+| `fuse_rigs.py` | one position per bubble from the cameras of both rigs (6–8 rays). Measured only; not used in the result: it lowers the noise of the shared bubbles but leaves a step where a track enters or leaves the shared region |
+
+**3D animation** (`bench/trajectory_web_viewer.py` + template
+`trajectory_web_viewer.html`). It writes one web page that plays all the
+trajectories of a store, with fading tails, in WebGL; no library is needed.
+You can turn, zoom and pan the view, and colour the tracks by speed, by
+vertical velocity, or by rig. `--cylinder R H` draws a cylindrical chamber (mm,
+in the store's frame). The output is `NAME.html`, with the data inside (open it
+by double-click, or mail it), plus `index.html` with the data beside it, for a
+web server.
+
+```bash
+uv run python bench/trajectory_web_viewer.py merged.zarr OUT_DIR \
+    --title "Bubble trajectories" --min-len 10 --fps 10 --cylinder 3575 3580
+```

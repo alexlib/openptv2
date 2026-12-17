@@ -429,9 +429,9 @@ def test_multimed_r_zero_r():
 
 
 def test_multimed_r_denom_zero():
-    """ext_z0 == pos_z → denom=0 branch → returns 1.0."""
+    """ext_z0 == pos_z → denom=0 branch → returns NaN (invalid)."""
     r = _multimed_r_nlay_1layer(0.5, 0.5, 100.0, 0.0, 0.0, 100.0, 1.5, 1.33, 1.0, 5.0)
-    assert r == pytest.approx(1.0)
+    assert np.isnan(r)
 
 
 def test_multimed_r_normal():
@@ -441,11 +441,14 @@ def test_multimed_r_normal():
 
 
 def test_multimed_r_no_converge():
-    """Extreme values that fail convergence in 40 iterations → fallback 1.0."""
+    """Extreme values that fail convergence in 40 iterations → NaN (invalid).
+
+    Runtime fallback callers replace NaN with 1.0.
+    """
     r = _multimed_r_nlay_1layer(
         500.0, 500.0, 0.0, 0.0, 0.0, 100.0, 2.0, 0.1, 1.0, 0.001
     )
-    assert r > 0.0
+    assert np.isnan(r)
 
 
 # ---------------------------------------------------------------------------

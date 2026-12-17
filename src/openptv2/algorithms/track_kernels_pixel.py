@@ -43,6 +43,11 @@ else:
     )
 
 
+if cython.compiled:
+    from cython.cimports.libc.math import NAN as C_NAN
+else:
+    C_NAN = float("nan")
+
 #: Uniform-grid cell size (pixels) for the optional grid-accelerated
 #: candidate search. Any value preserves results: the grid only selects a
 #: superset (cells overlapping the query window) and the exact legacy
@@ -241,7 +246,12 @@ def _multimed_r_nlay_1layer(
     mm_n3: cython.double,
     mm_d0: cython.double,
 ) -> cython.double:
-    """Single-layer iterative radial shift."""
+    """Single-layer iterative radial shift.
+
+    Returns NaN when the iteration does not converge (or the point is on
+    the camera plane), so LUT fills can mark the cell invalid instead of
+    storing 1.0; runtime fallback callers must replace NaN themselves.
+    """
     zout: cython.double
     dx: cython.double
     dy: cython.double
@@ -269,7 +279,7 @@ def _multimed_r_nlay_1layer(
     for it in range(40):
         denom = ext_z0 - pos_z
         if denom == 0.0:
-            return 1.0
+            return C_NAN
         beta1 = c_atan(rq / denom)
         sin_beta1 = c_sin(beta1)
 
@@ -299,7 +309,7 @@ def _multimed_r_nlay_1layer(
         if abs(rdiff) < 0.001:
             break
     else:
-        return 1.0
+        return C_NAN
 
     if r != 0.0:
         return rq / r
@@ -479,7 +489,10 @@ def _point_to_pixel_out(
     pos_t_2 = dist_point_glas
 
     # mmlut lookup + multimed_nlay
-    radial_shift = 1.0
+    # radial_shift < 0 = no valid LUT entry (miss / invalid cell); a LUT
+    # value of exactly 1.0 is a hit. Fallback is single-layer: multi-layer
+    # rigs rely on LUT coverage (built over the volume + margin).
+    radial_shift = -1.0
     if has_mmlut:
         tx = pos_t_0 - mmlut_origin[0]
         ty = -mmlut_origin[1]
@@ -487,7 +500,7 @@ def _point_to_pixel_out(
         mmf = _mmlut_lookup_core(tx, ty, tz, mmlut_nr, mmlut_nz, mmlut_rw, mmlut_data)
         if mmf > 0.0:
             radial_shift = mmf
-    if radial_shift == 1.0:
+    if radial_shift < 0.0:
         radial_shift = _multimed_r_nlay_1layer(
             pos_t_0,
             0.0,
@@ -500,6 +513,8 @@ def _point_to_pixel_out(
             mm_n3,
             mm_d0,
         )
+        if radial_shift != radial_shift:
+            radial_shift = 1.0
     X_t = pos_t_0 * radial_shift
 
     # back_trans_point

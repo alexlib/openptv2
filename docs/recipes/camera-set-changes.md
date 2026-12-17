@@ -23,7 +23,7 @@ openptv2-batch --workdir fix_run --first 10000 --last 10004 --mode both
 ```
 
 ```text
-Average over sequence, particles: 1665.2, links: 357.8, lost: 1307.5
+Average over sequence, particles: 1662.8, links: 357.2, lost: 1305.5
 Sealed: {'n_trajectories': 153, 'n_rows': 765, 'n_dropped': 0}
 Batch processing completed successfully
 ```
@@ -35,18 +35,18 @@ python -m openptv2.calibration_consistency check fix_run --first 10000 --last 10
 ```
 
 ```text
-calibration consistency: MARGINAL  (2170 four-camera points in 5 frames, 1 px = 95 um; 12 % left out as wrong matches)
+calibration consistency: INCONSISTENT  (2255 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
   camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-       1      0.753 / 1.879             0.300                4 %       19.9 +- 5.0 / 217.4
-       2      0.733 / 1.758             0.254                0 %        5.6 +- 5.3 / 233.7
-       3      0.618 / 1.639             0.234                0 %       26.7 +- 5.8 / 251.7
-       4      0.651 / 1.619             0.158                0 %        1.2 +- 4.8 / 209.5
-  worst systematic jump 0.28 px footprint -> small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
+       1      0.700 / 1.875             0.234                2 %       23.6 +- 4.8 / 212.9
+       2      0.658 / 1.646             0.144                0 %       20.5 +- 5.7 / 251.4
+       3      0.577 / 1.612             0.175                0 %       34.1 +- 5.9 / 262.6
+       4      0.595 / 1.643             0.121                0 %       14.1 +- 4.3 / 188.4
+  worst systematic jump 0.36 px footprint -> re-calibrate: self_calibrate_from_store() fits the cameras on this run's tracers
 ```
 
-Rule: below 0.05 px, stop here, the cameras are not your problem. Between 0.05 and 0.30 px (this example), you have two
-repairs, below. Above 0.30 px, calibrate again with better images (the first choice). Read
-[page 8](../course/08-calibration.md) for what each column means.
+Rule: below 0.05 px, stop here, the cameras are not your problem. Between 0.05 and 0.30 px you have two repairs, below.
+Above 0.30 px, calibrate again with better images (the first choice). This example is just above the line: 0.36 px, from
+camera 3 (34 µm). Read [page 8](../course/08-calibration.md) for what each column means.
 
 ## 4. Repair A: fit new cameras to the particles (self-calibration)
 
@@ -57,75 +57,49 @@ python -m openptv2.calibration_consistency selfcal fix_run --first 10000 --last 
 ```
 
 ```text
-self-calibration ACCEPTED: the camera-subset jump on held-out frames fell; the scale moved by -0.17 % and no anchor was given: check it against a known length
-  SCALE NOT ANCHORED: tracers cannot define the scale. Volume scale vs the old cameras: 0.99834 (principal stretches 0.99492, 0.99979, 1.00032). A uniform scale error s scales every velocity and length by s and leaves strain rates and vorticity unchanged; unequal stretches do change them. See docs/self-calibration-scale-bias.md.
-  fit: 781 points, reprojection rms 0.737 -> 0.728 px
-  matching yield with the new cameras (held-out frames): 101.6 % of the old
+self-calibration NOT accepted: no clear improvement on held-out frames: the inconsistency is not a camera-parameter error (keep the old cameras)
+  SCALE NOT ANCHORED: tracers cannot define the scale. Volume scale vs the old cameras: 0.99891 (principal stretches 0.99639, 1.00010, 1.00025). A uniform scale error s scales every velocity and length by s and leaves strain rates and vorticity unchanged; unequal stretches do change them. See docs/self-calibration-scale-bias.md.
+  fit: 787 points, reprojection rms 0.699 -> 0.697 px
+  matching yield with the new cameras (held-out frames): not measured
   reference camera held fixed in the fit: 3 (its own errors cannot be corrected; camera with the smallest residual by default)
-  held-out frames: worst jump 0.32 -> 0.11 px footprint (30.5 -> 10.8 um)
-  volume vs old cameras: scale 0.99834, mean shift 0.343 mm
-new cameras written to fix_run/cal_selfcal (4 files); the originals are untouched. Point the yaml's cal_ori at them and match the frames again before tracking (the stored points belong to the old cameras).
+  held-out frames: worst jump 0.39 -> 0.21 px footprint (37.3 -> 20.1 um)
+  volume vs old cameras: scale 0.99891, mean shift 0.142 mm
 ```
 
-How to read it (the program says "4 files" and means 4 cameras: each has an `.ori` and an `.addpar`, 8 files):
+How to read it:
 
-* **ACCEPTED** means two tests passed: the jump on held-out frames fell, and the matching did not lose points (yield 101.6 %,
-  must be at least 100 %). If it says *declined*, keep your old cameras.
-* **SCALE NOT ANCHORED** is the part people miss. Particles cannot tell the program how big the volume is. The fit moved the scale
-  by -0.17 %. If you publish absolute numbers (velocities in mm/s), check the scale against a known length, for example a
-  [dumbbell](../tutorials/dumbbell_calibration.md). Background: [Self-calibration changes the volume](../self-calibration-scale-bias.md).
+* **NOT accepted.** The program accepts new cameras only when the worst jump on the frames it did not fit falls by at least
+  half, and matching again with the new cameras loses no points. Here the jump fell from 37.3 to 20.1 µm, by 46 %: close,
+  but under the bar, so it keeps the old cameras and writes nothing. (The message "not a camera-parameter error" is the
+  program's general reason for a refusal; on a near miss like this one, read it as "not enough of a gain to risk new cameras".)
+  The reprojection error hardly moved (0.699 → 0.697 px): the example's cameras were already fitted to these particles,
+  together with the calibration dots, so there was little left to fit.
+* **SCALE NOT ANCHORED** is the part people miss. Particles cannot tell the program how big the volume is. Had the cameras
+  been accepted, the volume would have shrunk by 0.11 %. If you publish absolute numbers (velocities in mm/s), check the
+  scale against a known length, for example a [dumbbell](../tutorials/dumbbell_calibration.md). Background:
+  [Self-calibration changes the volume](../self-calibration-scale-bias.md).
 
-Use the new cameras: copy them over the old files (the new files are named `cam_1.tif.ori`, the run folder uses `cam1.tif.ori`),
-and process the frames again, because the stored points belong to the old cameras.
+When the report says **ACCEPTED**, it writes the new cameras to `fix_run/cal_selfcal` (an `.ori` and an `.addpar` per
+camera, named `cam_1.tif.ori` and so on; the originals are untouched). Use them on a copy of the run, and process the
+frames again, because the stored points belong to the old cameras:
 
-```bash
+```sh
 cp -r fix_run fix_new
-```
-
-```bash
-cp fix_run/cal_selfcal/cam_1.tif.ori fix_new/cal/cam1.tif.ori
-cp fix_run/cal_selfcal/cam_2.tif.ori fix_new/cal/cam2.tif.ori
-cp fix_run/cal_selfcal/cam_3.tif.ori fix_new/cal/cam3.tif.ori
-cp fix_run/cal_selfcal/cam_4.tif.ori fix_new/cal/cam4.tif.ori
-cp fix_run/cal_selfcal/cam_1.tif.addpar fix_new/cal/cam1.tif.addpar
-cp fix_run/cal_selfcal/cam_2.tif.addpar fix_new/cal/cam2.tif.addpar
-cp fix_run/cal_selfcal/cam_3.tif.addpar fix_new/cal/cam3.tif.addpar
-cp fix_run/cal_selfcal/cam_4.tif.addpar fix_new/cal/cam4.tif.addpar
-```
-
-```bash
+for i in 1 2 3 4; do
+  cp fix_run/cal_selfcal/cam_$i.tif.ori    fix_new/cal/cam$i.tif.ori
+  cp fix_run/cal_selfcal/cam_$i.tif.addpar fix_new/cal/cam$i.tif.addpar
+done
 openptv2-batch --workdir fix_new --first 10000 --last 10004 --mode both
-```
-
-```text
-Average over sequence, particles: 1669.4, links: 357.0, lost: 1312.4
-Sealed: {'n_trajectories': 151, 'n_rows': 755, 'n_dropped': 0}
-Batch processing completed successfully
-```
-
-```bash
 python -m openptv2.calibration_consistency check fix_new --first 10000 --last 10004
 ```
 
-```text
-calibration consistency: MARGINAL  (2199 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
-  camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-       1      0.730 / 1.802             0.278                6 %        9.5 +- 4.6 / 202.8
-       2      0.697 / 1.698             0.224                3 %       18.6 +- 5.3 / 232.9
-       3      0.606 / 1.587             0.216                3 %       18.1 +- 5.6 / 246.2
-       4      0.630 / 1.609             0.169                0 %       10.9 +- 4.4 / 194.7
-  worst systematic jump 0.20 px footprint -> small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
-```
+(These lines are not run on this example, since nothing was written.)
 
-## 5. What you should see, and the honest result
+## 5. The honest result
 
-On this example, the worst jump fell from 0.28 to 0.20 px, and the tracks did **not** improve: 153 trajectories before, 151 after.
-(The selfcal report says 0.32 to 0.11 px: it measures on the frames it did not use. The 0.28 and 0.20 are from the check on all
-frames. They differ, and both are right.) Look at the table again: the jump of cameras 1 and 3 fell (20 → 9.5 and 27 → 18 µm), but
-that of cameras 2 and 4 **rose** (5.6 → 18.6 and 1.2 → 10.9 µm). The fit moved the error around more than it removed it.
-Five frames is too short for self-calibration to give a gain, and 781 points is a small fit. The same method gave 5 to 15 % more
-long tracks on recordings of 300 frames or more ([measurements](../self-calibration-scale-bias.md)), but it hurt on one rig before
-we fixed the lens priors. So the rule is:
+On these five frames self-calibration does not pay. Five frames and 787 points make a small fit, and the cameras had been
+fitted to the same particles before. The same method gave 5 to 15 % more long tracks on recordings of 300 frames or more
+([measurements](../self-calibration-scale-bias.md)), but it hurt on one rig before we fixed the lens priors. So the rule is:
 
 > Never adopt new cameras from the report alone. Process again, and compare the **tracks** of your own data.
 
@@ -146,8 +120,8 @@ python -m openptv2.calibration_consistency align fix_align --first 10000 --last 
 ```
 
 ```text
-align_partial_points: applied to 6156 partial-camera points: recorded in the store attributes
-  partial-camera points moved by 117.2 um (median), 1707.6 um (99 %); 4-camera points changed: 0
+align_partial_points: applied to 6059 partial-camera points: recorded in the store attributes
+  partial-camera points moved by 91.9 um (median), 1628.0 um (99 %); 4-camera points changed: 0
 ```
 
 The stored points changed, so track again (the matching is kept):
@@ -157,13 +131,15 @@ openptv2-batch --workdir fix_align --first 10000 --last 10004 --mode tracking
 ```
 
 ```text
-Average over sequence, particles: 1665.2, links: 358.8, lost: 1306.5
-Sealed: {'n_trajectories': 152, 'n_rows': 760, 'n_dropped': 0}
+Average over sequence, particles: 1662.8, links: 357.0, lost: 1305.8
+Sealed: {'n_trajectories': 154, 'n_rows': 770, 'n_dropped': 0}
 Batch processing completed successfully
 ```
 
-Again no gain on five short frames (152 against 153). Align is the safe choice when you must keep the validated scale. Do not use it
-for an *inconsistent* verdict (above 0.30 px): there the cameras are wrong, and aligning only hides it.
+One more trajectory than before (154 against 153): a small gain, as expected on five short frames. Align is the safe
+choice when you must keep the validated scale. Use it with care on an *inconsistent* verdict (above 0.30 px): there the
+cameras may be wrong, and aligning only hides it. This example is just over the line, with cameras already fitted to its
+particles, so we show it here; on your data, calibrate again first.
 
 ## If it did not work
 
