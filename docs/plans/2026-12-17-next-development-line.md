@@ -51,6 +51,6 @@ history):
 
 ## Checks on this branch
 
-On merging (2026-12-17): ruff clean, mypy clean (174 files), the 22 tests of the new modules pass; full suite including
-`tests/gui`: 3,146 passed, 1 failed (`test_plugins_dialog`, broken on main too and fixed by PR #94); pure-Python
-fallback: 1,248 passed. Run the full suite, the GUI tests and the fallback before every push (see `CLAUDE.md`).
+After merging main with #94, #95 and #96 (2026-12-17): ruff clean, mypy clean (167 files); full suite including
+`tests/gui`: 3,126 passed, none failed; `tests/gui` alone: 321 passed; pure-Python fallback: 1,248 passed. Run the full
+suite, the GUI tests and the fallback before every push (see `CLAUDE.md`).
