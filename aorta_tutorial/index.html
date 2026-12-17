@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4249,7 +4249,7 @@ This tutorial provides a comprehensive, step-by-step guide for performing end-to
 </ul>
 <hr />
 <h2 id="3-stage-3-scientific-parameter-selection-deduction-via-myptv">3. Stage 3: Scientific Parameter Selection &amp; Deduction via MyPTV<a class="headerlink" href="#3-stage-3-scientific-parameter-selection-deduction-via-myptv" title="Permanent link">&para;</a></h2>
-<p>To determine the exact physical velocity and acceleration bounds for high-speed tracking (<code>priority_segment_3d</code>), we execute the nearest-neighbour Hungarian tracker (the coarse pass of <code>hybrid_deltat_3d</code>) on a sample sequence to extract the empirical velocity and acceleration distributions $(\vec{v}, \vec{a})$:</p>
+<p>To determine the exact physical velocity and acceleration bounds for high-speed tracking (<code>priority_segment_3d</code>), we execute the nearest-neighbour Hungarian tracker (<code>plugins/_nearest_hungarian.py</code>, once the coarse pass of the retired <code>hybrid_deltat_3d</code>) on a sample sequence to extract the empirical velocity and acceleration distributions $(\vec{v}, \vec{a})$:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">openptv2.plugins._nearest_hungarian</span><span class="w"> </span><span class="kn">import</span> <span class="n">NearestHungarian3DTracker</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>

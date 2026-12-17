@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4798,8 +4798,8 @@ says what it became. Old names will stop working after one release of warnings.<
 <td><code>two_phase</code>, <code>holistic_rounds: 2</code></td>
 </tr>
 <tr>
-<td><code>unified</code>, <code>4be</code>, <code>hybrid_deltat_3d</code>, <code>splitter_tracking</code></td>
-<td>retired; shown as the nearest kept tracker</td>
+<td><code>unified</code>, <code>4be</code>, <code>hybrid_deltat_3d</code>, <code>multi_deltat_3d</code>, <code>splitter_tracking</code></td>
+<td>retired, code removed (2026-12-17); runs on the nearest kept tracker with a warning</td>
 </tr>
 <tr>
 <td><code>run_backward</code>, <code>backward</code>, <code>bidirectional</code>, <code>direction: forward_backward</code></td>
@@ -4828,7 +4828,7 @@ directly if you need them. Both are permissively MIT-licensed.</p>
   Tracking.</em> Journal of Open Source Software, 7(75), 4398.
   <a href="https://doi.org/10.21105/joss.04398">https://doi.org/10.21105/joss.04398</a> ·
   What we adapted: kinematic prediction + assignment matching in 3D
-  (the retired <code>hybrid_deltat_3d</code>).</li>
+  (the retired <code>hybrid_deltat_3d</code>; the assignment code is kept in <code>plugins/_nearest_hungarian.py</code> for the analysis scripts).</li>
 <li><strong>proPTV</strong> by Robin Barta and colleagues (DLR) — probabilistic PTV
   framework, Python.
   Repository: <a href="https://github.com/RobinBarta/proPTV">https://github.com/RobinBarta/proPTV</a> ·

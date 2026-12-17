@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4067,6 +4067,9 @@
 
 <h1 id="openptv2-software-map-tracking-algorithms-implementations-branches">openptv2 — Software Map: Tracking Algorithms, Implementations, Branches<a class="headerlink" href="#openptv2-software-map-tracking-algorithms-implementations-branches" title="Permanent link">&para;</a></h1>
 <h2 id="1-tracking-plugins-srcopenptv2plugins">1. Tracking plugins (src/openptv2/plugins/)<a class="headerlink" href="#1-tracking-plugins-srcopenptv2plugins" title="Permanent link">&para;</a></h2>
+<blockquote>
+<p>The <code>unified</code>, <code>four_be_tracking</code>, <code>hybrid_deltat_3d</code> and <code>splitter_tracking</code> plugins, <code>tracking_presets</code>, <code>tracking_probe</code> and <code>tracking_estimator</code> were removed on 2026-12-17; their old names run on the nearest kept tracker (<a href="../trackers/">trackers</a>).</p>
+</blockquote>
 <table>
 <thead>
 <tr>
@@ -4078,13 +4081,6 @@
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>unified</code> (default)</td>
-<td>Auto-selects</td>
-<td>Wraps trackcorr or priority_segment_3d based on density/ghost_rate; adds ILP, temporal smoothing, stitching, MHT, quality scoring</td>
-<td>Adaptive, auditable, ghost-suppressing</td>
-<td>Slower (0.8–1.8s); post-passes can hurt yield if over-tuned</td>
-</tr>
 <tr>
 <td><code>cython_epipolar_tracking</code> (trackcorr)</td>
 <td>Epipolar (Cython)</td>
@@ -4100,32 +4096,11 @@
 <td>No epipolar verification; can link spatially-close ghosts</td>
 </tr>
 <tr>
-<td><code>four_be_tracking</code></td>
-<td>4-frame best estimate</td>
-<td>4BE cost with n+2 lookahead tie-breaker</td>
-<td>Good for ambiguous candidates</td>
-<td>Slower, niche</td>
-</tr>
-<tr>
-<td><code>hybrid_deltat_3d</code></td>
-<td>Coarse-to-fine Hungarian</td>
-<td>Links every N-th frame (coarse) then refines intermediate frames</td>
-<td>Slow flows at high FPS where Δt=1 is noise-dominated</td>
-<td>Complex, slower</td>
-</tr>
-<tr>
 <td><code>two_phase_tracking</code></td>
 <td>2-phase (coarse+fine)</td>
 <td>Coarse 3D prediction + linear assignment + 2D leaf re-ranking</td>
 <td>Configurable cost weights; ambiguous 3D disambiguation</td>
 <td>Slower, complex</td>
-</tr>
-<tr>
-<td><code>splitter_tracking</code></td>
-<td>4-view splitter hardware</td>
-<td>Hardware-specific splitter rig</td>
-<td>Niche hardware</td>
-<td>Not general</td>
 </tr>
 </tbody>
 </table>
@@ -4212,14 +4187,6 @@
 <tr>
 <td><code>tracking_decision.py</code></td>
 <td>Auditable <code>TrackingDecision</code> JSON record</td>
-</tr>
-<tr>
-<td><code>tracking_probe.py</code></td>
-<td>Multi-window probe + coordinate descent</td>
-</tr>
-<tr>
-<td><code>tracking_estimator.py</code></td>
-<td>Auto-parameter estimation (v_max, density, noise, ghost_rate, conditioning ratio)</td>
 </tr>
 </tbody>
 </table>

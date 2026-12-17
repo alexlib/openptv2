@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -55,7 +55,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/extra.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4172,7 +4172,7 @@
 <h2 id="1-overview-plugin-architecture">1. Overview &amp; Plugin Architecture<a class="headerlink" href="#1-overview-plugin-architecture" title="Permanent link">&para;</a></h2>
 <p>OpenPTV2 features a plugin architecture (<code>openptv2.plugins.loader</code>) that resolves custom algorithms at runtime. You can deliver custom tracking plugins in three ways:</p>
 <ol>
-<li><strong>Built-in Plugins</strong>: Shipped inside <code>src/openptv2/plugins/</code> (e.g. <code>two_phase</code>, <code>hybrid_deltat_3d</code>, <code>4be</code>).</li>
+<li><strong>Built-in Plugins</strong>: Shipped inside <code>src/openptv2/plugins/</code> (<code>two_phase</code>, <code>trackcorr</code>, <code>fast_3d</code>).</li>
 <li><strong>Experiment-Local Plugins</strong>: Dropped directly into <code>&lt;experiment&gt;/plugins/my_tracker.py</code> for dataset-specific algorithms.</li>
 <li><strong>Third-Party Packages</strong>: Distributed via <code>pyproject.toml</code> entry points (<code>openptv2.plugins</code>).</li>
 </ol>
