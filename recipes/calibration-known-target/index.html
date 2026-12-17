@@ -2726,6 +2726,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration (user guide)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-how-to/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration in practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disparity-viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a calibration (disparity viewer)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2858,6 +2942,62 @@
     
   
     Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, where it applies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-disparity-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, disparity and 3D
   
 
     
@@ -3899,13 +4039,13 @@ Course page <a href="../../course/03-cameras/">3</a> explains what the camera fi
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>skills/openptv-calibrate/scripts/calib.py<span class="w"> </span>run<span class="w"> </span>cal_run<span class="w"> </span>--output<span class="w"> </span>calib.json<span class="w"> </span>--dry-run
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Success! Calibration report written to: calib.json
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  cam1: matched 45/73  RMS=3.195px  flags=cc+xh+yh+k1+k2+k3+p1+p2
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  cam2: matched 45/73  RMS=3.2763px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  cam3: matched 73/73  RMS=1.2055px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  cam4: matched 72/73  RMS=1.0628px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>cross-camera RCM (42 pts in all 4 cams, 73 in &gt;=2): p50=0.057mm p95=0.287mm max=0.665mm
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  cam1: matched 45/73  RMS=2.8806px  flags=cc+xh+yh+k1+k2+k3+p1+p2
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  cam2: matched 45/73  RMS=3.2891px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  cam3: matched 73/73  RMS=1.3405px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  cam4: matched 72/73  RMS=1.0895px  flags=cc+xh+yh+k1+k2+k3+p1+p2+interf
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>cross-camera RCM (42 pts in all 4 cams, 73 in &gt;=2): p50=0.051mm p95=0.282mm max=0.600mm
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>WARNING: cross-camera RCM high relative to per-camera RMS; consider a tracer self-calibration / dumbbell pass (see roadmap).
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>  mean RMS (4/4 cameras): 2.185px  (dry-run)
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>  mean RMS (4/4 cameras): 2.150px  (dry-run)
 </span></code></pre></div>
 <p>Without <code>--dry-run</code> the same command writes the camera files and keeps the old ones as <code>*.autobck</code>.</p>
 <h2 id="4-what-you-should-see">4. What you should see<a class="headerlink" href="#4-what-you-should-see" title="Permanent link">&para;</a></h2>

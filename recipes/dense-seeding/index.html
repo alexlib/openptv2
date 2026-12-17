@@ -2704,6 +2704,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration (user guide)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-how-to/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration in practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disparity-viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a calibration (disparity viewer)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2836,6 +2920,62 @@
     
   
     Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, where it applies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-disparity-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, disparity and 3D
   
 
     
@@ -3875,15 +4015,15 @@ interface: Tracking Parameters, <em>Tracker</em> and <em>Merged-blob loop rounds
 <h2 id="3-track">3. Track<a class="headerlink" href="#3-track" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>openptv2-batch<span class="w"> </span>--workdir<span class="w"> </span>dense_run<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span><span class="w"> </span>--mode<span class="w"> </span>tracking
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>Average over sequence, particles: 1665.2, links: 357.8, lost: 1307.5
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>Average over sequence, particles: 2020.2, links: 378.2, lost: 1642.0
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>Average over sequence, particles: 2180.0, links: 394.5, lost: 1785.5
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>Average over sequence, particles: 1713.8, links: 376.8, lost: 1337.0
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>Sealed: {'n_trajectories': 170, 'n_rows': 850, 'n_dropped': 0}
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>Average over sequence, particles: 1662.8, links: 357.2, lost: 1305.5
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>Average over sequence, particles: 2017.4, links: 381.2, lost: 1636.2
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>Average over sequence, particles: 2169.4, links: 403.5, lost: 1765.9
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>Average over sequence, particles: 1718.2, links: 386.5, lost: 1331.7
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>Sealed: {'n_trajectories': 168, 'n_rows': 840, 'n_dropped': 0}
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>Batch processing completed successfully
 </span></code></pre></div>
-<p>One line per pass. The particle count per frame rises (2020, 2180) while the loop adds particles that were hidden in other
-particles' blobs. At the end the added particles that no track took are removed (1714 left).</p>
+<p>One line per pass. The particle count per frame rises (2017, 2169) while the loop adds particles that were hidden in other
+particles' blobs. At the end the added particles that no track took are removed (1718 left).</p>
 <h2 id="4-what-you-should-see">4. What you should see<a class="headerlink" href="#4-what-you-should-see" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3897,16 +4037,16 @@ particles' blobs. At the end the added particles that no track took are removed 
 <tr>
 <td>trajectories (5 frames)</td>
 <td>153</td>
-<td><strong>170</strong></td>
+<td><strong>168</strong></td>
 </tr>
 <tr>
 <td>points in trajectories</td>
 <td>765</td>
-<td><strong>850</strong></td>
+<td><strong>840</strong></td>
 </tr>
 </tbody>
 </table>
-<p>About 11 % more points in tracks. This is a short example: on a longer, denser recording the measured gain was larger in
+<p>About 10 % more points in tracks. This is a short example: on a longer, denser recording the measured gain was larger in
 track length (real recording, 300 frames: mean track length 20.7 → 28.2, jumps 1.44 % → 0.47 %; <a href="../../holistic-tracking/">measurements</a>).</p>
 <h2 id="5-check-that-it-is-real-not-invented">5. Check that it is real, not invented<a class="headerlink" href="#5-check-that-it-is-real-not-invented" title="Permanent link">&para;</a></h2>
 <p>More tracks are only good if the new particles are real. Two checks:</p>

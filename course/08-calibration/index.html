@@ -2704,6 +2704,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration (user guide)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-how-to/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration in practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disparity-viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a calibration (disparity viewer)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2836,6 +2920,62 @@
     
   
     Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, where it applies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-disparity-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, disparity and 3D
   
 
     
@@ -3889,13 +4029,13 @@ than one that always says "fine".</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>check<span class="w"> </span>big_run<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
 </span></code></pre></div>
 <h2 id="what-you-should-see">What you should see<a class="headerlink" href="#what-you-should-see" title="Permanent link">&para;</a></h2>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>calibration consistency: MARGINAL  (2170 four-camera points in 5 frames, 1 px = 95 um; 12 % left out as wrong matches)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>calibration consistency: INCONSISTENT  (2255 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>  camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>       1      0.753 / 1.879             0.300                4 %       19.9 +- 5.0 / 217.4
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>       2      0.733 / 1.758             0.254                0 %        5.6 +- 5.3 / 233.7
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>       3      0.618 / 1.639             0.234                0 %       26.7 +- 5.8 / 251.7
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>       4      0.651 / 1.619             0.158                0 %        1.2 +- 4.8 / 209.5
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>  worst systematic jump 0.28 px footprint -&gt; small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>       1      0.700 / 1.875             0.234                2 %       23.6 +- 4.8 / 212.9
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>       2      0.658 / 1.646             0.144                0 %       20.5 +- 5.7 / 251.4
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>       3      0.577 / 1.612             0.175                0 %       34.1 +- 5.9 / 262.6
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>       4      0.595 / 1.643             0.121                0 %       14.1 +- 4.3 / 188.4
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>  worst systematic jump 0.36 px footprint -&gt; re-calibrate: self_calibrate_from_store() fits the cameras on this run's tracers
 </span></code></pre></div>
 <p>The command returns exit code 0 when the verdict is <em>consistent</em>, or when it cannot judge ("too few points"), and 1 for <em>marginal</em> and <em>inconsistent</em>, so a script can use it as a gate.</p>
 <h2 id="how-to-read-it">How to read it<a class="headerlink" href="#how-to-read-it" title="Permanent link">&para;</a></h2>
@@ -3951,12 +4091,15 @@ than one that always says "fine".</p>
 </tr>
 </tbody>
 </table>
-<p>In the example the verdict is <em>marginal</em>: cameras 1 and 3 jump by 20 and 27 micrometres, which is 0.2 to 0.3 of a pixel, and
-the whiskers show that this is real.</p>
+<p>In the example the verdict is <em>inconsistent</em>, but only just: camera 3 jumps by 34 micrometres, 0.36 of a pixel, a little above
+the 0.30 line; cameras 1 and 2 jump by about 20. The whiskers (about 5 micrometres) show that these jumps are real. They are
+still far below the noise of one point (190 to 260 micrometres). The example's cameras were already fitted to these particles
+(together with the calibration dots), so the next step, self-calibration, has little left to gain here: the recipe
+<a href="../../recipes/camera-set-changes/">Tracks break when the set of cameras changes</a> shows it trying.</p>
 <h2 id="what-you-can-do-about-it">What you can do about it<a class="headerlink" href="#what-you-can-do-about-it" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Nothing, if the verdict is consistent or marginal and your tracks are long.</strong> The jump is much smaller than the
-   noise of one point (210 to 250 micrometres here).</li>
+   noise of one point (190 to 260 micrometres here).</li>
 <li><strong>Calibrate again with the plate</strong> (best, if you can). See the <a href="../../recipes/">recipes</a>.</li>
 <li><strong>Self-calibration:</strong> improve the cameras using the tracer particles themselves, with no plate. This works, but it can
    change the scale and shape of the volume a little, and no particle-only method can measure that change. Read

@@ -1138,10 +1138,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-what-you-should-see-and-the-honest-result" class="md-nav__link">
+  <a href="#5-the-honest-result" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. What you should see, and the honest result
+        5. The honest result
       
     </span>
   </a>
@@ -2715,6 +2715,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration (user guide)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-how-to/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration in practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disparity-viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a calibration (disparity viewer)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2847,6 +2931,62 @@
     
   
     Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, where it applies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-disparity-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, disparity and 3D
   
 
     
@@ -3872,82 +4012,65 @@ point if the calibration is not perfect. The track then gets a false step of tha
 </span></code></pre></div>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>openptv2-batch<span class="w"> </span>--workdir<span class="w"> </span>fix_run<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span><span class="w"> </span>--mode<span class="w"> </span>both
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Average over sequence, particles: 1665.2, links: 357.8, lost: 1307.5
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Average over sequence, particles: 1662.8, links: 357.2, lost: 1305.5
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>Sealed: {'n_trajectories': 153, 'n_rows': 765, 'n_dropped': 0}
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>Batch processing completed successfully
 </span></code></pre></div>
 <h2 id="3-measure-the-jump">3. Measure the jump<a class="headerlink" href="#3-measure-the-jump" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>check<span class="w"> </span>fix_run<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>calibration consistency: MARGINAL  (2170 four-camera points in 5 frames, 1 px = 95 um; 12 % left out as wrong matches)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>calibration consistency: INCONSISTENT  (2255 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>  camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>       1      0.753 / 1.879             0.300                4 %       19.9 +- 5.0 / 217.4
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>       2      0.733 / 1.758             0.254                0 %        5.6 +- 5.3 / 233.7
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>       3      0.618 / 1.639             0.234                0 %       26.7 +- 5.8 / 251.7
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>       4      0.651 / 1.619             0.158                0 %        1.2 +- 4.8 / 209.5
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>  worst systematic jump 0.28 px footprint -&gt; small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>       1      0.700 / 1.875             0.234                2 %       23.6 +- 4.8 / 212.9
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>       2      0.658 / 1.646             0.144                0 %       20.5 +- 5.7 / 251.4
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>       3      0.577 / 1.612             0.175                0 %       34.1 +- 5.9 / 262.6
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>       4      0.595 / 1.643             0.121                0 %       14.1 +- 4.3 / 188.4
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>  worst systematic jump 0.36 px footprint -&gt; re-calibrate: self_calibrate_from_store() fits the cameras on this run's tracers
 </span></code></pre></div>
-<p>Rule: below 0.05 px, stop here, the cameras are not your problem. Between 0.05 and 0.30 px (this example), you have two
-repairs, below. Above 0.30 px, calibrate again with better images (the first choice). Read
-<a href="../../course/08-calibration/">page 8</a> for what each column means.</p>
+<p>Rule: below 0.05 px, stop here, the cameras are not your problem. Between 0.05 and 0.30 px you have two repairs, below.
+Above 0.30 px, calibrate again with better images (the first choice). This example is just above the line: 0.36 px, from
+camera 3 (34 µm). Read <a href="../../course/08-calibration/">page 8</a> for what each column means.</p>
 <h2 id="4-repair-a-fit-new-cameras-to-the-particles-self-calibration">4. Repair A: fit new cameras to the particles (self-calibration)<a class="headerlink" href="#4-repair-a-fit-new-cameras-to-the-particles-self-calibration" title="Permanent link">&para;</a></h2>
 <p>The program fits every camera again, using the particles of your own run. It tests the result on frames it did not use.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>selfcal<span class="w"> </span>fix_run<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>self-calibration ACCEPTED: the camera-subset jump on held-out frames fell; the scale moved by -0.17 % and no anchor was given: check it against a known length
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>  SCALE NOT ANCHORED: tracers cannot define the scale. Volume scale vs the old cameras: 0.99834 (principal stretches 0.99492, 0.99979, 1.00032). A uniform scale error s scales every velocity and length by s and leaves strain rates and vorticity unchanged; unequal stretches do change them. See docs/self-calibration-scale-bias.md.
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>  fit: 781 points, reprojection rms 0.737 -&gt; 0.728 px
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>  matching yield with the new cameras (held-out frames): 101.6 % of the old
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>self-calibration NOT accepted: no clear improvement on held-out frames: the inconsistency is not a camera-parameter error (keep the old cameras)
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>  SCALE NOT ANCHORED: tracers cannot define the scale. Volume scale vs the old cameras: 0.99891 (principal stretches 0.99639, 1.00010, 1.00025). A uniform scale error s scales every velocity and length by s and leaves strain rates and vorticity unchanged; unequal stretches do change them. See docs/self-calibration-scale-bias.md.
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>  fit: 787 points, reprojection rms 0.699 -&gt; 0.697 px
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>  matching yield with the new cameras (held-out frames): not measured
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>  reference camera held fixed in the fit: 3 (its own errors cannot be corrected; camera with the smallest residual by default)
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>  held-out frames: worst jump 0.32 -&gt; 0.11 px footprint (30.5 -&gt; 10.8 um)
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>  volume vs old cameras: scale 0.99834, mean shift 0.343 mm
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>new cameras written to fix_run/cal_selfcal (4 files); the originals are untouched. Point the yaml's cal_ori at them and match the frames again before tracking (the stored points belong to the old cameras).
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>  held-out frames: worst jump 0.39 -&gt; 0.21 px footprint (37.3 -&gt; 20.1 um)
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>  volume vs old cameras: scale 0.99891, mean shift 0.142 mm
 </span></code></pre></div>
-<p>How to read it (the program says "4 files" and means 4 cameras: each has an <code>.ori</code> and an <code>.addpar</code>, 8 files):</p>
+<p>How to read it:</p>
 <ul>
-<li><strong>ACCEPTED</strong> means two tests passed: the jump on held-out frames fell, and the matching did not lose points (yield 101.6 %,
-  must be at least 100 %). If it says <em>declined</em>, keep your old cameras.</li>
-<li><strong>SCALE NOT ANCHORED</strong> is the part people miss. Particles cannot tell the program how big the volume is. The fit moved the scale
-  by -0.17 %. If you publish absolute numbers (velocities in mm/s), check the scale against a known length, for example a
-  <a href="../../tutorials/dumbbell_calibration/">dumbbell</a>. Background: <a href="../../self-calibration-scale-bias/">Self-calibration changes the volume</a>.</li>
+<li><strong>NOT accepted.</strong> The program accepts new cameras only when the worst jump on the frames it did not fit falls by at least
+  half, and matching again with the new cameras loses no points. Here the jump fell from 37.3 to 20.1 µm, by 46 %: close,
+  but under the bar, so it keeps the old cameras and writes nothing. (The message "not a camera-parameter error" is the
+  program's general reason for a refusal; on a near miss like this one, read it as "not enough of a gain to risk new cameras".)
+  The reprojection error hardly moved (0.699 → 0.697 px): the example's cameras were already fitted to these particles,
+  together with the calibration dots, so there was little left to fit.</li>
+<li><strong>SCALE NOT ANCHORED</strong> is the part people miss. Particles cannot tell the program how big the volume is. Had the cameras
+  been accepted, the volume would have shrunk by 0.11 %. If you publish absolute numbers (velocities in mm/s), check the
+  scale against a known length, for example a <a href="../../tutorials/dumbbell_calibration/">dumbbell</a>. Background:
+  <a href="../../self-calibration-scale-bias/">Self-calibration changes the volume</a>.</li>
 </ul>
-<p>Use the new cameras: copy them over the old files (the new files are named <code>cam_1.tif.ori</code>, the run folder uses <code>cam1.tif.ori</code>),
-and process the frames again, because the stored points belong to the old cameras.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cp<span class="w"> </span>-r<span class="w"> </span>fix_run<span class="w"> </span>fix_new
+<p>When the report says <strong>ACCEPTED</strong>, it writes the new cameras to <code>fix_run/cal_selfcal</code> (an <code>.ori</code> and an <code>.addpar</code> per
+camera, named <code>cam_1.tif.ori</code> and so on; the originals are untouched). Use them on a copy of the run, and process the
+frames again, because the stored points belong to the old cameras:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cp<span class="w"> </span>-r<span class="w"> </span>fix_run<span class="w"> </span>fix_new
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="k">for</span><span class="w"> </span>i<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="m">4</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span>cp<span class="w"> </span>fix_run/cal_selfcal/cam_<span class="nv">$i</span>.tif.ori<span class="w">    </span>fix_new/cal/cam<span class="nv">$i</span>.tif.ori
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span>cp<span class="w"> </span>fix_run/cal_selfcal/cam_<span class="nv">$i</span>.tif.addpar<span class="w"> </span>fix_new/cal/cam<span class="nv">$i</span>.tif.addpar
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="k">done</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>openptv2-batch<span class="w"> </span>--workdir<span class="w"> </span>fix_new<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span><span class="w"> </span>--mode<span class="w"> </span>both
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>check<span class="w"> </span>fix_new<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
 </span></code></pre></div>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_1.tif.ori<span class="w"> </span>fix_new/cal/cam1.tif.ori
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_2.tif.ori<span class="w"> </span>fix_new/cal/cam2.tif.ori
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_3.tif.ori<span class="w"> </span>fix_new/cal/cam3.tif.ori
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_4.tif.ori<span class="w"> </span>fix_new/cal/cam4.tif.ori
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_1.tif.addpar<span class="w"> </span>fix_new/cal/cam1.tif.addpar
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_2.tif.addpar<span class="w"> </span>fix_new/cal/cam2.tif.addpar
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_3.tif.addpar<span class="w"> </span>fix_new/cal/cam3.tif.addpar
-</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>cp<span class="w"> </span>fix_run/cal_selfcal/cam_4.tif.addpar<span class="w"> </span>fix_new/cal/cam4.tif.addpar
-</span></code></pre></div>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>openptv2-batch<span class="w"> </span>--workdir<span class="w"> </span>fix_new<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span><span class="w"> </span>--mode<span class="w"> </span>both
-</span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>Average over sequence, particles: 1669.4, links: 357.0, lost: 1312.4
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>Sealed: {'n_trajectories': 151, 'n_rows': 755, 'n_dropped': 0}
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>Batch processing completed successfully
-</span></code></pre></div>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>check<span class="w"> </span>fix_new<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
-</span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>calibration consistency: MARGINAL  (2199 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>  camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>       1      0.730 / 1.802             0.278                6 %        9.5 +- 4.6 / 202.8
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>       2      0.697 / 1.698             0.224                3 %       18.6 +- 5.3 / 232.9
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>       3      0.606 / 1.587             0.216                3 %       18.1 +- 5.6 / 246.2
-</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>       4      0.630 / 1.609             0.169                0 %       10.9 +- 4.4 / 194.7
-</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>  worst systematic jump 0.20 px footprint -&gt; small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
-</span></code></pre></div>
-<h2 id="5-what-you-should-see-and-the-honest-result">5. What you should see, and the honest result<a class="headerlink" href="#5-what-you-should-see-and-the-honest-result" title="Permanent link">&para;</a></h2>
-<p>On this example, the worst jump fell from 0.28 to 0.20 px, and the tracks did <strong>not</strong> improve: 153 trajectories before, 151 after.
-(The selfcal report says 0.32 to 0.11 px: it measures on the frames it did not use. The 0.28 and 0.20 are from the check on all
-frames. They differ, and both are right.) Look at the table again: the jump of cameras 1 and 3 fell (20 → 9.5 and 27 → 18 µm), but
-that of cameras 2 and 4 <strong>rose</strong> (5.6 → 18.6 and 1.2 → 10.9 µm). The fit moved the error around more than it removed it.
-Five frames is too short for self-calibration to give a gain, and 781 points is a small fit. The same method gave 5 to 15 % more
-long tracks on recordings of 300 frames or more (<a href="../../self-calibration-scale-bias/">measurements</a>), but it hurt on one rig before
-we fixed the lens priors. So the rule is:</p>
+<p>(These lines are not run on this example, since nothing was written.)</p>
+<h2 id="5-the-honest-result">5. The honest result<a class="headerlink" href="#5-the-honest-result" title="Permanent link">&para;</a></h2>
+<p>On these five frames self-calibration does not pay. Five frames and 787 points make a small fit, and the cameras had been
+fitted to the same particles before. The same method gave 5 to 15 % more long tracks on recordings of 300 frames or more
+(<a href="../../self-calibration-scale-bias/">measurements</a>), but it hurt on one rig before we fixed the lens priors. So the rule is:</p>
 <blockquote>
 <p>Never adopt new cameras from the report alone. Process again, and compare the <strong>tracks</strong> of your own data.</p>
 </blockquote>
@@ -3956,22 +4079,24 @@ and (3) the tracks of your frames are at least as many and as long as before.</p
 <h2 id="6-repair-b-align-only-the-points-that-miss-a-camera">6. Repair B: align only the points that miss a camera<a class="headerlink" href="#6-repair-b-align-only-the-points-that-miss-a-camera" title="Permanent link">&para;</a></h2>
 <p>This repair keeps your calibration, scale and frame unchanged. It moves only the 3-camera and 2-camera points to where the
 4-camera solution would put them. It does not touch the 4-camera points.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>cp<span class="w"> </span>-r<span class="w"> </span>fix_run<span class="w"> </span>fix_align
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>cp<span class="w"> </span>-r<span class="w"> </span>fix_run<span class="w"> </span>fix_align
 </span></code></pre></div>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>align<span class="w"> </span>fix_align<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>align<span class="w"> </span>fix_align<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>align_partial_points: applied to 6156 partial-camera points: recorded in the store attributes
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>  partial-camera points moved by 117.2 um (median), 1707.6 um (99 %); 4-camera points changed: 0
+<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>align_partial_points: applied to 6059 partial-camera points: recorded in the store attributes
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>  partial-camera points moved by 91.9 um (median), 1628.0 um (99 %); 4-camera points changed: 0
 </span></code></pre></div>
 <p>The stored points changed, so track again (the matching is kept):</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>openptv2-batch<span class="w"> </span>--workdir<span class="w"> </span>fix_align<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span><span class="w"> </span>--mode<span class="w"> </span>tracking
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>openptv2-batch<span class="w"> </span>--workdir<span class="w"> </span>fix_align<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span><span class="w"> </span>--mode<span class="w"> </span>tracking
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>Average over sequence, particles: 1665.2, links: 358.8, lost: 1306.5
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>Sealed: {'n_trajectories': 152, 'n_rows': 760, 'n_dropped': 0}
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>Batch processing completed successfully
+<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>Average over sequence, particles: 1662.8, links: 357.0, lost: 1305.8
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>Sealed: {'n_trajectories': 154, 'n_rows': 770, 'n_dropped': 0}
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>Batch processing completed successfully
 </span></code></pre></div>
-<p>Again no gain on five short frames (152 against 153). Align is the safe choice when you must keep the validated scale. Do not use it
-for an <em>inconsistent</em> verdict (above 0.30 px): there the cameras are wrong, and aligning only hides it.</p>
+<p>One more trajectory than before (154 against 153): a small gain, as expected on five short frames. Align is the safe
+choice when you must keep the validated scale. Use it with care on an <em>inconsistent</em> verdict (above 0.30 px): there the
+cameras may be wrong, and aligning only hides it. This example is just over the line, with cameras already fitted to its
+particles, so we show it here; on your data, calibrate again first.</p>
 <h2 id="if-it-did-not-work">If it did not work<a class="headerlink" href="#if-it-did-not-work" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

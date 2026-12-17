@@ -2601,6 +2601,89 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#volume-self-calibration-what-to-update-to-get-the-best-results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🎯 Volume Self-Calibration: What to Update to Get the Best Results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🎯 Volume Self-Calibration: What to Update to Get the Best Results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-limits-the-accuracy-after-vsc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What limits the accuracy after VSC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-lab" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the lab
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-that-every-calibration-dot-has-the-right-number" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check that every calibration dot has the right number
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-parameter-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the parameter file
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#at-the-computer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        At the computer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-the-reports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the reports
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#summary-checklist" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2719,6 +2802,90 @@
     
   
     Auto-Calibration (warmup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vsc-user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration (user guide)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vsc-how-to/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration in practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../disparity-viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a calibration (disparity viewer)
   
 
     
@@ -2864,6 +3031,62 @@
     
   
     Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vsc-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, where it applies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vsc-disparity-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, disparity and 3D
   
 
     
@@ -3939,6 +4162,199 @@
    - Splitter optical paths often introduce slight keystone distortion due to mirror tilts and glass interfaces.
    - Enabling the <code>interf</code> flag (glass interface vector tilt) allows the solver to absorb refractive wall tilt that Brown's radial/decentering model cannot represent.</p>
 <hr />
+<h2 id="volume-self-calibration-what-to-update-to-get-the-best-results">🎯 Volume Self-Calibration: What to Update to Get the Best Results<a class="headerlink" href="#volume-self-calibration-what-to-update-to-get-the-best-results" title="Permanent link">&para;</a></h2>
+<p>Volume self-calibration (VSC) uses the particles of a recording to repair the cameras, set the matching band and give
+positions, velocities and accelerations with error bars. Does it help my recording, and how to apply it, step by step:
+<a href="../vsc-how-to/">vsc-how-to.md</a>. How to run it: <a href="../vsc-user-guide/">vsc-user-guide.md</a>; where it
+applies: <a href="../vsc-applicability/">vsc-applicability.md</a>. What follows is what to change, in the lab and at the computer,
+to get the most out of it. The numbers come from the wp1/wp2 recordings and from simulations with known truth
+(2026-12-08).</p>
+<h3 id="what-limits-the-accuracy-after-vsc">What limits the accuracy after VSC<a class="headerlink" href="#what-limits-the-accuracy-after-vsc" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Size on wp2</th>
+<th>What can be done</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the calibration block's own errors (plane depths, dot centres)</td>
+<td>about 230 um for a realistic block outside the volume</td>
+<td>a better block, placed inside the volume (below)</td>
+</tr>
+<tr>
+<td>centroid error that comes with the blob's shape, fading over 4-16 frames</td>
+<td>about 2/3 of the 0.21 px left after VSC</td>
+<td>nothing in calibration; it is in the error bars of <code>trajectory_fit</code></td>
+</tr>
+<tr>
+<td>error tied to the place in the image or in the volume (optics, pipe, far wall)</td>
+<td>about 1/3 of it</td>
+<td>larger near the pipe and the far wall; a cleaner light path</td>
+</tr>
+<tr>
+<td>merged or very small blobs</td>
+<td>6 % of blobs, 1.7-2.2 times the typical error</td>
+<td>weighted down automatically; fewer merged blobs with lower seeding</td>
+</tr>
+<tr>
+<td>particles stuck on walls and the pipe</td>
+<td>14.5 % of the points</td>
+<td>flagged <code>STILL</code> after tracking; clean surfaces</td>
+</tr>
+</tbody>
+</table>
+<h3 id="in-the-lab">In the lab<a class="headerlink" href="#in-the-lab" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Do</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Know the block's depth coordinates well</strong> (the CNC drawing, the plane positions)</td>
+<td>VSC cannot correct the block: after VSC the volume is as accurate as the block, no better. A plane 0.1 mm off plus dots biased by uneven light leave about 230 um; an ideal block about 30 um.</td>
+</tr>
+<tr>
+<td><strong>Put calibration points inside the measured volume</strong>, or spread over its whole depth</td>
+<td>In simulation this halves the systematic error (227 to 99 um). A block in front of the volume has to extrapolate.</td>
+</tr>
+<tr>
+<td><strong>Use a deep block</strong>: depth at least a tenth of its width, 40 points or more</td>
+<td>A flat or thin block cannot say where the volume is in depth; VSC then does not use it. Under 40 points the report warns.</td>
+</tr>
+<tr>
+<td><strong>Light the block's dots evenly</strong></td>
+<td>Dots centred wrongly by uneven light are the block's second largest error.</td>
+</tr>
+<tr>
+<td><strong>Take the block images just before or after the recording</strong>, with nothing moved in between</td>
+<td>If the cameras move after the block images, VSC still makes them agree again (the matching recovers), but the position of the volume stays as wrong as the movement made it.</td>
+</tr>
+<tr>
+<td><strong>Fix the cameras rigidly</strong></td>
+<td>VSC fits one set of cameras for the whole recording; cameras that vibrate during it are not corrected.</td>
+</tr>
+<tr>
+<td><strong>Measure the fluid's refractive index</strong> (refractometer) and enter it as <code>mmp_n3</code></td>
+<td>VSC does not fit it: it cannot be told apart from a camera change. With water and glycerol, measure the mixture you use.</td>
+</tr>
+<tr>
+<td><strong>Record a dumbbell or any rigid object of known length</strong> in the volume</td>
+<td>The only check of the velocity scale that does not rely on the block. On wp1/wp2 VSC changes velocities by about 1.5 % from place to place, and nothing in those recordings can confirm or reject it: the incompressibility of the flow was tried and is not sensitive enough (a made-up 1.5 % error changes the measured divergence by 0.03 % of the velocity gradient, below its scatter). Checked with <code>python -m openptv2.vsc.dumbbell --recording &lt;dumbbell parameters.yaml&gt; --length &lt;mm&gt; --cameras &lt;vsc.run output&gt;</code>.</td>
+</tr>
+<tr>
+<td><strong>Keep particle images at about 5-12 pixels in area</strong> (2.5-4 px across)</td>
+<td>On wp2 blobs of 5-12 pixels have the smallest centroid error; under 5 pixels it is 1.1-1.4 times larger, merged blobs of 12 pixels or more 1.7-2.2 times. wp2's typical blob (7 pixels) is already right.</td>
+</tr>
+<tr>
+<td><strong>Seed so that blobs rarely merge</strong></td>
+<td>Merged blobs are 6 % on wp2. Fewer particles per image means fewer merged blobs but fewer tracks; the trajectory fit already weights merged blobs down.</td>
+</tr>
+<tr>
+<td><strong>Clean the walls and the pipe; avoid particles settling on them</strong></td>
+<td>14.5 % of wp2's points do not move: particles on the pipe and on the front and back walls. They are flagged afterwards, but they also take part in matching and tracking.</td>
+</tr>
+<tr>
+<td><strong>Keep the light path clean and the fluid mixed</strong> (no index layers, no curved or scratched surfaces in view)</td>
+<td>Part of the error left after VSC is tied to the place in the volume and is largest near the pipe and the far wall. It stays the same over the recording, as a fixed optical cause would.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="check-that-every-calibration-dot-has-the-right-number">Check that every calibration dot has the right number<a class="headerlink" href="#check-that-every-calibration-dot-has-the-right-number" title="Permanent link">&para;</a></h3>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--extra<span class="w"> </span>viz<span class="w"> </span>marimo<span class="w"> </span>run<span class="w"> </span>src/openptv2/gui/disparity_nb.py<span class="w"> </span>--<span class="w"> </span>--yaml<span class="w"> </span>&lt;experiment&gt;/parameters_Run1.yaml<span class="w"> </span>--source<span class="w"> </span>calibration
+</span></code></pre></div>
+<p>How to use the viewer, with screenshots: <a href="../disparity-viewer/">disparity-viewer.md</a>. It numbers the dots as the calibration does (<code>detect_plate</code> settings, <code>sortgrid.radius</code>) and checks
+each against the other cameras and the target's known coordinates; a dot with the wrong number is shown and listed. On
+test_cavity it found one: dot 23 of camera 1 had been given a faint speck next to the dot (35 pixels, brightness sum 834
+against 10 326 for the dot), which passed <code>detect_plate.sum_grey: 100</code>. A higher <code>sum_grey</code> would drop such specks.</p>
+<h3 id="in-the-parameter-file">In the parameter file<a class="headerlink" href="#in-the-parameter-file" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What to set</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>criteria: eps0</code></td>
+<td>about 1 px before VSC (<code>eps0</code> = pixel size in mm); after VSC the reported value, with the new cameras only</td>
+</tr>
+<tr>
+<td><code>cal_ori: fixp_name</code> and the calibration images</td>
+<td>the block and the images of this setup: VSC reads them to find the block</td>
+</tr>
+<tr>
+<td><code>mmp_n3</code></td>
+<td>the measured refractive index of the fluid</td>
+</tr>
+</tbody>
+</table>
+<h3 id="at-the-computer">At the computer<a class="headerlink" href="#at-the-computer" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Detection, matching and tracking as usual, with <code>criteria: eps0</code> about 1 px before VSC.</li>
+<li><code>uv run python -m openptv2.vsc.run &lt;parameters.yaml&gt; --out &lt;folder&gt;</code>; read the report (table below).</li>
+<li>In a <strong>copy</strong> of the experiment: copy the new <code>.ori</code>/<code>.addpar</code> files into <code>cal/</code>, set <code>criteria: eps0</code> to the reported
+   value, run correspondences and tracking again.</li>
+<li><code>uv run python -m openptv2.trajectory_fit &lt;parameters.yaml&gt; --out &lt;folder&gt; --window-sweep</code> (then <code>--length</code> as
+   recommended); keep points whose flag has none of
+   <code>SHORT</code> (2), <code>POOR</code> (4) and, for flow statistics, <code>STILL</code> (8).</li>
+<li>Run VSC again after anything touched the cameras, the window or the tank, or when the matched particles per frame
+   drop.</li>
+</ol>
+<h3 id="in-the-reports">In the reports<a class="headerlink" href="#in-the-reports" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Report line</th>
+<th>Act when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>block "too flat" or "only N points"</td>
+<td>the block cannot hold the volume: improve it next time</td>
+</tr>
+<tr>
+<td>consistent matches, corrected cameras</td>
+<td>fewer than as calibrated: nothing is written; the starting cameras stay</td>
+</tr>
+<tr>
+<td>held-out block 3D error</td>
+<td>much worse than as calibrated: the cameras moved after the block images, or something is wrong</td>
+</tr>
+<tr>
+<td>residual shared by neighbouring particles</td>
+<td>above 0.07 px: the camera model leaves a patterned error (optics, pipe, lighting)</td>
+</tr>
+<tr>
+<td>velocity change</td>
+<td>above 1 %: check with a dumbbell before relying on velocity magnitudes</td>
+</tr>
+<tr>
+<td>standard error of the correction</td>
+<td>under 2: the shift of the volume is not determined by this recording</td>
+</tr>
+<tr>
+<td>matching band "Do not set"</td>
+<td>the cameras disagree by more than 2 px: recalibrate</td>
+</tr>
+<tr>
+<td>trajectory fit: window warning</td>
+<td>use a shorter <code>--length</code></td>
+</tr>
+<tr>
+<td>trajectory fit: share flagged <code>STILL</code></td>
+<td>large: clean the surfaces next time</td>
+</tr>
+</tbody>
+</table>
+<hr />
 <h2 id="summary-checklist">📊 Summary Checklist<a class="headerlink" href="#summary-checklist" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3963,6 +4379,22 @@
 <tr>
 <td style="text-align: left;"><strong>Quality Criteria</strong></td>
 <td style="text-align: left;">Reprojection $\text{RMS} &lt; 1.0\text{ px}$ AND $\text{RCM} &lt; 0.10\text{ mm}$</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Calibration block for VSC</strong></td>
+<td style="text-align: left;">Deep (depth $\ge$ width/10), 40+ points, evenly lit, depths known, inside or across the volume</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Independent scale check</strong></td>
+<td style="text-align: left;">A dumbbell or rigid object of known length recorded in the volume</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>After VSC</strong></td>
+<td style="text-align: left;">New <code>.ori</code>/<code>.addpar</code> and the reported <code>eps0</code>, in a copy of the experiment</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Post-processing</strong></td>
+<td style="text-align: left;"><code>trajectory_fit</code>; drop <code>SHORT</code>, <code>POOR</code> and (for flow statistics) <code>STILL</code> points</td>
 </tr>
 </tbody>
 </table>

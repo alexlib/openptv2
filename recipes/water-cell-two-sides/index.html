@@ -2693,6 +2693,90 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration (user guide)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-how-to/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration in practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disparity-viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a calibration (disparity viewer)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2825,6 +2909,62 @@
     
   
     Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, where it applies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-disparity-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, disparity and 3D
   
 
     
@@ -3861,10 +4001,10 @@ explain the words. This page shows what is special when the cameras do not all l
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="s2">    print(f'camera {i}: z = {float(t[2]):8.1f} mm   glass vector z = {float(t[-1]):8.1f} mm')</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="s2">"</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>camera 1: z =   -553.6 mm   glass vector z =   -205.2 mm
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>camera 2: z =   -607.0 mm   glass vector z =   -204.2 mm
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>camera 3: z =    588.8 mm   glass vector z =    256.0 mm
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>camera 4: z =    536.7 mm   glass vector z =    138.3 mm
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>camera 1: z =   -555.3 mm   glass vector z =   -205.2 mm
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>camera 2: z =   -606.5 mm   glass vector z =   -204.2 mm
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>camera 3: z =    593.2 mm   glass vector z =    256.0 mm
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>camera 4: z =    537.6 mm   glass vector z =    138.3 mm
 </span></code></pre></div>
 <p>Rule: the glass vector has the sign of the side its camera is on (negative z with negative z, positive with positive). The sizes
 differ between cameras, even between two cameras on the same side (3 and 4 here differ by 118 mm), so do not compare them.
@@ -3875,21 +4015,21 @@ salt (for example 1.333 for fresh water at 20 °C).</p>
 <h2 id="3-run-and-check-the-cameras-against-each-other">3. Run, and check the cameras against each other<a class="headerlink" href="#3-run-and-check-the-cameras-against-each-other" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>openptv2-batch<span class="w"> </span>--workdir<span class="w"> </span>water_run<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span><span class="w"> </span>--mode<span class="w"> </span>both
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Average over sequence, particles: 1665.2, links: 357.8, lost: 1307.5
+<div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>Average over sequence, particles: 1662.8, links: 357.2, lost: 1305.5
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>Sealed: {'n_trajectories': 153, 'n_rows': 765, 'n_dropped': 0}
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>Batch processing completed successfully
 </span></code></pre></div>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>python<span class="w"> </span>-m<span class="w"> </span>openptv2.calibration_consistency<span class="w"> </span>check<span class="w"> </span>water_run<span class="w"> </span>--first<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--last<span class="w"> </span><span class="m">10004</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>calibration consistency: MARGINAL  (2170 four-camera points in 5 frames, 1 px = 95 um; 12 % left out as wrong matches)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>calibration consistency: INCONSISTENT  (2255 four-camera points in 5 frames, 1 px = 95 um; 13 % left out as wrong matches)
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>  camera   residual median/p90 (px)   smooth field (px)   field reproducible   jump when missing (um): systematic +- s.e. / rms
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>       1      0.753 / 1.879             0.300                4 %       19.9 +- 5.0 / 217.4
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>       2      0.733 / 1.758             0.254                0 %        5.6 +- 5.3 / 233.7
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>       3      0.618 / 1.639             0.234                0 %       26.7 +- 5.8 / 251.7
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>       4      0.651 / 1.619             0.158                0 %        1.2 +- 4.8 / 209.5
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>  worst systematic jump 0.28 px footprint -&gt; small systematic offsets between camera subsets; align_partial_points() can remove them, or re-calibrate
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>       1      0.700 / 1.875             0.234                2 %       23.6 +- 4.8 / 212.9
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>       2      0.658 / 1.646             0.144                0 %       20.5 +- 5.7 / 251.4
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>       3      0.577 / 1.612             0.175                0 %       34.1 +- 5.9 / 262.6
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>       4      0.595 / 1.643             0.121                0 %       14.1 +- 4.3 / 188.4
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>  worst systematic jump 0.36 px footprint -&gt; re-calibrate: self_calibrate_from_store() fits the cameras on this run's tracers
 </span></code></pre></div>
-<p>This is the same run as page 8. Cameras 1 and 3 jump most (20 and 27 µm). Next, <a href="../camera-set-changes/">Tracks break when the set of cameras changes</a>
+<p>This is the same run as page 8. Camera 3 jumps most (34 µm), just above the line between <em>marginal</em> and <em>inconsistent</em>. Next, <a href="../camera-set-changes/">Tracks break when the set of cameras changes</a>
 shows the two repairs.</p>
 <h2 id="4-what-goes-wrong-in-a-cell-and-what-it-looks-like">4. What goes wrong in a cell, and what it looks like<a class="headerlink" href="#4-what-goes-wrong-in-a-cell-and-what-it-looks-like" title="Permanent link">&para;</a></h2>
 <p>We measured these on a synthetic cell with the truth known

@@ -1,0 +1,5446 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Particle Tracking Velocimetry in 3D from several cameras. One pure-Python code base, compiled with Cython.">
+      
+      
+        <meta name="author" content="OpenPTV Community">
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Plan: detect and correct small camera and window motion from the tracers - OpenPTV2 Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#plan-detect-and-correct-small-camera-and-window-motion-from-the-tracers" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="OpenPTV2 Documentation" class="md-header__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            OpenPTV2 Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Plan: detect and correct small camera and window motion from the tracers
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="teal" data-md-color-accent="purple"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../course/" class="md-tabs__link">
+          
+  
+  
+  Course (the basics)
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../recipes/" class="md-tabs__link">
+          
+  
+  
+  Recipes
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation & Setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../first_steps/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  First Steps
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../tutorials/getting_started_tutorial/" class="md-tabs__link">
+          
+  
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../gui-parameters-guide/" class="md-tabs__link">
+          
+  
+  
+  User Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../recipes/plate-calibration-two-rigs/" class="md-tabs__link">
+          
+  
+  
+  Calibration
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../calibration-rms-vs-rcm/" class="md-tabs__link">
+          
+  
+  
+  Reference and research
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../benchmarking_guide/" class="md-tabs__link">
+          
+  
+  
+  Benchmarks
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Running Tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../developer_guide/building/" class="md-tabs__link">
+          
+  
+  
+  Developer Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../algorithms/tracking/" class="md-tabs__link">
+          
+  
+  
+  Algorithms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../decisions/ADR-001-cython-optimization-plan/" class="md-tabs__link">
+          
+  
+  
+  Decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+  
+
+<nav class="md-nav md-nav--primary md-nav--lifted md-nav--integrated" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="OpenPTV2 Documentation" class="md-nav__button md-logo" aria-label="OpenPTV2 Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    OpenPTV2 Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alexlib/openptv2" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    alexlib/openptv2
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Course (the basics)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Course (the basics)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Start here
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/01-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Install and check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/02-your-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. Your data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/03-cameras/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. Cameras and calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/04-detect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Find the particles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/05-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Match across cameras
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/06-track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    6. Track in time
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/07-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    7. Is the result good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/08-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    8. Is the calibration good?
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/09-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    9. Use the results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../course/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Recipes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What to do in your situation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/camera-set-changes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracks break when the set of cameras changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/water-cell-two-sides/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cameras on both sides of a water cell
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/background/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Walls, wires, reflections detected as particles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/dense-seeding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dense seeding, merged blobs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/accuracy-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Noisy velocities, jumps in the tracks (costs time)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/many-runs-and-servers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Many runs with one calibration, and servers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/calibration-known-target/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One rig, a target with known 3D points
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/dumbbell/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell, fix or check the scale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-myptv-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for MyPTV users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-proptv-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for proPTV users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-pyopenlpt-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for pyOpenLPT users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/openptv2-for-pycalib-users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenPTV2 for pycalib users
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation & Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../first_steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First Steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Tutorials
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/getting_started_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Your First Tracking (GUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/cavity_flow_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lid-Driven Cavity Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aorta_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aorta Flow (cloud-native)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/four_view_splitter/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4-View Image Splitter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sequence & Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/parameters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parameter Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/vfc_getting_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started with the Spatial Consensus (VFC)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameters-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choosing the Parameters in the GUI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../gui-parameter-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Parameter Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../zarr-hdf5-storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Zarr & HDF5 Storage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Pipeline & Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_parameters_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Parameters (what to measure, how to set)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_advice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Advice (measure your data, get the values)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking_quality/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Point Quality and Ghost Marks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracker-tutorials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracker Engines & Parameters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../trackers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Which Tracker to Use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../two-phase-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The two_phase Tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../two-phase-spatial-consensus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Spatial Consensus & Cold-Start Bootstrap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../lagrangian_turbulence_quality_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lagrangian Turbulence Quality
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/batch_processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command-Line Batch Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cloud-batch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cloud-like Batch Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../multi-folder-runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Folder Experiments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tracking_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Visualization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/trackcorr_candidate_viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    trackcorr Candidate Viewer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/tracking_debug_visualization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Debug Visualization (broken, GUI panel)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../browser-gui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop GUI in a Browser (Xpra, Docker)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Calibration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../recipes/plate-calibration-two-rigs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two Rigs with a Hand-Held Plate (recipe)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plate-calibration-howto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration How-To (reference)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plate-calibration-worked-example/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plate Calibration, Worked Example
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../dual-rig-processing-chain/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two-Rig Processing Chain (worked example)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration_best_practices/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Best Practices
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/particle_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Particle-Based Refinement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/dumbbell_calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dumbbell Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/warmup_tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Auto-Calibration (warmup)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration (user guide)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-how-to/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration in practice
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../disparity-viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a calibration (disparity viewer)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference and research
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference and research
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-rms-vs-rcm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reprojection RMS vs Ray Convergence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-bundle-adjustment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bundle Adjustment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracer-self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracer Self-Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-applicability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, where it applies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../vsc-disparity-and-3d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Volume Self-Calibration, disparity and 3D
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../calibration-consistency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calibration Consistency Check
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration-scale-bias/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration Scale Bias
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration-cavity-synthetic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration on a Synthetic Cavity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../synthetic-rig/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Synthetic Truth Rig
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ray-tracing-vs-radial-shift/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray Tracing vs Radial Shift
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../holistic-tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Holistic Tracking (merged blobs)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../self-calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Self-Calibration (API and scripts)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../camera-subset-alignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera-Subset Alignment (opt-in)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Benchmarks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarking_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarking & Tracker Selection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tracking-benchmark-results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-Engine Benchmark Results
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Developer Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building from Source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/cython_and_pure_python/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cython & Pure Python Modes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/free_threading/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Free-Threaded Python (no-GIL)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/custom_tracking_plugins/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom Tracking Plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/pipeline-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pipeline Migration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/documentation_workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation Workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/writing_course_pages/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing Course Pages and Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer_guide/packaging_and_releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packaging & Releases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../HOW_TO_TEST_GUI/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GUI Testing Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Algorithms
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/tracking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tracking Core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software_map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software Map (Trackers & Strategy)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/correspondence-eps0-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correspondence eps0 Semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../algorithms/burgers_gap_relinking_case_study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Burgers Gap Relinking Case Study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisions
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_14">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decisions
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/ADR-001-cython-optimization-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 Cython Optimization Plan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/ADR-002-pipeline-and-context/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Pipeline and Context
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="plan-detect-and-correct-small-camera-and-window-motion-from-the-tracers">Plan: detect and correct small camera and window motion from the tracers<a class="headerlink" href="#plan-detect-and-correct-small-camera-and-window-motion-from-the-tracers" title="Permanent link">&para;</a></h1>
+<p>Status: steps 1, 4 and 5 (fixed points, held-out, model choice) done 2026-12-06 (results below), branch <code>feat/volume-self-calibration</code>. Follows the research note
+<a href="../2026-12-06-vsc-research-direction/">2026-12-06-vsc-research-direction.md</a> (goal, assumptions,
+what we learned). Each step is a commit; each is judged by tracking quality and the 3D change, never
+by disparity alone.</p>
+<p>Assumed: a good manual 3D calibration with known points (finite, not covering the whole view); after
+it, small and possibly time-dependent changes: camera jitter or vibration, motion of the
+air/glass/water path.</p>
+<h2 id="step-1-measure-the-motion-diagnosis-only">Step 1. Measure the motion (diagnosis only)<a class="headerlink" href="#step-1-measure-the-motion-diagnosis-only" title="Permanent link">&para;</a></h2>
+<p><code>openptv2.vsc.motion</code>. For every camera and frame of a finished run, from the points seen by all
+cameras: the residual of each blob against the position triangulated <strong>without</strong> that camera
+(leave-one-camera-out, so a camera does not pull the point towards itself), reduced per frame to a
+2D image shift, rotation and scale (robust fit). Then per camera:</p>
+<ul>
+<li>the static part (mean over time): an error of the calibration;</li>
+<li>the time-varying part: its RMS, its spectrum (vibration shows as a peak, drift as low frequencies),
+  and whether it is above the noise of a frame's mean (from the points' scatter);</li>
+<li>the spatial residual map after removing the per-frame motion: where the target did not reach.</li>
+</ul>
+<p>Only relative motion is visible: a motion common to all cameras (the whole rig, or a window in front
+of all of them moving the same way) cannot be seen from the tracers (docs/vsc-disparity-and-3d.md).</p>
+<p>Run on wp2, wp1 (1072 frames each) and lv_multi, read-only. <strong>Passes when</strong> it reports, per camera, the
+static error and the time-varying motion with their uncertainty, and the result is reproducible on two
+halves of the frames.</p>
+<h3 id="step-1-results-2026-12-06">Step 1 results (2026-12-06)<a class="headerlink" href="#step-1-results-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>Tool: <code>uv run python -m openptv2.vsc.motion &lt;parameters.yaml&gt;</code>; it reports the leave-one-camera-out
+motion per camera and frame, and an attribution that tries "only camera k moved" for each camera and
+names a camera only if its per-frame shift varies beyond the noise.</p>
+<p><strong>Sensitivity (benchmark, wp2 geometry, 1200 particles):</strong> a camera vibrating with 0.02 px amplitude
+is seen (correlation 0.83 with the imposed motion), 0.05 px clearly (0.94-0.96), 0.2 px exactly
+(0.99-1.00), and the right camera is named. Without motion no camera is named. The leave-one-camera-out
+table alone leaks a moving camera's motion into the others (their points are triangulated with it),
+which is why the attribution is needed. Test: <code>test_the_vibrating_camera_is_found_from_the_tracers</code>.</p>
+<p><strong>Real recordings (read only):</strong> wp2, wp1 (1072 frames, about 700 four-camera points per frame) and
+lv_multi wp5 (lv_multi wp4's store has no targets and was skipped).</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>wp2</th>
+<th>wp1</th>
+<th>lv_multi wp5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>frame-to-frame motion of any camera</td>
+<td>none: 1.3-1.6 × noise (the no-motion benchmark gives 1.3-1.5)</td>
+<td>none: 1.4-1.6 ×</td>
+<td>none: 1.1-1.3 ×</td>
+</tr>
+<tr>
+<td>noise of one frame's shift</td>
+<td>0.011-0.013 px</td>
+<td>0.011-0.013 px</td>
+<td>0.013-0.015 px</td>
+</tr>
+<tr>
+<td>slow drift, 200-frame means, static field removed</td>
+<td>0.002-0.006 px (2-6 × noise)</td>
+<td>0.002-0.009 px (2-9 ×)</td>
+<td>too few frames</td>
+</tr>
+<tr>
+<td>static mean shift per camera</td>
+<td>0.03-0.11 px</td>
+<td>0.03-0.06 px</td>
+<td>0.06-0.22 px</td>
+</tr>
+<tr>
+<td><strong>static smooth field per camera</strong> (3rd-order fit)</td>
+<td><strong>0.18-0.26 px RMS</strong></td>
+<td><strong>0.19-0.26 px RMS</strong></td>
+<td>not yet measured</td>
+</tr>
+</tbody>
+</table>
+<p>What it says:</p>
+<ul>
+<li><strong>No camera vibrates measurably</strong> in these recordings: any frame-to-frame motion is below about
+  0.02 px. A slow relative drift of a few thousandths of a pixel over hundreds of frames may be real,
+  but it is far too small to matter for tracking.</li>
+<li><strong>The inconsistency is static and spatial</strong>: each camera's residual against the other three follows
+  a smooth field over the image of about 0.2 px RMS, the same in wp1 and wp2 (same calibration).
+  Leave-one-camera-out residuals are larger than the usual all-camera residuals, so the field in
+  ordinary disparity is smaller, but it is ten times the motion.</li>
+<li>So, for these recordings, step 3 (per-frame correction) has nothing to correct. The work moves to the
+  static field: where it is (inside or outside the region the target covered), whether the camera
+  model can represent it (step 5) or a correction field is needed, and how much narrower the band can
+  then be (step 4).</li>
+</ul>
+<p>Revised order: map the static field against the target coverage, then step 5 with the target
+anchored, then step 4. Step 3 waits for a recording that shows motion (step 1 is the check to run on any
+new recording).</p>
+<h3 id="step-1b-the-other-datasets-in-test_data-2026-12-06">Step 1b. The other datasets in test_data (2026-12-06)<a class="headerlink" href="#step-1b-the-other-datasets-in-test_data-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>Same tool on every dataset that has, or can be given, detections of four cameras. Datasets with
+no run store were detected and matched in scratch copies (the synthetic sets ship legacy
+<code>*_targets</code> text files, imported into a store by a throwaway script); <code>test_data</code> itself was not
+changed. Residual = one camera's blob against the point triangulated from the other three,
+robust (median, 90th percentile), in px.</p>
+<table>
+<thead>
+<tr>
+<th>dataset</th>
+<th>frames</th>
+<th>4-camera points</th>
+<th>median residual</th>
+<th>90th pct</th>
+<th>after constant shift</th>
+<th>after smooth field (deg 3)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wp2 (real)</td>
+<td>1072</td>
+<td>748 109</td>
+<td>0.34</td>
+<td>0.68</td>
+<td>0.33</td>
+<td>0.25</td>
+</tr>
+<tr>
+<td>lv_multi wp5 (real)</td>
+<td>20</td>
+<td>12 850</td>
+<td>0.40</td>
+<td>0.77</td>
+<td>0.37</td>
+<td>0.28</td>
+</tr>
+<tr>
+<td>test_cavity (real)</td>
+<td>2</td>
+<td>759</td>
+<td>1.15</td>
+<td>2.96</td>
+<td>1.14</td>
+<td>1.03</td>
+</tr>
+<tr>
+<td>test_splitter (real)</td>
+<td>5</td>
+<td>6 185</td>
+<td>1.50</td>
+<td>2.73</td>
+<td>1.49</td>
+<td>1.46</td>
+</tr>
+<tr>
+<td>synthetic_turbulent_1k, media order fixed</td>
+<td>20</td>
+<td>19 001</td>
+<td>0.33</td>
+<td>0.36</td>
+<td><strong>0.02</strong></td>
+<td>0.005</td>
+</tr>
+<tr>
+<td>synthetic_turbulent_1k, as shipped</td>
+<td>20</td>
+<td>7 282</td>
+<td>4.66</td>
+<td>8.92</td>
+<td>4.65</td>
+<td>4.64</td>
+</tr>
+</tbody>
+</table>
+<p>No dataset shows a camera moving beyond the noise (the synthetic ones have none by construction,
+and the tool reports 0.0005 px of frame-to-frame scatter on them; the real sets with only 2-5
+frames cannot say much about time). What they do show:</p>
+<ol>
+<li><strong>Real rigs differ a lot in how consistent their cameras are.</strong> wp1, wp2 and lv_multi agree to
+   0.3-0.4 px (median) and a smooth field explains about a quarter of it. test_cavity and
+   test_splitter are at 1.1-1.5 px and a smooth field explains almost none of it: the cause there is
+   not a static smooth error that a field correction would take away (few frames, so noise and wrong
+   matches cannot be separated yet).</li>
+<li><strong>The synthetic turbulent sets (the cross-tracker benchmark data) are consistent to a constant
+   shift per camera, not to a motion or a field</strong>: with the media order fixed, one image shift per
+   camera (0.15 to 0.43 px, the same in all three variants, as they share a calibration) removes 93 %
+   of the residual, which then drops to 0.02 px. So the generator and the loader differ by a
+   constant image offset per camera; not yet traced to its cause.</li>
+<li><strong>The synthetic sets ship with glass and water refraction indices in the wrong order for the
+   loader.</strong> <code>benchmarking/experiment.py</code> writes <code>mmp_n2: 1.33</code> (water) and <code>mmp_n3: 1.46</code> (glass),
+   the loader (and every real fixture: test_cavity 1.46/1.33, test_rembg 1.49/1.33,
+   tracking_synthetic 1.46/1.33) reads <code>mmp_n2</code> as the window and <code>mmp_n3</code> as the medium. Effect,
+   measured with the true particle identities (5 frames, 4 832 particles):</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>reprojection</th>
+<th>3D error vs truth</th>
+<th>scale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>as shipped</td>
+<td>17.6 px</td>
+<td>2.59 mm (after shift+rotation 1.25 mm)</td>
+<td>-1.4 %</td>
+</tr>
+<tr>
+<td>media order swapped</td>
+<td>0.21 px</td>
+<td>0.029 mm</td>
+<td>0.0 %</td>
+</tr>
+</tbody>
+</table>
+<p>Matching is hit too: four-camera points per frame in synthetic_turbulent_1k 364 as shipped, 950
+   with the order fixed (fine: 170 vs 589; the 220-particle synthetic_turbulent: 8 vs 184). It is
+   the same effect as in the study (docs/vsc-disparity-and-3d.md), reached by a wrong model instead
+   of a drift: the kept matches agree to 0.3 px while the true particles disagree by 17 px, so
+   <strong>the residual tool sees only what the matching lets through</strong>, and a mismatch beyond the band
+   shows up as lost matches, not as a large residual. Affected: <code>synthetic</code>, <code>synthetic_turbulent</code>,
+   <code>_1k</code>, <code>_fine</code> (all written by that generator). Not changed here (tests and benchmark baselines
+   may depend on it); decision with the user.
+4. <code>pyptv_track</code> (1 target per camera, two cameras) and <code>test_rembg_small</code> (1-4 four-camera points
+   per frame) are too sparse to say anything; <code>burgers</code>, <code>track</code>, <code>tracking_synthetic*</code>,
+   <code>complex_dense_turbulent</code>, <code>test_rembg</code> and <code>single_cam</code> were not measured (single camera, 12
+   particles, or only a generator).
+5. The <code>openptv2-convert-legacy</code> entry point in <code>pyproject.toml</code> names a module
+   (<code>openptv2.storage.legacy</code>) that does not exist, so the legacy text files cannot be converted with
+   the shipped command.</p>
+<p>Consequence for the plan: the check "does a camera move" is cheap and done; the useful next
+measurement on real data is the <strong>fraction of true particles that are lost</strong> to the inconsistency
+(matched yield against band width), because that is what hurts tracking and it is not visible in the
+residuals of the kept matches. That is step 4 (band sweep), which should go first.</p>
+<h3 id="step-4-results-the-band-against-ghosts-2026-12-06">Step 4 results: the band against ghosts (2026-12-06)<a class="headerlink" href="#step-4-results-the-band-against-ghosts-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>Tool: <code>uv run python -m openptv2.vsc.bandsweep --experiment &lt;parameters.yaml&gt; --box ...</code>. wp2
+geometry, 1500 particles, 3 frames, 0.15 px detection noise, band <code>eps0</code> given in pixels. Right
+matches, as a share of the particles seen by all cameras (recall), and the share of four-camera
+matches that are wrong (ghosts):</p>
+<table>
+<thead>
+<tr>
+<th>calibration error</th>
+<th>band 0.5 px</th>
+<th>band 1 px</th>
+<th>band 2 px</th>
+<th>band 4 px</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>exact</td>
+<td>89 % / 0.5 %</td>
+<td>99.5 % / 0.9 %</td>
+<td>99.5 % / 2.4 %</td>
+<td>99.5 % / 7.0 %</td>
+</tr>
+<tr>
+<td>camera drift 0.1 px</td>
+<td>78 % / 0.6 %</td>
+<td>99.2 % / 1.1 %</td>
+<td>99.2 % / 2.5 %</td>
+<td>99.2 % / 7.3 %</td>
+</tr>
+<tr>
+<td>camera drift 0.25 px</td>
+<td>29 % / 2.2 %</td>
+<td>97 % / 2.0 %</td>
+<td>98 % / 3.9 %</td>
+<td>98 % / 8.5 %</td>
+</tr>
+<tr>
+<td>camera drift 0.5 px</td>
+<td>0 %</td>
+<td>53 % / 7.3 %</td>
+<td>91 % / 9.5 %</td>
+<td>91 % / 14.8 %</td>
+</tr>
+<tr>
+<td>camera drift 1.0 px</td>
+<td>0 %</td>
+<td>0 %</td>
+<td>63 % / 23.6 %</td>
+<td>63 % / 37.7 %</td>
+</tr>
+<tr>
+<td>smooth distortion 0.25 px</td>
+<td>31 % / 1.8 %</td>
+<td>93 % / 2.2 %</td>
+<td>97 % / 4.3 %</td>
+<td>97 % / 9.1 %</td>
+</tr>
+<tr>
+<td>smooth distortion 0.5 px</td>
+<td>2 %</td>
+<td>39 % / 8.2 %</td>
+<td>91 % / 8.2 %</td>
+<td>92 % / 14.0 %</td>
+</tr>
+</tbody>
+</table>
+<p>(cells are recall / ghost share). With detection noise of 0.15 px a perfect calibration already
+needs a band of about 1 px; each 0.25 px of calibration error costs about a factor 2 in ghosts at
+the band that recovers the particles, and an error of 0.5 px or more cannot be repaired by a wider
+band (recall stops at 91 %, ghosts reach 10-15 %). <strong>A calibration that agrees to 0.1 px lets the
+band stay at 1 px with about 1 % ghosts; at 0.5 px the same particles cost 10 %.</strong></p>
+<p>Real wp2 (6 frames, no truth): the YAML's own band is 1 px (694 four-camera matches per frame);
+2 px adds 22 % more (846) with 0.5 % suspicious (reprojection RMS &gt; 1 px), 4 px adds 37 % with 10 %
+suspicious. So a part of the real particles is lost at the default band, as in the benchmark.</p>
+<h3 id="step-5-results-correction-with-fixed-points-on-frames-it-was-not-fitted-on-2026-12-06">Step 5 results: correction with fixed points, on frames it was not fitted on (2026-12-06)<a class="headerlink" href="#step-5-results-correction-with-fixed-points-on-frames-it-was-not-fitted-on-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>Tool: <code>uv run python -m openptv2.vsc.heldout &lt;parameters.yaml&gt; --train 40 --test 6 --track 500:60</code>.
+Cameras are fitted to the points of 40 frames spread over the recording (fixed points, robust loss, no
+calibration target available here), then other frames are matched again and the tracker is run on a
+stretch of frames not used for the fit. 3D positions move by tens of micrometres; shift, rotation
+and scale of the volume do not change measurably.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>as calibrated</th>
+<th>exterior only</th>
+<th>+ principal point</th>
+<th>+ interior and lens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wp2, 4-camera matches/frame at band 0.5 px</td>
+<td>314</td>
+<td>348</td>
+<td>402</td>
+<td><strong>490</strong></td>
+</tr>
+<tr>
+<td>wp2, at 1 px (the YAML's band)</td>
+<td>687</td>
+<td>700</td>
+<td>728</td>
+<td><strong>764</strong></td>
+</tr>
+<tr>
+<td>wp2, at 2 px</td>
+<td>844</td>
+<td>848</td>
+<td>853</td>
+<td>852</td>
+</tr>
+<tr>
+<td>wp2, median leave-one-camera-out px (1 px band)</td>
+<td>0.343</td>
+<td>0.318</td>
+<td>0.296</td>
+<td><strong>0.263</strong></td>
+</tr>
+<tr>
+<td>wp2, 3D change of the same blobs, total um</td>
+<td></td>
+<td>41</td>
+<td>37</td>
+<td>71</td>
+</tr>
+<tr>
+<td>wp1, matches at 0.5 px / 1 px</td>
+<td>331 / 719</td>
+<td>360 / 723</td>
+<td>414 / 747</td>
+<td>499 / 781</td>
+</tr>
+<tr>
+<td>lv_multi wp5 (only 12 training frames), at 1 px</td>
+<td>624</td>
+<td>644</td>
+<td><strong>666</strong></td>
+<td>580</td>
+</tr>
+<tr>
+<td>lv_multi wp5, at 2 px</td>
+<td>892</td>
+<td>901</td>
+<td>902</td>
+<td><strong>767</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Tracking on 60 frames of wp2 never used for fitting (band 1 px, two_phase, YAML tracking settings):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>as calibrated</th>
+<th>exterior only</th>
+<th>+ principal point</th>
+<th>+ interior and lens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>points per frame</td>
+<td>1114</td>
+<td>1117</td>
+<td>1130</td>
+<td><strong>1161</strong></td>
+</tr>
+<tr>
+<td>long tracks (&gt;= 20 frames)</td>
+<td>1068</td>
+<td>1056</td>
+<td>1112</td>
+<td><strong>1140</strong></td>
+</tr>
+<tr>
+<td>mean length of tracks &gt;= 5 frames</td>
+<td>23.1</td>
+<td>23.5</td>
+<td>24.2</td>
+<td><strong>25.1</strong></td>
+</tr>
+<tr>
+<td>share of points in tracks &gt;= 10 frames</td>
+<td>77.8 %</td>
+<td>78.1 %</td>
+<td>79.2 %</td>
+<td><strong>80.0 %</strong></td>
+</tr>
+<tr>
+<td>points in tracks of 1-2 frames, per frame</td>
+<td>137</td>
+<td>138</td>
+<td>135</td>
+<td>136</td>
+</tr>
+</tbody>
+</table>
+<p>(wp1 with a different split, 40 frames tracked: long tracks 782, 790, 810, <strong>867</strong>; the tracks are cut
+by the window, so lengths are lower bounds.) What this says:</p>
+<ol>
+<li><strong>The correction helps real data on frames it never saw</strong>: +56 % four-camera matches at a half
+   band, +11 % at the YAML's band, +7-11 % long tracks, and the short-lived (ghost-prone) points do
+   not grow. wp1 and wp2, which share a calibration, agree closely.</li>
+<li><strong>It leaves the volume where the calibration put it</strong>: the 3D points move by 40-70 um (about
+   1/1000 of the volume); shift, rotation and scale of the whole set are below 10 um and 3e-4. Whether
+   the volume was right to begin with is not tested here: that needs an independent length (step 7).</li>
+<li><strong>Which camera model is best depends on the recording, not on the number of frames.</strong> (This
+   corrects an earlier reading, "more parameters need more data": wp2 with only 4 training frames, 2 800
+   points, still prefers the lens terms, see the model choice below.) lv_multi loses matches with the
+   lens terms; its points cover a narrower part of the images (camera 1: x 91-367 of 512, against
+   80-476 in wp2; 37-47 % of its points in the outer ring of cells, against 52-62 %).</li>
+<li>The correction removes about a third of the leave-one-camera-out residual (0.34 to 0.26 px). The
+   rest is detection noise plus whatever a smooth camera model cannot represent.</li>
+</ol>
+<p>Not yet done: a correction that uses the calibration target points in the same fit (so regions the
+target covered stay tied to it), the 3D check against an independent length, and the choice of the
+model from the data.</p>
+<h3 id="automatic-choice-of-the-camera-model-2026-12-06">Automatic choice of the camera model (2026-12-06)<a class="headerlink" href="#automatic-choice-of-the-camera-model-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>Tool: <code>uv run python -m openptv2.vsc.select &lt;parameters.yaml&gt; --frames 40</code> (<code>vsc.select.choose_model</code>).
+Cross-validation over blocks of frames: the cameras are fitted to the points of all but one block
+(fixed points), the held-out block's frames are matched again from their detections at bands 0.5, 1
+and 2 px, and the score is the log ratio of <em>consistent</em> four-camera matches (all blobs within 1 px of
+the match's reprojection) against the starting cameras. The simplest model within one standard error
+of the best is chosen, "as calibrated" unless the best gains 2 %.</p>
+<p>The first version scored the leave-one-camera-out residual of the held-out points instead. It chose
+the lens terms for lv_multi, where they lose 7-12 % of the matches at wider bands: the residual only
+covers points the starting calibration already matched, so it cannot see what a model loses elsewhere.
+The residual is still printed.</p>
+<table>
+<thead>
+<tr>
+<th>recording</th>
+<th>frames</th>
+<th>chosen</th>
+<th>consistent matches vs as calibrated (0.5 / 1 / 2 px)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wp2</td>
+<td>40</td>
+<td>exterior + interior + lens (by matches alone; since 2026-12-07 refused by the velocity criterion below, principal point chosen)</td>
+<td>+59 % / +11 % / +1 %</td>
+</tr>
+<tr>
+<td>wp2</td>
+<td>4, 8, 16</td>
+<td>exterior + interior + lens</td>
+<td>+58-60 % / +9-11 % / +1-2 %</td>
+</tr>
+<tr>
+<td>wp1</td>
+<td>40</td>
+<td>exterior + interior + lens</td>
+<td>(same as wp2)</td>
+</tr>
+<tr>
+<td>lv_multi wp5</td>
+<td>20</td>
+<td><strong>exterior + principal point</strong></td>
+<td>+55 % / +7 % / +2 % (lens terms: +54 % / -7 % / -12 %)</td>
+</tr>
+<tr>
+<td>wp2, training points restricted to x in 25-70 % of each image</td>
+<td>40</td>
+<td>exterior + principal point</td>
+<td>lens terms: +9 % / -30 % / -36 %</td>
+</tr>
+</tbody>
+</table>
+<p>The last row is a control: restricting where the training points lie makes the lens terms lose a
+third of the matches at wide bands, and flips the choice, while their held-out residual still looks
+best (0.305 px against 0.323 px). On the truth benchmark (wp2 rig) the choice is no correction for
+an exact calibration, exterior for camera drifts (0.25 and 0.5 px: the three models tie), and the
+lens terms for a smooth distortion (+22 / +27 / +30 % and +77 / +100 / +116 % for the three models).</p>
+<p>Tracking check for lv_multi (fitted on 8 frames, tracked frames 13-20 which the fit never saw; only 8
+frames, so tracks are short): points per frame 1301 as calibrated, 1314 exterior, <strong>1324 with the
+principal point</strong>, 1240 with the lens terms (-5 %); points in tracks of 1-2 frames 482, 482, 471, 465.
+The model <code>vsc.select</code> chose (principal point) is the one that gains on tracks, and the lens terms it
+rejected lose points, as it predicted.</p>
+<p><strong>Second criterion: the velocity change a correction induces (2026-12-07).</strong> The velocity study showed
+the match score alone can take the lens terms for a smooth distortion although they raise the strain
+error. <code>vsc.select.velocity_effect</code> measures, from the held-out blobs triangulated with the old and the
+new cameras (no truth, noise cancels), the gradient of the displacement the correction gives the points:
+a velocity <code>v</code> becomes <code>(I + grad D) v</code>, so this gradient <em>is</em> the change every velocity undergoes.
+It is reported as a uniform scale, an anisotropic part (stretch, shear, rotation) and the spread of the
+local gradient about its mean (what differs from place to place and so moves strain and vorticity).
+A model whose largest part exceeds <code>max_velocity_change</code> (default 0.5 %; <code>--max-velocity-change</code>,
+negative or <code>None</code> switches it off) is refused.</p>
+<p>On the truth benchmark (wp2 rig, 15 cases) the induced change of 0.5 % or more went with a <em>worse</em> true
+velocity error in 3 of 4 cases (lens terms on a 0.3 and a 0.5 px smooth distortion: 0.54 and 0.81 %,
+strain error 1.6 to 2.3 % and 2.7 to 3.6 %; the exterior model on the 0.3 px one: 0.75 %), one flagged
+case was not worse (0.53 %), and one worse case was missed (the exterior model on a 0.5 px cylinder,
+0.38 %); below 0.1 % (camera drift, wedged window) a correction never did harm.</p>
+<table>
+<thead>
+<tr>
+<th>recording</th>
+<th>exterior</th>
+<th>+ principal point</th>
+<th>+ interior and lens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wp2 (scale / rest / varying, %)</td>
+<td>+0.07 / 0.26 / 0.03</td>
+<td>+0.01 / 0.22 / 0.22</td>
+<td>+0.02 / 0.19 / <strong>0.69</strong> (refused)</td>
+</tr>
+<tr>
+<td>lv_multi wp5</td>
+<td>-0.14 / 0.43 / 0.06</td>
+<td>+0.09 / 0.39 / 0.36</td>
+<td>+0.05 / 0.15 / <strong>0.57</strong> (refused)</td>
+</tr>
+</tbody>
+</table>
+<p>The spatially varying part separates the models: about 0.05 %, 0.2-0.35 % and 0.6-0.7 %. <strong>This
+changes the choice for wp2</strong>: the lens terms (+59 % matches at a 0.5 px band, +11 % at 1 px) are refused
+and the principal-point model is chosen (+30 % / +5 %); lv_multi keeps the principal point (its lens
+terms were refused on matches already). Whoever prefers matches to the velocity guarantee raises the
+tolerance (<code>--max-velocity-change 0.01</code> takes the lens terms back). The criterion is a policy, not a
+proof: it cannot tell a change towards the truth from one away from it, only that a change that large
+is not safe to make without an independent length to say so (the target points, step 7).</p>
+<p>What is still open: the choice trusts consistent matches at three bands as the criterion; whether the
+model that wins this criterion also wins on tracking was checked for wp2 (lens terms) but not for
+lv_multi (too few frames to track); the target points are not used in the fit.</p>
+<h2 id="next-what-the-3d-error-does-to-the-velocity-kept-for-future-development-2026-12-06">Next: what the 3D error does to the velocity (kept for future development, 2026-12-06)<a class="headerlink" href="#next-what-the-3d-error-does-to-the-velocity-kept-for-future-development-2026-12-06" title="Permanent link">&para;</a></h2>
+<p>The user's goal is fluid mechanics, so the 3D error that matters is the part that reaches the
+velocity. Idea from Ling et al. 2026 (error split into bias and random part, normalised by the
+largest velocity: RMS^2 = bias^2 + sigma^2 per component). Expectation to test:</p>
+<table>
+<thead>
+<tr>
+<th>part of the 3D error (<code>vsc.frame.frame_error</code>)</th>
+<th>effect on velocity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>shift of the volume</td>
+<td>none</td>
+</tr>
+<tr>
+<td>rotation</td>
+<td>rotates the velocity vectors by the same small angle</td>
+</tr>
+<tr>
+<td>scale</td>
+<td>all velocities scaled by the same fraction (a scale of -1.4 % gives velocities 1.4 % low)</td>
+</tr>
+<tr>
+<td>linear deformation (stretch, shear)</td>
+<td>bias of each component by the deformation, same everywhere</td>
+</tr>
+<tr>
+<td>non-linear deformation</td>
+<td>bias that varies with position: error in gradients, strain, vorticity</td>
+</tr>
+<tr>
+<td>random position noise</td>
+<td>random velocity error that grows with 1/dt; larger still in accelerations</td>
+</tr>
+</tbody>
+</table>
+<p>How: the truth benchmark has moving particles with a known smooth flow (<code>Setup.step_mm</code>,
+<code>benchmark.flow</code>). Track them (or just difference the true links) with the true cameras and with
+each wrong-camera case (drift, wedge, warp) before and after correction, and report per velocity
+component bias and random error against the flow, normalised by its maximum, next to the
+shift / rotation / scale / linear / non-linear split of the 3D error. Also gradient quantities
+(strain rate, vorticity), where a smooth deformation matters most. Result to aim for: a rule of
+which parts of "small disparity, large 3D error" must be controlled for fluid mechanics (scale and
+non-linear deformation) and which may be ignored (shift).</p>
+<h3 id="results-what-the-3d-error-does-to-the-velocity-2026-12-06">Results: what the 3D error does to the velocity (2026-12-06)<a class="headerlink" href="#results-what-the-3d-error-does-to-the-velocity-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>Tool: <code>uv run python -m openptv2.vsc.velocity --experiment &lt;parameters.yaml&gt; --box ...</code> (wp2 rig,
+1500 particles moving through a known smooth flow, RMS step 0.5 mm per frame, true particle identities
+so no tracking error is mixed in). The systematic velocity error is the linear map <code>v_meas = a + G v_true</code>,
+as a mean flow of zero makes a mean "bias" meaningless (a scale error cancels in the mean): an offset,
+the isotropic gain, the rest of the gain (stretch, shear, rotation) and a residual no linear map
+explains; strain rate, vorticity and divergence are local (24 neighbours). All in % of the largest
+true velocity (strain and vorticity: relative error of the local quantity).</p>
+<p><strong>Pure changes of the 3D positions (no noise), as predicted:</strong></p>
+<table>
+<thead>
+<tr>
+<th>change</th>
+<th>offset</th>
+<th>gain, isotropic</th>
+<th>gain, rest</th>
+<th>residual</th>
+<th>strain</th>
+<th>vorticity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>shift 1 mm</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>rotation 0.5 degree</td>
+<td>0</td>
+<td>0</td>
+<td>1.23 % (= sqrt 2 times the angle)</td>
+<td>0</td>
+<td>1.0 %</td>
+<td>0.8 %</td>
+</tr>
+<tr>
+<td>scale +1 %</td>
+<td>0</td>
+<td><strong>+1.00 %</strong></td>
+<td>0</td>
+<td>0</td>
+<td><strong>0</strong></td>
+<td>0</td>
+</tr>
+<tr>
+<td>stretch x +1 %</td>
+<td>0</td>
+<td>+0.33 %</td>
+<td>0.82 %</td>
+<td>0</td>
+<td>0.7 %</td>
+<td>0.7 %</td>
+</tr>
+<tr>
+<td>shear xy 1 %</td>
+<td>0</td>
+<td>0</td>
+<td>1.00 %</td>
+<td>0</td>
+<td>0.7 %</td>
+<td>0.7 %</td>
+</tr>
+<tr>
+<td>non-linear, 0.3 mm over one box</td>
+<td>0.05 %</td>
+<td>+0.38 %</td>
+<td><strong>4.6 %</strong></td>
+<td>0.85 %</td>
+<td><strong>4.5 %</strong></td>
+<td><strong>3.0 %</strong></td>
+</tr>
+</tbody>
+</table>
+<p>A shift of the volume never reaches the velocity. A scale error scales every velocity by the same
+fraction but leaves strain and vorticity untouched (positions and velocities scale together).
+Everything that deforms the volume reaches the velocity and its gradients, and a non-linear
+deformation of 0.3 mm (300 um over one wave across the box) already gives 4.5 % strain error.</p>
+<p><strong>Wrong cameras (velocity measured without noise):</strong></p>
+<table>
+<thead>
+<tr>
+<th>error</th>
+<th>3D error um (non-linear part)</th>
+<th>disparity</th>
+<th>gain iso / rest</th>
+<th>strain</th>
+<th>vorticity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>camera drift 0.5 px</td>
+<td>134 (4)</td>
+<td>0.5 px</td>
+<td>+0.03 / 0.04 %</td>
+<td>0.1 %</td>
+<td>0.0 %</td>
+</tr>
+<tr>
+<td>camera drift 1 px</td>
+<td>269 (9)</td>
+<td>1 px</td>
+<td>+0.06 / 0.08 %</td>
+<td>0.1 %</td>
+<td>0.1 %</td>
+</tr>
+<tr>
+<td>wedged window 0.5 px</td>
+<td>175 (53)</td>
+<td>0.5 px</td>
+<td>+0.18 / 0.40 %</td>
+<td>0.5 %</td>
+<td>0.4 %</td>
+</tr>
+<tr>
+<td>smooth distortion 0.3 px</td>
+<td>206 (132)</td>
+<td>0.3 px</td>
+<td>-0.03 / 0.60 %</td>
+<td>1.6 %</td>
+<td>0.8 %</td>
+</tr>
+<tr>
+<td>smooth distortion 0.5 px</td>
+<td>343 (219)</td>
+<td>0.5 px</td>
+<td>-0.05 / 1.00 %</td>
+<td>2.7 %</td>
+<td>1.3 %</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>The size of the 3D error is not what matters; its non-linear part is.</strong> A camera drift of 1 px
+   moves the volume by 270 um, almost all of it a shift, and changes velocities by 0.1 %. A smooth
+   distortion of 0.3 px moves it by 206 um, 132 of them non-linear, and gives 1.6 % strain error.
+   So "small disparity, large 3D error" is harmless for velocity when the error is a shift, and
+   harmful when it is a deformation.</li>
+<li><strong>The free joint fit (today's selfcal) is the harmful one</strong>: for the smooth distortion it ends with
+   a 10 mm 3D error and a 1.4 % scale error, so every velocity is 1.9 % low (isotropic gain -1.94 %,
+   rest 2.1 %, strain 2.7 %); for a wedged window the gain goes from 0.4 % to 0.9 %.</li>
+<li><strong>Fixed points keeps the scale</strong> (gain isotropic -0.13 %) <strong>but does not help the gradients</strong>, and
+   for a smooth distortion makes them worse: with the lens terms the disparity falls from 0.30 to
+   0.14 px and the non-linear part of the 3D error rises from 132 to 173 um, strain 1.6 to 2.3 %
+   (0.5 px: 2.7 to 3.6 %). With the exterior parameters only, or with the principal point, the
+   disparity falls less (0.21, 0.18 px) and the strain error stays at 1.7 % and 1.6 %. For a wedge or a
+   camera drift the lens terms do no harm (strain 0.4-0.5 % and 0.1 %).</li>
+<li><strong>Noise sets the scale of all of this</strong>: the position noise of the true cameras (48 um per axis, 0.15
+   px) gives a random velocity error of 7.8 % of the largest velocity at 0.5 mm per frame, and 16 % on
+   the local strain. The systematic effects above (0.1 to 4.5 %) are an order smaller for the velocity,
+   and comparable only for gradients averaged over many particles. At a larger step the noise falls
+   in proportion (1/step) and the systematic part does not.</li>
+</ol>
+<p>What it means for the plan: (a) the frame (shift, rotation) does not need an independent check for the
+velocity, the scale and the non-linear part do; (b) a correction must be reported with the change of
+the non-linear part of the 3D points, not only the disparity and the matches: for the real
+recordings the lens terms move the points by 41-74 um, almost all non-linear; by the line above this is
+about 1 % strain error for a wave across the box, below the noise, but not negligible for gradient
+statistics; (c) <code>vsc.select</code> chooses by matches only and would take the lens terms for a smooth
+distortion even though the exterior parameters give the better gradients: a second criterion is
+needed (see below).</p>
+<h3 id="correction-anchored-to-the-calibration-target-and-an-independent-3d-check-wp2-2026-12-06">Correction anchored to the calibration target, and an independent 3D check (wp2, 2026-12-06)<a class="headerlink" href="#correction-anchored-to-the-calibration-target-and-an-independent-3d-check-wp2-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>The wp2 folder holds its calibration block (<code>cal/atrium_calblock_new.txt</code>, 135 points, 80 x 70 x 60 mm,
+z -70 to -10) and its calibration images. The block's dots were detected in the images and paired with
+their known points by the sortgrid association (radius 10 px, the current <code>.ori</code>): 46-64 pairs per
+camera, 92 distinct points, 46 of them seen by three or more cameras (the pairing used the current
+calibration, so it is biased towards it, which understates what the target fits gain).</p>
+<p><strong>Coverage, the user's concern, measured:</strong> the tracers lie at z -18 to +18 mm, the block at z -70 to
+-10. Only 10 % of the tracers are inside the block's bounding box; the median tracer is 32 mm from the
+nearest known point (90th percentile 43 mm). The calibration extrapolates over most of the volume.</p>
+<p><code>vsc.correct.correct_with_fixed_points(..., anchors=..., anchor_share=...)</code> fits the target points
+(known xyz, detected pixels, never triangulated) together with the particles; <code>fit_to_anchors</code> fits the
+target alone. The target points are left out of each fit by <em>point</em> (5 folds, across all cameras), so
+their reprojection and their triangulated 3D position (known xyz) are an <strong>independent check</strong>; the
+tracer columns are four frames not used for the fit (consistent matches, 1 px tolerance).</p>
+<table>
+<thead>
+<tr>
+<th>cameras</th>
+<th>target 2D residual, held out (median / rms px)</th>
+<th>target 3D error, held out (rms / median um, 46 points)</th>
+<th>tracer matches 0.5 px</th>
+<th>1 px</th>
+<th>tracer 3D change um</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>current calibration</td>
+<td>1.10 / 1.23</td>
+<td>356 / 269</td>
+<td>baseline (1264)</td>
+<td>baseline (2838)</td>
+<td>0</td>
+</tr>
+<tr>
+<td>tracers only, principal point</td>
+<td>1.06 / 1.28</td>
+<td>367 / 296</td>
+<td>+32 %</td>
+<td>+4 %</td>
+<td>37</td>
+</tr>
+<tr>
+<td>tracers only, + lens</td>
+<td>1.04 / 1.24</td>
+<td>356 / 284</td>
+<td><strong>+61 %</strong></td>
+<td>+10 %</td>
+<td>72</td>
+</tr>
+<tr>
+<td>target only, principal point</td>
+<td>0.47 / 0.60</td>
+<td>280 / 188</td>
+<td>-98 %</td>
+<td>-79 %</td>
+<td>198</td>
+</tr>
+<tr>
+<td>target only, + lens</td>
+<td>0.39 / 0.52</td>
+<td>202 / 157</td>
+<td><strong>-97 %</strong></td>
+<td>-77 %</td>
+<td>132</td>
+</tr>
+<tr>
+<td>tracers + target (50 % weight), + lens</td>
+<td>0.58 / 0.73</td>
+<td>280 / 169</td>
+<td>+53 %</td>
+<td>+9 %</td>
+<td>67</td>
+</tr>
+<tr>
+<td>tracers + target (20 % weight), + lens</td>
+<td>0.66 / 0.78</td>
+<td>290 / 189</td>
+<td>+59 %</td>
+<td>+9 %</td>
+<td>69</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>The tracer-only correction does not move the volume away from the target</strong>: the known points are
+   as well placed after it as before (3D error 356 um rms either way, residual 1.04 against 1.10 px),
+   while the tracer matches rise 61 % at a 0.5 px band. This is the independent check the literature
+   does not make: the correction's 72 um change of the tracer points is not a drift away from the
+   physical frame, at least where the target is.</li>
+<li><strong>The target alone cannot calibrate the measurement volume</strong>: fitted to the target it agrees with
+   the held-out target points much better (3D error 202 um, residual 0.39 px) and loses 97 % of the
+   tracer matches at the 0.5 px band, because the target does not reach the tracers. The finite target
+   is the reason VSC is needed.</li>
+<li><strong>Together, they cost almost nothing against each other</strong>: with the target at 20 % of the weight the
+   tracer gain is +59 % / +9 % (against +61 % / +10 %) and the held-out target residual falls from
+   1.04 to 0.66 px, its median 3D error from 284 to 189 um. A 50 % weight moves that further
+   (169 um) at +53 %. Whether the volume <em>between</em> the target and the tracers is better placed cannot
+   be tested with this target; a target (or a plane) inside the tracer volume could.</li>
+<li>The current wp2 <code>.ori</code> files (dated 2025-11-21; the <code>.bak</code> files are from 2010 and unrelated) place
+   the block's points at a median 1.1 px from where they are seen: they are not the plate calibration
+   but a later one, which the target now disagrees with by about three times the tracer scatter
+   (0.34 px).</li>
+</ol>
+<p><strong>lv_multi wp5 (12 training frames, 4 test frames; 76-93 target pairs per camera, 104 distinct points,
+77 triangulated from three or more cameras)</strong> behaves differently where the rig does:</p>
+<table>
+<thead>
+<tr>
+<th>cameras</th>
+<th>target 2D residual (median / rms px)</th>
+<th>target 3D error (rms / median um)</th>
+<th>tracer matches 0.5 px</th>
+<th>1 px</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>current calibration</td>
+<td>0.50 / 0.66</td>
+<td>234 / 161</td>
+<td>baseline (934)</td>
+<td>baseline (2494)</td>
+</tr>
+<tr>
+<td>tracers only, principal point</td>
+<td>0.58 / 0.76</td>
+<td>221 / 170</td>
+<td>+51 %</td>
+<td>+8 %</td>
+</tr>
+<tr>
+<td>tracers only, + lens</td>
+<td>0.46 / 0.65</td>
+<td>208 / 159</td>
+<td>+50 %</td>
+<td>-6 %</td>
+</tr>
+<tr>
+<td>target only, principal point</td>
+<td>0.49 / 0.67</td>
+<td>251 / 155</td>
+<td>-14 %</td>
+<td>-4 %</td>
+</tr>
+<tr>
+<td>target only, + lens</td>
+<td>0.38 / 0.54</td>
+<td>157 / 126</td>
+<td>+11 %</td>
+<td>-1 %</td>
+</tr>
+<tr>
+<td>tracers + target (20 %), principal point</td>
+<td>0.52 / 0.72</td>
+<td>227 / 165</td>
+<td>+43 %</td>
+<td>+7 %</td>
+</tr>
+<tr>
+<td>tracers + target (20 %), + lens</td>
+<td>0.41 / 0.57</td>
+<td>184 / 140</td>
+<td>+47 %</td>
+<td>-6 %</td>
+</tr>
+</tbody>
+</table>
+<p>Its current calibration already agrees with the target (0.50 px, 234 um), the target alone does not
+destroy the tracer matches (the target is nearer the tracers than in wp2), the tracer-only correction
+again leaves the held-out target points where they were (221 against 234 um), and again the lens terms
+lose matches at 1 px where the principal point gains (the model choice of <code>vsc.select</code>, confirmed by
+the target). A joint fit costs it little (+43 % against +51 %, 227 um).</p>
+<p>Also found: <code>autocalibration._cam_view</code> split the calibration image into four views whenever
+<code>ptv.splitter</code> was true, although wp2 has single-view calibration images; detecting the targets of wp2
+failed with a reshape error unless <code>splitter</code> was set to false in a copy of the YAML. Fixed on the
+branch <code>fix/cam-view-single-view-cal</code> (off main): an image that already has the camera's size is used
+as it is, only a larger multiplexed frame is split (the rule <code>selfcal</code> already used).</p>
+<h3 id="a-curved-window-in-the-truth-benchmark-2026-12-06">A curved window in the truth benchmark (2026-12-06)<a class="headerlink" href="#a-curved-window-in-the-truth-benchmark-2026-12-06" title="Permanent link">&para;</a></h3>
+<p>Idea from Ling et al. 2026 (a cylindrical window is anisotropic and a free lens polynomial is
+radial). <code>vsc.benchmark.CurvedRig</code> / error kind <code>"cylinder"</code>: the truth rig's window is a cylinder
+(axis along world z, or y where the window is perpendicular to z, which it is in wp2 and the cavity
+rig) of the given curvature, tangent to each camera's flat window at the point nearest the middle of
+the volume; the calibration is the flat model. The forward projection is a Gauss-Newton solve of the
+ray through the two cylinders (Snell at each normal). wp2 rig, 1500 particles moving through the known
+flow, velocity measured without noise; every camera model is fitted by fixed points to blobs of the
+curved truth:</p>
+<table>
+<thead>
+<tr>
+<th>window radius</th>
+<th>disparity before / after the best correction</th>
+<th>3D error um (non-linear part), before / after</th>
+<th>scale</th>
+<th>velocity gain iso / rest</th>
+<th>strain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1846 mm</td>
+<td>0.30 px / <strong>0.033</strong> (lens terms)</td>
+<td>422 (157) / 423 (161)</td>
+<td>-0.54 %</td>
+<td>+0.69 % / 1.0 % -&gt; +0.65 / 0.98 %</td>
+<td>0.9 -&gt; 1.0 %</td>
+</tr>
+<tr>
+<td>1105 mm</td>
+<td>0.50 px / <strong>0.146</strong></td>
+<td>704 (261) / 710 (267)</td>
+<td>-0.90 %</td>
+<td>+1.16 / 1.7 % -&gt; +1.13 / 1.7 %</td>
+<td>1.5 -&gt; 1.7 %</td>
+</tr>
+<tr>
+<td>549 mm</td>
+<td>1.00 px / 0.91-0.94</td>
+<td>1414 (520) / 1402-1496</td>
+<td>-1.8 %</td>
+<td>+2.3 / 3.4 % -&gt; +2.3 / 3.4 %</td>
+<td>2.9 -&gt; 3.1 %</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>This is "small disparity, large 3D error" with a physical cause.</strong> For a window bowed by a radius
+   of 1.8 m (0.3 px of disparity), the lens terms bring the disparity to 0.033 px, far below the
+   centroid noise, and the 3D error stays at 423 um, a scale error of 0.5 %, velocities 0.65 % too large
+   and strain 1.0 % off. Nothing in the disparity, the matches or the held-out residuals shows it. The
+   three models (exterior, + principal point, + lens) give the same 3D error and the same velocity error.</li>
+<li>A stronger curvature (R about 550 mm) is not absorbed at all (disparity 1.0 to 0.9 px), and
+   <code>vsc.select</code> then picks the exterior parameters only, the others being no better.</li>
+<li>The error is a scale error plus an anisotropic part (the rest-gain is larger than the isotropic gain)
+   and a non-linear part: exactly the parts the velocity study found harmful (scale and non-linear).
+   It is also what the target-anchored fit would see only where the target is.</li>
+<li>So a curved or bowed window cannot be diagnosed from the tracers; it needs an independent length
+   (step 7: a scale bar or the held-out target points, which in wp2 lie away from the tracers) or its
+   physical model. The radii are small curvatures (0.5-2 m); a round vessel (R of 50-200 mm) would
+   be seen at once as several pixels of disparity.</li>
+</ol>
+<h2 id="the-standard-correction-one-command-2026-12-07">The standard correction: one command (2026-12-07)<a class="headerlink" href="#the-standard-correction-one-command-2026-12-07" title="Permanent link">&para;</a></h2>
+<p><code>uv run python -m openptv2.vsc.run &lt;parameters.yaml&gt; --out &lt;folder&gt; [--frames 40] [--test 4] [--folds 4]</code>
+(<code>vsc/run.py</code>, <code>vsc/anchors.py</code>, <code>vsc/select.py</code>). The fluid index is not fitted (decision: n3 stays a
+measured input). Steps: (1) the calibration block's dots are found in the calibration images and paired
+with their known positions (<code>selfcal.known_body_from_calibration</code>): the <strong>anchors</strong>; (2) <code>choose_model</code>
+cross-validates over frames <em>and</em> block points: the cameras are fitted with the particles of three
+quarters of the frames and three quarters of the block (points held fixed, the block carrying 20 % of each
+camera's weight), scored on the left-out frames (consistent matches at 0.5 / 1 / 2 px) and the left-out
+block points (their 3D error against the known positions); a model is refused if it would change the
+velocities by more than 0.5 % or leave the left-out block more than 5 % worse than the starting cameras;
+(3) the chosen model is fitted to everything and checked on <code>--test</code> frames no fit used; (4) corrected
+<code>camN.tif.ori</code> / <code>.addpar</code> and <code>vsc_report.md</code> go to <code>--out</code>, never over the experiment's files; with no
+block found it says the correction is anchored to nothing; with no model allowed it writes nothing.</p>
+<p>Real recordings (read only, 23 s for wp2):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>wp2</th>
+<th>lv_multi wp5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>anchor points</td>
+<td>70</td>
+<td>95</td>
+</tr>
+<tr>
+<td>model chosen</td>
+<td>exterior + principal point</td>
+<td>exterior + principal point</td>
+</tr>
+<tr>
+<td>refused</td>
+<td>exterior (velocity change 0.61 %), + lens (0.60 %)</td>
+<td>+ lens (velocity change 0.70 %, matches -6 % / -10 %)</td>
+</tr>
+<tr>
+<td>held-out block 3D error, start -&gt; chosen</td>
+<td>350 -&gt; 313 um (-11 %)</td>
+<td>229 -&gt; 224 um (-2 %)</td>
+</tr>
+<tr>
+<td>unseen frames, consistent matches at 0.5 / 1 / 2 px</td>
+<td>+28 % / +3 % / +1 %</td>
+<td>+43 % / +7 % / +3 %</td>
+</tr>
+<tr>
+<td>tracer points move</td>
+<td>45 um (scale +0.00007)</td>
+<td>35 um (scale -0.00034)</td>
+</tr>
+<tr>
+<td>velocities change (scale / rest / varying)</td>
+<td>+0.01 / 0.38 / 0.17 %</td>
+<td>+0.08 / 0.27 / 0.25 %</td>
+</tr>
+</tbody>
+</table>
+<p>With the block anchored and the lens terms refused, wp2 trades the unanchored study's +59 % at 0.5 px
+(lens terms) for +28 % (principal point); the lens terms would take the held-out block a little further
+(-13 %) but change the velocities by 0.6 %. <code>--max-velocity-change 0.01</code> takes them back.</p>
+<h3 id="ghosts-bootstrapping-and-consensus-voting-how-well-is-the-correction-determined-2026-12-08">Ghosts, bootstrapping and consensus voting; how well is the correction determined (2026-12-08)<a class="headerlink" href="#ghosts-bootstrapping-and-consensus-voting-how-well-is-the-correction-determined-2026-12-08" title="Permanent link">&para;</a></h3>
+<p>The user's idea: tracers are always questionable because of ghosts; bootstrap the VSC and let the fits vote
+on which tracer points are real, to trust the calibration more. Tested on the truth benchmark (wp2 rig,
+1500 particles, 12 frames, every wrong quadruplet known; <code>vsc.correct</code> with the principal-point model):</p>
+<table>
+<thead>
+<tr>
+<th>case (matching band)</th>
+<th>ghosts in the matches</th>
+<th>AUC ghost vs real: start / one corrected fit / bootstrap out-of-bag residual / vote</th>
+<th>ghosts left keeping 95 % of the real ones: start -&gt; corrected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>warp 0.3 px (1 px)</td>
+<td>3.1 %</td>
+<td>0.52 / (0.70) / 0.70 / 0.51</td>
+<td>2.9 -&gt; 2.5 %</td>
+</tr>
+<tr>
+<td>warp 0.3 px (3 px)</td>
+<td>7.2 %</td>
+<td>0.81 / 0.88 / 0.88 / 0.78</td>
+<td>2.9 -&gt; 2.4 %</td>
+</tr>
+<tr>
+<td>camera drift 0.5 px (2 px)</td>
+<td>9.4 %</td>
+<td>0.51 / 0.945 / 0.945 / 0.68</td>
+<td>7.4 -&gt; 1.7 %</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>Ghosts do not damage the correction.</strong> Fitted to all matches (3-9 % ghosts) or to the real matches only
+   the cameras came out the same: 3D error 199 / 200, 198 / 199, 133 / 134 um (disparity 0.176 / 0.175,
+   0.174 / 0.173, 0.015 / 0.005). The robust loss and the inlier test absorb them. The correction is not what
+   ghosts threaten.</li>
+<li><strong>A corrected camera set separates ghosts from real matches far better than the starting set</strong> when the
+   start is wrong (AUC 0.51 -&gt; 0.945, ghosts 7.4 -&gt; 1.7 % at the same recall): a ghost's reprojection
+   residual is uniform up to the band, a real match's is noise, and the start's error hides the difference.
+   This is the band study again: a consistent calibration lets the band, and so the ghosts, shrink.</li>
+<li><strong>Bootstrapping and voting add nothing to that</strong>: one corrected fit and the bootstrap out-of-bag median give
+   the same AUC to three digits, and the consensus vote is worse (0.68-0.78). Not built into the matching.</li>
+<li>What a bootstrap is good for is <strong>trust in the correction</strong>: <code>vsc.trust.bootstrap_correction</code> refits the
+   chosen model to random halves of the frames (and of the block points) and reports the correction's size
+   against its standard error (for half-samples the scatter equals the standard error of the fit to all the
+   frames), and the same for the velocity change it induces. <code>vsc.run --bootstrap 12</code> prints it. Real
+   recordings: wp2 43 um, standard error 10 um, 4.4 standard errors, velocity change rest-of-gradient
+   +0.36 +- 0.02 %, varying +0.17 +- 0.01 %; lv_multi 36 um, 12 um, 3.1 standard errors. Benchmark: a bowed
+   image 13 standard errors; nothing to correct 0.7; a camera drift about 1 (a drift is nearly a pure shift
+   in 3D, which the fixed-points correction leaves alone). Fewer than 8 check blobs: "not computed".</li>
+</ol>
+<p>The block's weight in the fits is now an option, <code>--anchor-share</code> (default 0.2): on wp2 with the chosen
+model 5 % of the weight gave +32 % matches on unseen frames and a held-out block 10 % better, 50 % gave +23 %
+and 9 %: it hardly matters there.</p>
+<p><strong>Refitting on the points of long tracks (2026-12-08, real data, read only).</strong> Idea (the DLR approach of Schanz
+et al.): points on tracks of many frames are almost never ghosts, so correct, re-match, track, keep the tracked
+points, refit, and see whether trajectories get longer. Protocol: the standard correction (principal-point model,
+block anchors at 20 %) is fitted on 40 spread frames; with it a 60-frame refit window is matched and tracked; the
+cameras are fitted again from the original ones either on the points of tracks of 10 frames or more (89 % of
+the matches are) or on all matches of that window (same number of frames, same model); each set of cameras
+then matches and tracks a separate 60-frame test window no fit used (two-phase tracker, the YAML's
+settings):</p>
+<table>
+<thead>
+<tr>
+<th>cameras fitted on</th>
+<th>wp2: points/frame, long tracks (&gt;= 20 frames), mean length</th>
+<th>wp1: points/frame, long tracks, mean length</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>starting cameras</td>
+<td>1114, 1068, 23.1</td>
+<td>1137, 1060, 21.5</td>
+</tr>
+<tr>
+<td>standard correction (40 spread frames)</td>
+<td>1123, 1094, 23.9</td>
+<td>1146, 1064, 22.1</td>
+</tr>
+<tr>
+<td>all matches of the refit window</td>
+<td>1126, 1099, 24.2</td>
+<td>1150, 1078, 22.2</td>
+</tr>
+<tr>
+<td>points on tracks &gt;= 10 frames of the refit window</td>
+<td>1127, 1095, 24.2</td>
+<td>1149, 1074, 22.2</td>
+</tr>
+<tr>
+<td>spread frames + tracked points</td>
+<td>1126, 1096, 24.0</td>
+<td>1149, 1070, 22.2</td>
+</tr>
+<tr>
+<td>lens terms, spread frames (refused by the velocity criterion)</td>
+<td>1164, 1142, 24.8</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>Restricting the fit to tracked points does nothing</strong>: 1095 against 1099 (all matches) and 1094 (standard)
+   long tracks on wp2, 1074 against 1078 and 1064 on wp1. Ghosts were never the limit of the correction
+   (see above) and 89 % of the matches are on tracks anyway. Not built.</li>
+<li><strong>The cost of the velocity criterion is visible in tracks</strong>: the principal-point model gains +2.4 % long tracks
+   on wp2 (+0.4 to +1.7 % on wp1); the lens terms, which the criterion refuses (they change the velocities by
+   0.61 % in the part that varies in space, against 0.16 % for the principal point), gain +6.9 % long tracks and
+   +4.5 % points per frame. Whether those extra tracks are right or an artefact of bending the images cannot be
+   told from tracks; the benchmark shows lens terms raising the strain error for smooth distortions. The
+   tolerance (<code>--max-velocity-change</code>, default 0.5 %) is the policy that decides.</li>
+</ol>
+<p><strong>Decision (the user, 2026-12-08): the velocity-change tolerance is 1 %</strong> (<code>select.MAX_VELOCITY_CHANGE</code>,
+<code>--max-velocity-change</code>, was 0.5 %): without a ground truth a tighter guard refuses models for a risk that
+cannot be confirmed, and 1 % is below the per-particle noise (8 % of the largest velocity at 0.5 mm per
+frame). The block veto (5 %) and the match score stay. Result of <code>vsc.run</code> with the new default:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>wp2</th>
+<th>lv_multi wp5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>model chosen</td>
+<td>exterior + interior + lens</td>
+<td>exterior + principal point (the lens terms lose 6-10 % of the matches at wider bands)</td>
+</tr>
+<tr>
+<td>unseen frames, consistent matches 0.5 / 1 / 2 px</td>
+<td>+58 % / +10 % / +2 %</td>
+<td>+43 % / +7 % / +3 %</td>
+</tr>
+<tr>
+<td>held-out block 3D error</td>
+<td>350 -&gt; 304 um (-13 %)</td>
+<td>229 -&gt; 224 um (-2 %)</td>
+</tr>
+<tr>
+<td>tracer points move</td>
+<td>67 um, 7.1 standard errors</td>
+<td>35 um, 3.1 standard errors</td>
+</tr>
+<tr>
+<td>velocities change (scale / rest / varying)</td>
+<td>+0.01 / 0.35 / 0.60 %</td>
+<td>+0.08 / 0.27 / 0.25 %</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-02-03-mm-floor-at-the-calibration-block-is-detection-noise-not-calibration-error-2026-12-08">The 0.2-0.3 mm floor at the calibration block is detection noise, not calibration error (2026-12-08)<a class="headerlink" href="#the-02-03-mm-floor-at-the-calibration-block-is-detection-noise-not-calibration-error-2026-12-08" title="Permanent link">&para;</a></h3>
+<p>The held-out block points stay 0.2-0.3 mm from their known positions after the correction. Three candidate
+causes were separated on the real blocks (each camera fitted to all its block points with exterior, interior
+and lens terms; <code>scratch/vsc_scripts/floor.py</code>, 92 / 104 points, 46 / 77 seen by three cameras or more):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>wp2</th>
+<th>lv_multi wp5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>residual of the dots about a smooth camera model (median / rms)</td>
+<td>0.37 / 0.47 px</td>
+<td>0.35 / 0.51 px (the tracers agree to 0.34 px)</td>
+</tr>
+<tr>
+<td>one pixel in object space</td>
+<td>184 um</td>
+<td>173 um</td>
+</tr>
+<tr>
+<td>3D error that pure detection noise of that size predicts (rms)</td>
+<td>240 um</td>
+<td>212 um</td>
+</tr>
+<tr>
+<td>measured offsets of the points seen by &gt;= 3 cameras (rms; x / y / z)</td>
+<td>173 um (53 / 50 / 157)</td>
+<td>148 um (52 / 49 / 129)</td>
+</tr>
+<tr>
+<td>share of the residual explained by one 3D offset per point (chance for noise alone)</td>
+<td>72 % (47 %)</td>
+<td>72 % (42 %)</td>
+</tr>
+<tr>
+<td>neighbour correlation of those offsets (random pairs)</td>
+<td>+0.20 (+0.02)</td>
+<td>+0.47 (+0.06)</td>
+</tr>
+<tr>
+<td>plane means explain the z offset (chance)</td>
+<td>15 % (7 %)</td>
+<td>11 % (4 %)</td>
+</tr>
+<tr>
+<td>z offset against z</td>
+<td>+2.1 um/mm (+0.21 %), 1.5 standard errors</td>
+<td>+2.3 um/mm (+0.23 %)</td>
+</tr>
+<tr>
+<td>residual against dot size / distance from the image centre</td>
+<td>no trend</td>
+<td>no trend</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>The floor is the detection noise of the dots, amplified by the triangulation geometry</strong>: 0.35 px per
+   camera (the same as the tracers, so it is the centroid detector, not the block) is about 65 um laterally
+   and, with the cameras on one side at small angles, 130-157 um in depth. The measured offsets are 70-72 %
+   of what that noise predicts (the fit absorbs some).</li>
+<li><strong>No excess to explain</strong>: the plane means explain 11-15 % of the z offsets (chance 4-7 %), the offsets
+   are not smooth in space (neighbour correlation 0.2-0.5, a smooth model error would give 1), the residual
+   does not depend on dot size or position. There is no evidence of errors in the block's coordinates or of
+   plane-level depth errors; the depth-scale slope of +0.2 % is within two standard errors.</li>
+<li><em>(Corrected 2026-12-08, after the centroid test below: points 1 and 2 overstated "noise".)</em> The floor
+   is <strong>about half independent noise and half structure</strong>, and the structure is not the centroid detector.</li>
+</ol>
+<p><strong>Centroid alternatives (real calibration images, <code>scratch/vsc_scripts/centroids.py</code>).</strong> Dots of 50-150 px
+area, measured on the raw and on the high-pass-filtered image, scatter about a smooth camera model (in-sample
+median / rms; held-out 5-fold median in brackets):</p>
+<table>
+<thead>
+<tr>
+<th>centroid</th>
+<th>wp2</th>
+<th>lv_multi</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the repo detector (on the high-pass image)</td>
+<td>0.370 / 0.467 (0.419)</td>
+<td>0.350 / 0.494 (0.389)</td>
+</tr>
+<tr>
+<td>weighted grey-level centroid, raw / high-pass</td>
+<td>0.431 / 0.578, 0.431 / 0.594</td>
+<td>0.411 / 0.590, 0.399 / 0.567</td>
+</tr>
+<tr>
+<td>Gaussian fit, raw</td>
+<td>0.358 / 0.475 (0.405)</td>
+<td>0.359 / 10.5 (one dot failed)</td>
+</tr>
+<tr>
+<td>contour ellipse centre, raw / high-pass</td>
+<td>0.344 / 0.447 (0.407), 0.354 / 0.450 (0.399)</td>
+<td><strong>0.313 / 0.474 (0.350)</strong>, 0.325 / 0.485 (0.363)</td>
+</tr>
+</tbody>
+</table>
+<p>The repo detector is as good as the Gaussian fit and better than a weighted centroid; the best alternative
+(the ellipse centre) improves the held-out median by under 10 %. <strong>A better centroid does not lower the
+floor.</strong></p>
+<p><strong>The residuals are not independent</strong>: the residual vector of a dot and that of its nearest neighbour in the
+same plane correlate at +0.58 / +0.46 (wp2 / lv_multi), a random dot of the plane at +0.22 / +0.13; the
+per-plane mean residual explains 29 % / 20 % of the scatter (chance 7 % / 5 %). In 3D, the cameras agree on
+per-plane mean offsets of 40-130 um (x, y, z up to 70, 36, 126 um; they explain 20 % of the variance,
+chance 5-9 %) and a linear function of position within each plane explains 47 % / 28 % of the offsets
+(chance 26 % / 16 %). So perhaps half of the 0.35 px is shared between neighbouring dots and planes, and
+the other half independent noise (about 0.25 px). The shared part is a few tens to about a hundred
+micrometres in object space and the cameras agree on it, which fits either (a) the block's real dot and plane
+positions differing from the file by that much, or (b) a refraction effect common to the cameras that depends on
+depth (the non-transversal distortion of Treibitz et al.); the data cannot tell them apart.</p>
+<p><strong>What the user knows about the block (2026-12-08):</strong> the dot positions within a plane are good; finding the
+centroid under improper lighting is difficult, and some dots are imaged off their nominal position because of the
+light angles and other imperfections; the block is solid and CNC-machined, so the plane depths are better known,
+but could easily be wrong by about 100 um. This fits the structure found above: a dot lit from one side
+shifts its apparent centre in a way that is smooth over neighbouring dots and, with the cameras on one side
+sharing the lighting, looks like the same 3D shift in every camera (the cameras agreeing on a per-point offset,
+72 % against 42-47 % for noise); and plane depths uncertain by about 0.1 mm are the size of the per-plane z
+offsets measured (12-126 um). So the block's apparent accuracy is about 0.1-0.15 mm, and the held-out block error
+cannot resolve changes below that; the corrections themselves (35-67 um, 3-7 standard errors) are determined
+by the tracers, not the block. Consequences: (1) the block is a good <em>frame</em> anchor (scale, depth to about 0.1 mm)
+and a poor <em>fine</em> reference; (2) the way to a better anchor is the lighting of the block images (diffuse, ring
+or coaxial light, or the same dot imaged under several light directions and averaged), an experiment-side
+change; (3) the block lies 30-80 mm from the tracers, so what it anchors is extrapolated into the volume: a
+known length (a dumbbell) moving through the flow volume would be a check where the tracers are.</p>
+<h3 id="a-dumbbell-as-an-independent-length-check-in-the-volume-synthetic-model-and-test-case-2026-12-08">A dumbbell as an independent length check in the volume: synthetic model and test case (2026-12-08)<a class="headerlink" href="#a-dumbbell-as-an-independent-length-check-in-the-volume-synthetic-model-and-test-case-2026-12-08" title="Permanent link">&para;</a></h3>
+<p><code>vsc.dumbbell</code> (<code>make_poses</code>, <code>analyse</code>, <code>sensitivity</code>; <code>uv run python -m openptv2.vsc.dumbbell</code>): two points a
+known distance L apart, moved through the measured volume in random positions and orientations, observed by
+the truth rig with the setup's centroid noise (0.15 px) and detection probability, triangulated with the cameras
+under test. The relative length error against the pose's orientation is a straight line in u_z^2 (u_z: the
+component along the viewing axis): intercept = the scale across the viewing axis, intercept + slope = the scale
+along it. Same data format as <code>selfcal.Dumbbell</code>, so a real recording read with <code>selfcal.dumbbell_from_store</code>
+goes through <code>analyse</code> unchanged. wp2 rig, 20 mm dumbbell, 300 poses, cameras of the model:</p>
+<table>
+<thead>
+<tr>
+<th>error of the cameras</th>
+<th>scale across the viewing axis</th>
+<th>along it</th>
+<th>single pose</th>
+<th>detected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none (exact)</td>
+<td>+0.02 +- 0.03 %</td>
+<td>-0.03 +- 0.05 %</td>
+<td>0.3 %</td>
+<td>no (0.6 sigma)</td>
+</tr>
+<tr>
+<td>camera drift 0.5 px</td>
+<td>+0.02 +- 0.03 %</td>
+<td>-0.03 +- 0.05 %</td>
+<td>0.3 %</td>
+<td>no (0.6 sigma)</td>
+</tr>
+<tr>
+<td>wedged window 0.5 px</td>
+<td>+0.08 +- 0.05 %</td>
+<td>+0.38 +- 0.09 %</td>
+<td>0.6 %</td>
+<td>yes (4.3 sigma)</td>
+</tr>
+<tr>
+<td>smooth distortion 0.3 px</td>
+<td>+0.10 +- 0.05 %</td>
+<td>-0.20 +- 0.08 %</td>
+<td>0.5 %</td>
+<td>borderline (2.5 sigma)</td>
+</tr>
+<tr>
+<td>bowed window 0.3 px</td>
+<td>+0.44 +- 0.04 %</td>
+<td>+1.05 +- 0.07 %</td>
+<td>0.5 %</td>
+<td>yes (16 sigma)</td>
+</tr>
+<tr>
+<td>bowed window 0.9 px</td>
+<td>+1.28 +- 0.08 %</td>
+<td>+3.26 +- 0.14 %</td>
+<td>1.1 %</td>
+<td>yes (24 sigma)</td>
+</tr>
+<tr>
+<td>fluid index +1 %</td>
+<td>+0.02 +- 0.03 %</td>
+<td>-1.07 +- 0.05 %</td>
+<td>0.5 %</td>
+<td>yes (20 sigma)</td>
+</tr>
+<tr>
+<td>fluid index +2 %</td>
+<td>+0.01 +- 0.03 %</td>
+<td>-2.09 +- 0.05 %</td>
+<td>0.7 %</td>
+<td>yes (40 sigma)</td>
+</tr>
+</tbody>
+</table>
+<ol>
+<li><strong>It sees what disparity cannot</strong> (the bowed window and the index error are 0.02-0.3 px of disparity) and
+   <strong>says nothing about what does not matter</strong> (a camera drift is a shift: no length, no velocity changes).</li>
+<li><strong>A wrong index is a pure depth stretch</strong> (about -1 % along the axis per +1 % of index in this
+   configuration where the cameras were not recalibrated; nothing across), a bowed window a scale error in
+   both directions, larger along the axis. The length error averaged over orientations of the bowed window,
+   about +0.6 %, equals the velocity gain measured for the same case (+0.69 %), so the dumbbell reproduces the
+   velocity bias directly.</li>
+<li><strong>Design</strong> (standard error of the scale along / across the viewing axis, exact cameras, 0.15 px noise):</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>dumbbell</th>
+<th>30 poses</th>
+<th>100 poses</th>
+<th>300 poses</th>
+<th>1000 poses</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5 mm</td>
+<td>0.68 / 0.48 %</td>
+<td>0.38 / 0.22 %</td>
+<td>0.20 / 0.13 %</td>
+<td>0.12 / 0.07 %</td>
+</tr>
+<tr>
+<td>10 mm</td>
+<td>0.34 / 0.24 %</td>
+<td>0.19 / 0.11 %</td>
+<td>0.10 / 0.06 %</td>
+<td>0.06 / 0.04 %</td>
+</tr>
+<tr>
+<td>20 mm</td>
+<td>0.17 / 0.12 %</td>
+<td>0.10 / 0.06 %</td>
+<td>0.05 / 0.03 %</td>
+<td>0.03 / 0.02 %</td>
+</tr>
+<tr>
+<td>40 mm</td>
+<td>0.09 / 0.06 %</td>
+<td>0.05 / 0.03 %</td>
+<td>0.03 / 0.02 %</td>
+<td>0.01 / 0.01 %</td>
+</tr>
+</tbody>
+</table>
+<p>A 20 mm dumbbell with 100 poses sees a 0.3 % depth-scale error at 3 sigma; with 1 px of centroid noise
+   (a poorly lit image) the same 100 poses give 0.76 % / 0.48 %. The dumbbell must fit in the volume (the
+   wp2 box is 72 x 76 x 40 mm) and be imaged as sharply as the tracers.
+4. Tests: <code>tests/unit/test_vsc_dumbbell.py</code> (the one-sided rig of <code>test_data/test_splitter</code>: exact cameras and a
+   drift not seen, an index error of +2 % seen as a -2 % depth stretch, a bowed window as a scale error,
+   precision improves with poses and length, and a <code>selfcal.Dumbbell</code> goes through the same analysis).</p>
+<h2 id="step-2-benchmark-with-time-dependent-motion-and-partial-coverage">Step 2. Benchmark with time-dependent motion and partial coverage<a class="headerlink" href="#step-2-benchmark-with-time-dependent-motion-and-partial-coverage" title="Permanent link">&para;</a></h2>
+<p>Extend <code>vsc.benchmark</code>: camera vibration (per-frame image shift or small rotation with a chosen
+spectrum and size), a moving window, and a calibration made from target points that cover only part of
+the volume (the rest extrapolated). <strong>Passes when</strong> step 1 recovers the imposed motion within its stated
+uncertainty.</p>
+<h2 id="step-3-per-frame-correction-of-what-moves">Step 3. Per-frame correction of what moves<a class="headerlink" href="#step-3-per-frame-correction-of-what-moves" title="Permanent link">&para;</a></h2>
+<p>For the cameras whose time-varying motion is above noise only: a per-frame image shift (and rotation
+if step 1 shows it), smoothed in time, applied to the blob positions before matching (no change to the
+calibration files). Cameras without significant motion are left alone (Wieneke 2018). <strong>Judged</strong> on
+held-out frames of the benchmark and of the real runs: ghost share, matched yield, long-track count,
+acceleration noise, 3/4-camera jump, and the 3D change.</p>
+<h2 id="step-4-a-narrower-band-fewer-ghosts">Step 4. A narrower band, fewer ghosts<a class="headerlink" href="#step-4-a-narrower-band-fewer-ghosts" title="Permanent link">&para;</a></h2>
+<p>With the corrected consistency, sweep <code>eps0</code>: ghost share and recall against band width (benchmark with
+truth; real runs with yield and track length). This is the direct path to fewer ghosts.</p>
+<h2 id="step-5-the-static-part-anchored">Step 5. The static part, anchored<a class="headerlink" href="#step-5-the-static-part-anchored" title="Permanent link">&para;</a></h2>
+<p>Static residuals that remain: correct with fixed points (<code>vsc.correct</code>) together with the target points
+(<code>selfcal.KnownBody</code>), so regions the target covered stay tied to it. Report the coverage map and the 3D
+change; refuse a correction that moves the volume beyond its uncertainty.</p>
+<h2 id="step-6-particles-only-disparity-maps-larger-errors">Step 6. Particles-only disparity maps (larger errors)<a class="headerlink" href="#step-6-particles-only-disparity-maps-larger-errors" title="Permanent link">&para;</a></h2>
+<p>Only if steps 1-5 leave errors beyond the matching band: maps from tracked particles, with 2D tracks
+that survive missed detections and the requirement that a candidate's disparity stays constant along
+its track.</p>
+<h2 id="step-7-independent-3d-check">Step 7. Independent 3D check<a class="headerlink" href="#step-7-independent-3d-check" title="Permanent link">&para;</a></h2>
+<p>Held-out target points, a dumbbell or scale bar, a traverse, or a wall seen in the images; needed before
+any correction is used for absolute numbers.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "toc.integrate", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
