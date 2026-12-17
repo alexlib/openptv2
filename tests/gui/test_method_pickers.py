@@ -1,6 +1,6 @@
 """One method picker per stage, with the chosen method's options generated from its declaration.
 
-docs/plans/2026-12-05-method-pickers-and-generated-forms.md. Drives the dialog
+docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md. Drives the dialog
 models (``Tracking_Params``, ``Main_Params``) and their OK handlers without a
 display.
 """

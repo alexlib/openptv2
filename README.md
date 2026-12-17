@@ -399,7 +399,7 @@ Both styles are fully supported across all command-line scripts. Choose based on
 ### OpenPTV³ Auto-Research Dashboard
 
 Live, zero-install demo of the differentiable PTV pipeline
-(`docs/plans/differentiable_ptv_nextgen_plan.md`): drag the Stage-1 intensity
+(`docs/plans/archive/differentiable_ptv_nextgen_plan.md`): drag the Stage-1 intensity
 threshold and watch the gradient flow through to the Lagrangian physics loss,
 live acceleration PDF, and velocity power spectrum.
 

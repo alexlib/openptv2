@@ -389,7 +389,7 @@ def targ_rec(
             f"targ_rec needs a uint8 image, got {_a.dtype}. Casting would WRAP "
             "(65520 -> 240), not scale. Convert first with "
             "openptv2.image_scaling.to_uint8, or call targ_rec_scaled. "
-            "See docs/plans/2026-08-31-16bit-image-handling.md")
+            "See docs/plans/archive/2026-08-31-16bit-image-handling.md")
     img_u8 = np.ascontiguousarray(_a, dtype=np.uint8)
     max_targets = (xmax - xmin) * (ymax - ymin)
 

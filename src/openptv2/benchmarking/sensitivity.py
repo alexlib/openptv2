@@ -2,7 +2,7 @@
 
 First-order (S1) and total-order (ST) indices with Saltelli's (2010) estimator, for any scalar objective, for example the velocity
 error of a tracker on a truth benchmark as a function of its parameters (see ``scripts/study_differentiable/sobol_two_phase.py``
-and ``docs/plans/2026-11-29-differentiable-ptv-study.md``).
+and ``docs/plans/archive/2026-11-29-differentiable-ptv-study.md``).
 
 Uses ``scipy.stats.qmc.Sobol`` for the quasi-random base sequence, so there is no new dependency (SALib). Checked against the analytic
 indices of an additive linear function (S1 == ST == the exact values).

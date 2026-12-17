@@ -217,7 +217,7 @@ def detect_plate_targets(
     # the per-image percentile stretch this function has always used, so nothing
     # changes unless a caller asks; pass `scaling` (from
     # openptv2.image_scaling.from_parameters) to make it explicit and fixed.
-    # See docs/plans/2026-08-31-16bit-image-handling.md.
+    # See docs/plans/archive/2026-08-31-16bit-image-handling.md.
     from openptv2.image_scaling import to_uint8
 
     _rule = scaling or {"mode": "stretch"}

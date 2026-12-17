@@ -2,7 +2,7 @@
 
 Date: 2026-11-20. Branch: `feat/zarr-only-remove-legacy`. Status: approved; implementation follows the stages below
 (progress log at the end).
-The measurements it rests on are in `docs/plans/2026-11-19-joint-tracker.md`, sections 10-16 (lab record: bounds,
+The measurements it rests on are in `docs/plans/archive/2026-11-19-joint-tracker.md`, sections 10-16 (lab record: bounds,
 error-budget ladder, merged-branch baselines, cue measurements, M0 gate).
 Scripts: `scripts/joint_bounds.py`, `joint_info_coverage.py`, `joint_blob_context.py`, `joint_blob_shape.py`,
 `joint_m0.py`, `synth_bench.py` (`MERGE_SCALE`). Numbers: `bench/step23_joint_bounds_2026-11.json`.
@@ -473,7 +473,7 @@ dense data, then the `holistic` plugin.
 | H5 real data | done: wp2 300 frames with the final defaults (mean length 30.4, jump 0.46 %); lv-multi wp4/wp5 |
 | speed | first pass done (116 s per 200 frames); see `2026-11-21-holistic-next-phase.md` |
 
-> Current status and the next phase: `docs/plans/2026-11-21-holistic-next-phase.md`.
+> Current status and the next phase: `docs/plans/archive/2026-11-21-holistic-next-phase.md`.
 
 ## Next steps (in order, historical)
 1. **Fix the joint cluster solve**: damped steps with a cap, a weak prior on the start positions, accept a cluster only

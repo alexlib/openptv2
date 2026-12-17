@@ -508,7 +508,7 @@ it looks ghost-like.
 - *Determinism over deletion.* Clean-and-Claim removes ghosts by *claiming* 2D
   targets rather than by deleting points, so it cannot accidentally drop real
   particles the way a hard rcm threshold can. This matches the empirical finding
-  in `docs/plans/2026-09-30-tracker-plan.md` that soft use works and hard
+  in `docs/plans/archive/2026-09-30-tracker-plan.md` that soft use works and hard
   deletion does not.
 - *Complementary, not redundant.* Idea 1 is a pipeline-level prune, Idea 2 a
   scoring pre-filter, Idea 3 a solver-level assignment fix — they operate at

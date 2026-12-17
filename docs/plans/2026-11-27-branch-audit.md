@@ -1,5 +1,7 @@
 # Branch audit, 2026-11-27
 
+> **Status 2026-12-17:** Report. The local-only research branches were archived on 2026-12-17 (`archive/...` on GitHub); the undecided branches listed here are still open; see the [open-work plan](2026-12-17-open-work.md), section 7.
+
 We had 26 local branches, 21 remote-only branches, 4 stashes and 2 worktrees, and we had lost track of them.
 Every one was read: its commits, its files, and whether `main` already has the same thing. This page records what was
 decided, so that the question "what happened to branch X?" has an answer.

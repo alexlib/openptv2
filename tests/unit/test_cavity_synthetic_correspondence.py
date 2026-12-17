@@ -4,7 +4,7 @@
 migrated from tests/batch/test_burgers_synthetic.py::test_burgers_3d_trajectory_vs_res_orig
 (3D trajectory round-trip vs committed res_orig ground truth).
 
-See docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md Phase 3.
+See docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md Phase 3.
 """
 
 from pathlib import Path

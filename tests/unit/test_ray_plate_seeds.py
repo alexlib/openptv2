@@ -1,6 +1,6 @@
 """Ray-based plate pose seeds and gate 1 scoring (plate_multiplane Step 2).
 
-Plan: docs/plans/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md.
+Plan: docs/plans/archive/2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan.md.
 On the synthetic cavity rig (glass + water, known truth), pinhole PnP
 gate 1 falsely rejects a correctly labelled view (1.10 px > 1 px gate) and
 seeds plate poses ~1-3 mm / ~1-2 deg off; the exact-ray path keeps the view

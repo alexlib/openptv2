@@ -3,7 +3,7 @@
 The only toolkit code of the plugin options: ``openptv2.plugins.params`` turns a
 declaration into :class:`~openptv2.plugins.params.FieldSpec` items, and this
 module draws them. Another GUI (marimo, ...) writes its own drawer of the same
-specs; no plugin changes. docs/plans/2026-12-05-method-pickers-and-generated-forms.md.
+specs; no plugin changes. docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md.
 """
 
 from __future__ import annotations

@@ -640,7 +640,7 @@ def py_start_proc_c(
 def detection_image(img: np.ndarray, cpar: Any, highpass_size: int, masking: Any = None) -> np.ndarray:
     """The image detection runs on: the high-pass of ``img``, or ``img`` itself when a background was subtracted
     (``masking.median_background`` or ``masking.mask_flag``; measured: a high-pass after the background only lost
-    particles, docs/plans/2026-12-11-background-creator.md)."""
+    particles, docs/plans/archive/2026-12-11-background-creator.md)."""
     if background_active(masking):
         return img
     return simple_highpass(img, cpar, highpass_size)

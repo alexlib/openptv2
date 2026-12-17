@@ -1,5 +1,7 @@
 # A virtual observer camera and a rectified overlay: seeing what the calibration thinks (plan, for discussion)
 
+> **Status 2026-12-17:** Part B built (rectified overlay, disparity viewer, #80). Open: part A, the virtual observer; see the [open-work plan](2026-12-17-open-work.md), section 3.
+
 Date: 2026-12-08. Proposed by the user; nothing is built yet.
 
 ## The problem

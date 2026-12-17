@@ -1,4 +1,4 @@
-"""Where does H2 lose against perfect association? (docs/plans/2026-11-20-holistic-ptv.md)
+"""Where does H2 lose against perfect association? (docs/plans/archive/2026-11-20-holistic-ptv.md)
 
 Maps every row of a tracker run (run store kept by ``joint_bounds.py h2``) to the nearest truth particle of its
 frame (<= 0.4 mm after removing the global bias), then:

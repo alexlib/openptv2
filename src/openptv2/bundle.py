@@ -11,7 +11,7 @@ which dot”) and calling the solver.
 
 This module owns those two chores, in the observation-triplet style
 popularised by pycalib (reimplemented here, not copied — see
-``docs/plans/2026-12-11-unified-bundle-adjustment.md``):
+``docs/plans/archive/2026-12-11-unified-bundle-adjustment.md``):
 
 - :func:`observation_sparsity` — rows are residuals in the caller's order:
   two rows (u, v) per observation, each depending on its camera's columns

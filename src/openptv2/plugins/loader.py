@@ -59,7 +59,7 @@ RETIRED_TRACKING_PLUGINS: dict[str, str] = {
     "holistic": "two_phase",
 }
 
-# The detection and correspondence stages (docs/plans/2026-12-05-split-detection-correspondence.md).
+# The detection and correspondence stages (docs/plans/archive/2026-12-05-split-detection-correspondence.md).
 # Built-ins are tried first in resolve_plugin_module, so an experiment-local file can never shadow
 # them -- deliberately. The old combined "sequence" names are translated by
 # openptv2.config.parameter_models.OLD_SEQUENCE_NAMES.

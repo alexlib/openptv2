@@ -191,7 +191,7 @@ class Tracking:
 - A class that runs several names (`default_tracking.py` runs `trackcorr` and
   `fast_3d`) declares `Params = {"trackcorr": ..., "fast_3d": ...}`.
 
-The design: [docs/plans/2026-12-05-method-pickers-and-generated-forms.md](../plans/2026-12-05-method-pickers-and-generated-forms.md).
+The design: [docs/plans/archive/2026-12-05-method-pickers-and-generated-forms.md](../plans/archive/2026-12-05-method-pickers-and-generated-forms.md).
 
 Plugins are deliberately **pure Python, not Cython** — they're I/O-and-glue
 code around the compiled `algorithms/` kernels, and users need to be able to

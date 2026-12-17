@@ -1,4 +1,4 @@
-"""Compiled kernels for the median background (docs/plans/2026-12-11-background-creator.md).
+"""Compiled kernels for the median background (docs/plans/archive/2026-12-11-background-creator.md).
 
 ``stack_rank``: per pixel, the ``rank``-th smallest grey level of a stack of 8-bit frames (rank (n-1)/2 is the median),
 found by counting the 256 grey levels instead of sorting: one pass over the stack, row by row, without the GIL.

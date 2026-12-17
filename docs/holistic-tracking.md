@@ -46,7 +46,7 @@ The old name `selected_tracking: holistic` still works: it is `two_phase` with `
 Needs a zarr run store with correspondences. Output is the usual `ptv_is` linkage; the store also gets an
 observation table (`obs/`) and per-point sigma (`psigma/`). Cost: about 0.6 s per frame per round (Python).
 
-## Measured (details: `docs/plans/2026-11-20-holistic-ptv.md`)
+## Measured (details: `docs/plans/archive/2026-11-20-holistic-ptv.md`)
 
 | | `two_phase` | with `holistic_rounds: 2` |
 |---|---|---|
@@ -63,7 +63,7 @@ camera divided by its own typical brightness): a real particle is equally bright
 the leftovers of different particles. On the truth benchmarks it halves the wrong births and lowers the velocity error by
 4 to 11 % at the price of 0.3 to 2 points of yield (more effect at higher density); on real wp2 at native density the
 effect is marginal. Off by default; 0.9 is the width to try, 0.6 cuts harder. Measurements and the whole study:
-[plan 2026-11-29](plans/2026-11-29-hidden-partners-pairs-over-time.md).
+[plan 2026-11-29](plans/archive/2026-11-29-hidden-partners-pairs-over-time.md).
 
 ## Limits
 - Dense data gains little: at x4 the yield is 0.25 against a ceiling of 0.85.

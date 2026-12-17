@@ -1,4 +1,4 @@
-"""Hidden partners from pairs over time (docs/plans/2026-11-29-hidden-partners-pairs-over-time.md).
+"""Hidden partners from pairs over time (docs/plans/archive/2026-11-29-hidden-partners-pairs-over-time.md).
 
 Do 2-view births, confirmed over 3 frames, tell true particles from false crossings?  Oracle leftover targets (the
 other occupants of a shared blob are known exactly), real blob centres and noise, every epipolar-consistent pair

@@ -4,7 +4,7 @@
 relink_trajectory_gaps bridges >=80% of injected gaps and does not
 double-claim (regression for 2026-08-27-backward-postprocess-double-claim-bug-plan.md 185).
 
-See docs/plans/2026-09-02-refactor-burgers-synthetic-tests.md Phase 2.
+See docs/plans/archive/2026-09-02-refactor-burgers-synthetic-tests.md Phase 2.
 """
 
 from pathlib import Path

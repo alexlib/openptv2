@@ -5,7 +5,7 @@ Input, one row per particle and frame (a track point):
 (-1 = not detected; rows of the same frame and camera with the same blob index share that blob),
 ``centre`` (N, C, 2) the blob centres (px, NaN where not detected) and ``sumg`` (N, C) the blob grey sums.
 
-Loop (the blob model of ``docs/plans/2026-11-20-holistic-ptv.md``, H1):
+Loop (the blob model of ``docs/plans/archive/2026-11-20-holistic-ptv.md``, H1):
 1. positions from the raw blob centres (triangulation, then Gauss-Newton on the reprojection error);
 2. per particle a leave-one-out path prediction from frames where it has >= 2 clean cameras
    (:func:`openptv2.blob_model.local_poly_predict`); a prediction counts as *trusted* only if enough such

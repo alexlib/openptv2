@@ -1,7 +1,9 @@
 # Plan: detect and correct small camera and window motion from the tracers
 
+> **Status 2026-12-17:** Steps 1, 4, 5 done (#80). Open: steps 2, 3, 6, 7; see the [open-work plan](2026-12-17-open-work.md), section 3.
+
 Status: steps 1, 4 and 5 (fixed points, held-out, model choice) done 2026-12-06 (results below), branch `feat/volume-self-calibration`. Follows the research note
-[2026-12-06-vsc-research-direction.md](2026-12-06-vsc-research-direction.md) (goal, assumptions,
+[2026-12-06-vsc-research-direction.md](archive/2026-12-06-vsc-research-direction.md) (goal, assumptions,
 what we learned). Each step is a commit; each is judged by tracking quality and the 3D change, never
 by disparity alone.
 

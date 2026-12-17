@@ -1,5 +1,5 @@
 """Which true points does a tracker output miss, and was the particle found at neighbouring frames?
-(docs/plans/2026-11-20-holistic-ptv.md, H3). uv run python scripts/joint_missing_points.py <case> <run label>"""
+(docs/plans/archive/2026-11-20-holistic-ptv.md, H3). uv run python scripts/joint_missing_points.py <case> <run label>"""
 import sys
 
 import numpy as np

@@ -3,7 +3,7 @@
 Status: implemented 2026-12-05 (local commit, lands with the plugin PR).
 Follows docs/plans/2026-12-04-plugin-design-from-trackntrace.md (step 1b, and
 the sequence half of step 2's GUI part) and
-docs/plans/2026-12-04-yaml-source-of-truth.md.
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md.
 
 ## What the user saw before
 

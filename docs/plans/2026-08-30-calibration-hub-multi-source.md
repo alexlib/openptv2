@@ -1,5 +1,7 @@
 # Calibration hub: multiple sources/algorithms -> `.ori`/`.addpar`
 
+> **Status 2026-12-17:** Doors A, B, C and the pycalib door done. Open: Door D (checkerboard), `eps=None`; see the [open-work plan](2026-12-17-open-work.md), section 3.
+
 > **Update 2026-09-01:** `PR #36` merged as `6a1e81aa` — Part 1 Doors A/B (OpenCV `K,dist,rvec,tvec` + `calibration_import.py` `angles_from_dm`/`calibration_from_opencv`, `presorted` bypass, `import_calibration.py`) and the example rig acceptance are done. Doors C/D (proPTV v19/20 polynomial grid, checkerboard `extra`), Tier1 standalone `dlt_resection`, `rig.yaml` auto-generation, `eps=None` derivation and zero-`cc` guard remain open. See `archive/2026-09-01-zarr-only-final-cutover-plan.md` for storage.
 >
 > **Update 2026-12-11:** Door C is built for the three package models — proPTV Soloff

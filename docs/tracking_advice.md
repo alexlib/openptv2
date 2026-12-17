@@ -49,7 +49,7 @@ experiment.
 | `trajectories.reconnect_gap`, `smooth_filter_k` | reconnect: always 6. Smoothness filter: 6 when kink/step ≥ 0.5 (noise dominated), otherwise off. |
 | `trajectories.smoothing_window` | about 4 ms of frames: `0.004 × fps`, rounded to an odd number, at least 5. |
 
-The thresholds come from the benchmark (the plan in `docs/plans/2026-09-30-tracker-plan.md`).
+The thresholds come from the benchmark (the plan in `docs/plans/archive/2026-09-30-tracker-plan.md`).
 They can be changed in the yaml (`confirm_auto_max_neighbours`, `confirm_auto_min_ratio`,
 `confirm_auto_radius`).
 

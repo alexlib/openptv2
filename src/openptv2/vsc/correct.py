@@ -4,7 +4,7 @@ the particle points held fixed).
 With a calibration block (``anchors``) all cameras and all particle positions are fitted together
 (:func:`correct_jointly`): the block says where the volume is, so the fit may move it back there. Holding the points
 fixed then hardly repairs the 3D error: a camera drift of 1 px left 249 um of 276 um, the joint fit 43 um
-(docs/plans/2026-12-08-twist4-results.md).
+(docs/plans/archive/2026-12-08-twist4-results.md).
 
 Without known points the particles cannot say where the volume is, and :func:`correct_with_fixed_points` is used:
 

@@ -1,4 +1,4 @@
-"""Background subtraction (``masking`` section) before detection: docs/plans/2026-12-11-background-creator.md."""
+"""Background subtraction (``masking`` section) before detection: docs/plans/archive/2026-12-11-background-creator.md."""
 
 from __future__ import annotations
 

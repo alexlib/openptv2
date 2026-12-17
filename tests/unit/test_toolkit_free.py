@@ -4,7 +4,7 @@ Switching to another GUI system must stay easy, and batch runs must not need
 one: importing the core, any built-in plugin or the batch command, and a real
 batch run, load no toolkit module (not even the ``traits`` core) and no
 ``openptv2.gui`` module. Only ``openptv2.gui`` may.
-docs/plans/2026-12-04-yaml-source-of-truth.md, decision 17.
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decision 17.
 
 Each check runs in a fresh interpreter: modules imported by other tests in this
 process would hide what the import itself loads.

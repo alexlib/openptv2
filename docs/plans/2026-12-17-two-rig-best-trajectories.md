@@ -1,5 +1,7 @@
 # Two-rig setup: long, correct, smooth trajectories
 
+> **Status 2026-12-17:** Mostly done (#87, postptv#69). Open: the rebuilt final data after the despike fix, one fused position per bubble, safe joining merged in postptv; see the [open-work plan](2026-12-17-open-work.md), section 2.
+
 Goal: the best trajectories openptv2 can give on the two-rig bubble recording, to stand next to a Shake-the-Box
 result. Long tracks are wanted, but only correct and smooth ones: no jumps, no accelerations that are really a
 switch to another bubble or one badly placed point.

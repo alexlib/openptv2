@@ -1,6 +1,6 @@
 """The epipolar candidate limit is a YAML key, applied by every run.
 
-docs/plans/2026-12-04-yaml-source-of-truth.md, decision 15:
+docs/plans/archive/2026-12-04-yaml-source-of-truth.md, decision 15:
 ``criteria.candidate_limit: 200`` (``null``: no limit). It used to be a
 process-wide setting only (``set_candidate_limit``), so a GUI session or a
 script that changed it changed every later run without the YAML saying so.

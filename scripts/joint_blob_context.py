@@ -1,4 +1,4 @@
-"""Appearance cue: grey sum / pixel count of a blob relative to the particle's own typical value (rendered Synthetic-CompleteTest frames, openptv2 detections, truth from the render). docs/plans/2026-11-19-joint-tracker.md section 15.2."""
+"""Appearance cue: grey sum / pixel count of a blob relative to the particle's own typical value (rendered Synthetic-CompleteTest frames, openptv2 detections, truth from the render). docs/plans/archive/2026-11-19-joint-tracker.md section 15.2."""
 from collections import defaultdict
 from pathlib import Path
 
