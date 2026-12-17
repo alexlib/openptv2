@@ -23,7 +23,7 @@
     
     
       
-        <title>Archived Plans - OpenPTV2 Documentation</title>
+        <title>Archived plans - OpenPTV2 Documentation</title>
       
     
     
@@ -110,7 +110,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Archived Plans
+              Archived plans
             
           </span>
         </div>
@@ -3882,8 +3882,10 @@
   
 
 
-<h1 id="archived-plans">Archived Plans<a class="headerlink" href="#archived-plans" title="Permanent link">&para;</a></h1>
-<p>These plans are <strong>historical</strong> — kept for reference but superseded by the zarr-only <code>v0.5.6</code> implementation (<code>docs/zarr-hdf5-storage.md</code>, <code>docs/tracking_guide.md</code>).</p>
+<h1 id="archived-plans">Archived plans<a class="headerlink" href="#archived-plans" title="Permanent link">&para;</a></h1>
+<p>These plans are <strong>historical</strong>: kept for what they measured and decided, but nothing in them is still to be done. Open work lives in one place, <a href="../2026-12-17-open-work/">the open-work plan</a>; where an archived plan left something open, that item was copied there.</p>
+<h2 id="archived-up-to-2026-09">Archived up to 2026-09<a class="headerlink" href="#archived-up-to-2026-09" title="Permanent link">&para;</a></h2>
+<p>Superseded by the zarr-only <code>v0.5.6</code> implementation (<code>docs/zarr-hdf5-storage.md</code>, <code>docs/tracking_guide.md</code>).</p>
 <table>
 <thead>
 <tr>
@@ -3922,17 +3924,157 @@
 </tr>
 </tbody>
 </table>
-<p>Current active plans (in <code>docs/plans/</code>):
-- <code>2026-08-27-unified-particle-table.md</code> — tree-forest particle table + KD-tree (research, conflicts with current RunStore schema)
-- <code>2026-08-27-tracking-as-joint-tree-forest.md</code> — two_phase 3D→2D tracking (north star)
-- <code>2026-08-27-track3d-beat-gt-plan.md</code> — <code>track3d</code> cascade vs GT (next: losers-retry + adaptive gate)
-- <code>2026-08-27-backward-postprocess-double-claim-bug-plan.md</code> — 185 double-claims via postprocess
-- <code>2026-08-27-verified-pipeline-ghost-particle-study-plan.md</code> — Phase1 rerun with highpass + Phase3 gated implementation
-- <code>2026-08-27-eps0-dynamic-band-study-plan.md</code> — per-particle epipolar band (deferred)
-- <code>2026-08-30-plate-rig-dots-plate-pipeline.md</code> — 1–4 done via PR #36, §8 cams 5–8 remains
-- <code>2026-08-30-calibration-hub-multi-source.md</code> — Doors A/B done via PR #36, Doors C/D + DLT/rig.yaml/eps remain
-- <code>2026-08-31-16bit-image-handling.md</code> — 16→8 scaling (<code>to_uint8</code> + <code>targ_rec_scaled</code>)
-- <code>differentiable_ptv_nextgen_plan.md</code> — nextgen differentiable PTV (long-term vision)</p>
+<h2 id="archived-on-2026-12-17">Archived on 2026-12-17<a class="headerlink" href="#archived-on-2026-12-17" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Plan</th>
+<th style="text-align: left;">Why archived</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>2026-08-21-trackcorr-interactive-debug</code></td>
+<td style="text-align: left;">done: <code>gui/trackcorr_debug*</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-08-27-unified-particle-table</code></td>
+<td style="text-align: left;">done on the storage side (<code>storage/unified_table.py</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-08-30-plate-rig-dots-plate-pipeline</code></td>
+<td style="text-align: left;">done: all eight cameras calibrated (recipe: two rigs with a hand-held plate)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-08-31-16bit-image-handling</code></td>
+<td style="text-align: left;">done: steps 1–3 (<code>image_scaling.py</code>, <code>ptv.grey_scaling</code>, <code>targ_rec_scaled</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-09-02-refactor-burgers-synthetic-tests</code></td>
+<td style="text-align: left;">done: <code>tests/helpers/synthetic_scene.py</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-09-30-tracker-plan</code></td>
+<td style="text-align: left;">work log, done</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-10-09-trackcorr-two-phase-merge</code></td>
+<td style="text-align: left;">overtaken by the tracker setup (trackcorr stays the legacy port)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-10-12-ideal-tracker-bootstrap-and-affine-consensus</code></td>
+<td style="text-align: left;">done (bootstrap velocity, affine consensus in two_phase)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-10-12-spatial-neighborhood-consensus-vfc</code></td>
+<td style="text-align: left;">done (<code>vfc_*</code>, off by default)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-19-joint-tracker</code></td>
+<td style="text-align: left;">overtaken by the merged-blob loop</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-20-holistic-ptv</code></td>
+<td style="text-align: left;">done: merged-blob loop (PR #44, <code>holistic_rounds</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-21-detection-hypotheses-and-events</code></td>
+<td style="text-align: left;">study: D0–D1 built (<code>blob_hypotheses.py</code>); about 3 % left to gain, D2–D6 dropped</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-21-holistic-next-phase</code></td>
+<td style="text-align: left;">study: N1, N2 failed their checks, N4 led to self-calibration; N3, N5, N6 listed in the open-work plan</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-21-what-we-missed</code></td>
+<td style="text-align: left;">review; its remaining check (<code>hybrid_deltat_3d</code>) is in the open-work plan</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-27-documentation-rewrite</code></td>
+<td style="text-align: left;">done: <code>docs/course</code>, <code>docs/recipes</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-28-align4cam-study</code></td>
+<td style="text-align: left;">study: alignment is opt-in (#57)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-29-differentiable-ptv-study</code></td>
+<td style="text-align: left;">study: keep the Sobol analysis, drop the rest</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-29-hidden-partners-pairs-over-time</code></td>
+<td style="text-align: left;">study, negative result (#61)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-11-29-parallel-sequence</code></td>
+<td style="text-align: left;">done (#64)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-04-yaml-source-of-truth</code></td>
+<td style="text-align: left;">done (#73, #74)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-05-method-pickers-and-generated-forms</code></td>
+<td style="text-align: left;">done</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-05-split-detection-correspondence</code></td>
+<td style="text-align: left;">done</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-05-volume-self-calibration</code></td>
+<td style="text-align: left;">survey, overtaken by the VSC research note and the small-changes plan</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-06-vsc-research-direction</code></td>
+<td style="text-align: left;">research note; the work it set out is in the small-changes plan (merged with #80)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-08-calibration-twists, twist1–5 results</code></td>
+<td style="text-align: left;">study: only twist 5 works, twist 3 a small gain; twists 1, 2, 4 on local branches</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-08-implement-band-and-trajectory-fit</code></td>
+<td style="text-align: left;">done (#80); the correction map and velocity check are in the open-work plan</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-08-test-cavity-recalibration</code></td>
+<td style="text-align: left;">done (#80); why the subset jump rose is in the open-work plan</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-11-background-creator</code></td>
+<td style="text-align: left;">done (#82, #83)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-11-pycalib-adoption-assessment</code></td>
+<td style="text-align: left;">study, decided (#75, #76)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-11-unified-bundle-adjustment</code></td>
+<td style="text-align: left;">done (#77, <code>bundle.py</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-12-nonintrusive-calibration-plan</code></td>
+<td style="text-align: left;">done (#88)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-12-ray-residuals-and-ray-based-plate-seeds-plan</code></td>
+<td style="text-align: left;">done, opt-in (#85); making it the default is in the open-work plan</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>2026-12-12-soap-bubble-detector</code></td>
+<td style="text-align: left;">done (#86)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>differentiable_ptv_nextgen_plan</code></td>
+<td style="text-align: left;">abandoned (study #63)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>unified-tracker-implementation</code></td>
+<td style="text-align: left;">overtaken: the <code>unified</code> tracker is retired</td>
+</tr>
+</tbody>
+</table>
 
 
 
