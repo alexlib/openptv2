@@ -99,3 +99,80 @@ web server.
 uv run python bench/trajectory_web_viewer.py merged.zarr OUT_DIR \
     --title "Bubble trajectories" --min-len 10 --fps 10 --cylinder 3575 3580
 ```
+
+## Whole chamber depth (2026-12-18)
+
+Earlier runs limited the observed volume to ±1500 mm in x and depth (z), but
+the chamber radius is 3575 mm: each rig matched only the near half of its view,
+and the self-calibration was fitted on bubbles near the centre only (the plate
+pitch error grew with depth to 0.9 mm). The rigs face each other along z (rig
+1–4's cameras at z ≈ +3000 mm, rig 5–8's at z ≈ −3000 mm), so the limits
+must be one-sided. Symmetric ±3700 limits put the cameras inside the volume,
+and matching then loses 90 % of the points.
+
+| rig | `X_lay` | `Zmin_lay` | `Zmax_lay` |
+|---|---|---|---|
+| 1–4 | ±3700 | −3600 | +2000 |
+| 5–8 | ±3700 | −2000 | +3600 |
+
+**1. Self-calibration input.** Re-match the detections already stored with the
+wide limits and track them (no image is read):
+
+```bash
+uv run python bench/rematch_targets.py RIG_A/STAGE2.yaml RIG_A/res/run.zarr RIG_A/selfcal_fullz \
+    --first 1901 --last 2100 --x-lay 3700 --zmin -3600 --zmax 2000
+uv run python bench/rematch_targets.py RIG_B/STAGE2.yaml RIG_B/res/run.zarr RIG_B/selfcal_fullz \
+    --first 1901 --last 2100 --x-lay 3700 --zmin -2000 --zmax 3600
+```
+
+**2. All eight cameras together.** The start is the previous 8-camera fit (rig
+B already in rig A's world, so the join is the identity):
+
+```bash
+uv run python bench/two_rig_selfcal.py RIG_A/selfcal_fullz RIG_B/selfcal_fullz \
+    --plate-a RIG_A/cal/labelled_all_frames.npz --plate-b RIG_B/cal/labelled_all_frames.npz \
+    --join RIG_B/cal_selfcal_8cam/rig_join.json --cal-a RIG_A/cal_selfcal_8cam --cal-b RIG_B/cal_selfcal_8cam \
+    --first 1901 --last 2100 --free-cc --edge-px 5 --ext-sigma-scale 10 --rescale-pitch \
+    --out-a RIG_A/cal_selfcal_8cam_fullz --out-b RIG_B/cal_selfcal_8cam_fullz --json fit.json
+```
+
+`--free-cc` frees the focal lengths. That halves the residuals, but it shrank
+the whole scene by 0.37 %: bubbles carry no scale. `--rescale-pitch` puts it
+back. It scales the camera positions so that rig A's reference plate has its
+nominal pitch, then re-anchors. A tighter plate prior did not hold the scale,
+and fixing the focal lengths loses most of the gain.
+
+On frames the fit never used:
+- the residuals went from 0.31–0.53 px to 0.13–0.16 px;
+- the distance between the two rigs' copies of a bubble went from 2.57 mm to 1.04 mm;
+- the pitch error by depth went from up to 0.89 mm to at most 0.11 mm.
+
+**3. Processing.** Each rig gets a new stage-2 YAML: the new cameras and the
+limits above. Leave the stage-1 plate YAML as it is. Run the YAML with
+`openptv2-batch YAML 1901 2400`.
+
+If one camera's image of a frame is damaged, the batch stops there. In that
+case:
+1. detect the frames on each side of it with `--mode sequence`;
+2. detect the damaged frame with `bench/detect_frame_blind_camera.py YAML FRAME CAM`;
+3. match it with `--mode match`;
+4. track the whole range with `--mode tracking`.
+
+**4. Cleaning, merging, animation.** Cleaning and merging are the same as
+above (`--despike 6 --stitch-fit-mm 5 --stitch-unique 1 --jump-mm 10`, then
+`merge_dual_rig.py`). Two animations come from the merged store:
+
+```bash
+uv run notebooks/two_rig_setup_animation_marimo.py --store MERGED.zarr
+```
+
+That command writes `trajectories_animation.html` (Plotly, with a play button
+and frame slider, a sample of the tracks) and `trajectories_animation.mp4`
+(PyVista, every track) next to the store.
+
+Against the ±1500 run:
+- points deeper than 1500 mm rose from 0.7 % to 18.7 %;
+- merged points per frame rose from 3,924 to 5,409;
+- the spread of the two rigs' copies of a bubble fell from 1.04/0.88/1.55 mm to 0.48/0.29/0.65 mm (x/y/z);
+- there are still no jumps;
+- the share of wrong links found by the cross-rig check is unchanged.
