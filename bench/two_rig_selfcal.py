@@ -11,6 +11,10 @@ bubble seen by all four cameras of both rigs is ONE point with eight observation
             even frames only tested
   anchor    rig A's plate reference frame (its dots at their known positions); afterwards all eight cameras are moved
             together so these dots land on their known positions again. Rig B's plates are NOT in the fit: they check it
+  scale     bubbles carry no scale, and with ``--free-cc`` the fitted focal lengths can shrink or grow the whole scene
+            (0.37 % on the two-rig setup). ``--rescale-pitch`` measures the dot pitch of rig A's reference plate with
+            the fitted cameras and scales all eight camera positions about the origin so it equals ``--pitch``
+            (pixels and residuals do not change), before the re-anchoring
   report    for the start and the fit: per camera, the held-out residual of each rig's own points (p50 / p90 px); the
             distance between the two rigs' copies of a held-out shared bubble (p50 / p90 mm) and how much of it a
             smooth field explains; each rig's plates (planarity, pitch error, reprojection)
@@ -20,6 +24,9 @@ so joining the rigs then needs no map.
 
 usage: uv run python bench/two_rig_selfcal.py <run A> <run B> --plate-a NPZ --plate-b NPZ --join JSON
            --first F --last L [--cal-a DIR] [--cal-b DIR] [--out-a DIR] [--out-b DIR] [--json out.json]
+           [--free-cc --rescale-pitch]
+
+Each run folder holds ``parameters_Run1.yaml`` and ``res/run.zarr`` (``bench/rematch_targets.py`` makes one).
 """
 
 from __future__ import annotations
@@ -42,6 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bubble_residuals import poly  # noqa: E402
 from bubble_selfcal import (  # noqa: E402
     bubble_points,
+    pitch,
     plate_frames,
     plate_report,
     triangulate,
@@ -189,6 +197,8 @@ def main() -> None:
     ap.add_argument("--pitch", type=float, default=120.0)
     ap.add_argument("--nfev", type=int, default=200)
     ap.add_argument("--free-cc", action="store_true", help="fit each camera's focal length too")
+    ap.add_argument("--rescale-pitch", action="store_true",
+                    help="after the fit, scale the scene so rig A's reference plate has the pitch --pitch")
     ap.add_argument("--edge-px", type=float, default=1.0, help="prior on the lens terms: px at the sensor corner")
     ap.add_argument("--ext-sigma-scale", type=float, default=3.0, help="prior on the camera moves (larger = freer)")
     ap.add_argument("--out-a", type=Path)
@@ -244,7 +254,12 @@ def main() -> None:
     if a.free_cc:
         print("focal length (mm) " + " ".join(f"{o.int_par.cc:.4f}->{n.int_par.cc:.4f}"
                                               for o, n in zip(cals8, res.cals, strict=True)))
-    new8 = reanchor_all(res.cals, ref_a, rigs["A"]["block"], rigs["A"]["cpar"], vpar)
+    fitted = res.cals
+    if a.rescale_pitch:
+        s = a.pitch / ref_pitch(fitted[:4], ref_a, rigs["A"]["cpar"], vpar)
+        fitted = scale_cameras(fitted, s)
+        print(f"scene scaled by {s:.5f} (rig A reference plate pitch -> {a.pitch} mm)")
+    new8 = reanchor_all(fitted, ref_a, rigs["A"]["block"], rigs["A"]["cpar"], vpar)
     print(f"\nfit: rms {res.rms_before_px:.3f} -> {res.rms_after_px:.3f} px, {time.time() - t0:.0f} s; "
           f"re-anchored on rig A's reference dots")
     report["fit"] = evaluate("all eight cameras fitted together", new8, cpar, vpar, test_obs, test_kind, rigs,
@@ -258,6 +273,27 @@ def main() -> None:
             shutil.copy(rigs[r]["block_file"], out / rigs[r]["block_file"].name)
     if a.json:
         a.json.write_text(json.dumps(report, indent=1, default=float))
+
+
+def ref_pitch(cals4: list, ref_a: np.ndarray, cpar, vpar) -> float:
+    """Mean dot pitch [mm] (rows and columns) of rig A's reference plate, triangulated with ``cals4``."""
+    allc = np.isfinite(ref_a[:, :, 0]).all(1)
+    xyz = np.full((len(ref_a), 3), np.nan)
+    xyz[allc] = triangulate(ref_a[allc], cals4, cpar, vpar)
+    return float(np.mean(pitch(xyz)))
+
+
+def scale_cameras(cals: list, s: float) -> list:
+    """The same cameras in a world scaled by ``s`` about the origin: positions (and the glass vector) times ``s``,
+    angles and lens unchanged, so every pixel stays where it was and the scene is ``s`` times larger. Exact in air
+    (all refractive indices 1); through glass the glass thickness is not scaled."""
+    out = []
+    for cal in cals:
+        new = copy.deepcopy(cal)
+        new.set_pos(np.asarray(cal.get_pos(), float) * s)
+        new.set_glass_vec(np.array([cal.glass_par.vec_x, cal.glass_par.vec_y, cal.glass_par.vec_z], float) * s)
+        out.append(new)
+    return out
 
 
 def reanchor_all(cals8: list, ref_a: np.ndarray, block: np.ndarray, cpar, vpar) -> list:
