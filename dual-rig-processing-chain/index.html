@@ -2511,6 +2511,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#whole-chamber-depth-2026-12-18" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Whole chamber depth (2026-12-18)
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -4109,6 +4120,85 @@ web server.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>bench/trajectory_web_viewer.py<span class="w"> </span>merged.zarr<span class="w"> </span>OUT_DIR<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span>--title<span class="w"> </span><span class="s2">"Bubble trajectories"</span><span class="w"> </span>--min-len<span class="w"> </span><span class="m">10</span><span class="w"> </span>--fps<span class="w"> </span><span class="m">10</span><span class="w"> </span>--cylinder<span class="w"> </span><span class="m">3575</span><span class="w"> </span><span class="m">3580</span>
 </span></code></pre></div>
+<h2 id="whole-chamber-depth-2026-12-18">Whole chamber depth (2026-12-18)<a class="headerlink" href="#whole-chamber-depth-2026-12-18" title="Permanent link">&para;</a></h2>
+<p>Earlier runs limited the observed volume to ±1500 mm in x and depth (z), but
+the chamber radius is 3575 mm: each rig matched only the near half of its view,
+and the self-calibration was fitted on bubbles near the centre only (the plate
+pitch error grew with depth to 0.9 mm). The rigs face each other along z (rig
+1–4's cameras at z ≈ +3000 mm, rig 5–8's at z ≈ −3000 mm), so the limits
+must be one-sided. Symmetric ±3700 limits put the cameras inside the volume,
+and matching then loses 90 % of the points.</p>
+<table>
+<thead>
+<tr>
+<th>rig</th>
+<th><code>X_lay</code></th>
+<th><code>Zmin_lay</code></th>
+<th><code>Zmax_lay</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1–4</td>
+<td>±3700</td>
+<td>−3600</td>
+<td>+2000</td>
+</tr>
+<tr>
+<td>5–8</td>
+<td>±3700</td>
+<td>−2000</td>
+<td>+3600</td>
+</tr>
+</tbody>
+</table>
+<p><strong>1. Self-calibration input.</strong> Re-match the detections already stored with the
+wide limits and track them (no image is read):</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>bench/rematch_targets.py<span class="w"> </span>RIG_A/STAGE2.yaml<span class="w"> </span>RIG_A/res/run.zarr<span class="w"> </span>RIG_A/selfcal_fullz<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span>--first<span class="w"> </span><span class="m">1901</span><span class="w"> </span>--last<span class="w"> </span><span class="m">2100</span><span class="w"> </span>--x-lay<span class="w"> </span><span class="m">3700</span><span class="w"> </span>--zmin<span class="w"> </span>-3600<span class="w"> </span>--zmax<span class="w"> </span><span class="m">2000</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>bench/rematch_targets.py<span class="w"> </span>RIG_B/STAGE2.yaml<span class="w"> </span>RIG_B/res/run.zarr<span class="w"> </span>RIG_B/selfcal_fullz<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span>--first<span class="w"> </span><span class="m">1901</span><span class="w"> </span>--last<span class="w"> </span><span class="m">2100</span><span class="w"> </span>--x-lay<span class="w"> </span><span class="m">3700</span><span class="w"> </span>--zmin<span class="w"> </span>-2000<span class="w"> </span>--zmax<span class="w"> </span><span class="m">3600</span>
+</span></code></pre></div>
+<p><strong>2. All eight cameras together.</strong> The start is the previous 8-camera fit (rig
+B already in rig A's world, so the join is the identity):</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>bench/two_rig_selfcal.py<span class="w"> </span>RIG_A/selfcal_fullz<span class="w"> </span>RIG_B/selfcal_fullz<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span>--plate-a<span class="w"> </span>RIG_A/cal/labelled_all_frames.npz<span class="w"> </span>--plate-b<span class="w"> </span>RIG_B/cal/labelled_all_frames.npz<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span>--join<span class="w"> </span>RIG_B/cal_selfcal_8cam/rig_join.json<span class="w"> </span>--cal-a<span class="w"> </span>RIG_A/cal_selfcal_8cam<span class="w"> </span>--cal-b<span class="w"> </span>RIG_B/cal_selfcal_8cam<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">    </span>--first<span class="w"> </span><span class="m">1901</span><span class="w"> </span>--last<span class="w"> </span><span class="m">2100</span><span class="w"> </span>--free-cc<span class="w"> </span>--edge-px<span class="w"> </span><span class="m">5</span><span class="w"> </span>--ext-sigma-scale<span class="w"> </span><span class="m">10</span><span class="w"> </span>--rescale-pitch<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span>--out-a<span class="w"> </span>RIG_A/cal_selfcal_8cam_fullz<span class="w"> </span>--out-b<span class="w"> </span>RIG_B/cal_selfcal_8cam_fullz<span class="w"> </span>--json<span class="w"> </span>fit.json
+</span></code></pre></div>
+<p><code>--free-cc</code> frees the focal lengths. That halves the residuals, but it shrank
+the whole scene by 0.37 %: bubbles carry no scale. <code>--rescale-pitch</code> puts it
+back. It scales the camera positions so that rig A's reference plate has its
+nominal pitch, then re-anchors. A tighter plate prior did not hold the scale,
+and fixing the focal lengths loses most of the gain.</p>
+<p>On frames the fit never used:
+- the residuals went from 0.31–0.53 px to 0.13–0.16 px;
+- the distance between the two rigs' copies of a bubble went from 2.57 mm to 1.04 mm;
+- the pitch error by depth went from up to 0.89 mm to at most 0.11 mm.</p>
+<p><strong>3. Processing.</strong> Each rig gets a new stage-2 YAML: the new cameras and the
+limits above. Leave the stage-1 plate YAML as it is. Run the YAML with
+<code>openptv2-batch YAML 1901 2400</code>.</p>
+<p>If one camera's image of a frame is damaged, the batch stops there. In that
+case:
+1. detect the frames on each side of it with <code>--mode sequence</code>;
+2. detect the damaged frame with <code>bench/detect_frame_blind_camera.py YAML FRAME CAM</code>;
+3. match it with <code>--mode match</code>;
+4. track the whole range with <code>--mode tracking</code>.</p>
+<p><strong>4. Cleaning, merging, animation.</strong> Cleaning and merging are the same as
+above (<code>--despike 6 --stitch-fit-mm 5 --stitch-unique 1 --jump-mm 10</code>, then
+<code>merge_dual_rig.py</code>). Two animations come from the merged store:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>uv<span class="w"> </span>run<span class="w"> </span>notebooks/two_rig_setup_animation_marimo.py<span class="w"> </span>--store<span class="w"> </span>MERGED.zarr
+</span></code></pre></div>
+<p>That command writes <code>trajectories_animation.html</code> (Plotly, with a play button
+and frame slider, a sample of the tracks) and <code>trajectories_animation.mp4</code>
+(PyVista, every track) next to the store.</p>
+<p>Against the ±1500 run:
+- points deeper than 1500 mm rose from 0.7 % to 18.7 %;
+- merged points per frame rose from 3,924 to 5,409;
+- the spread of the two rigs' copies of a bubble fell from 1.04/0.88/1.55 mm to 0.48/0.29/0.65 mm (x/y/z);
+- there are still no jumps;
+- the share of wrong links found by the cross-rig check is unchanged.</p>
 
 
 
