@@ -7,6 +7,7 @@
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue.svg)](https://alexlib.github.io/openptv2/)
 [![Coverage](https://img.shields.io/badge/coverage-34%25-red)](scripts/update_coverage_badge.sh)
 [![Code health](https://api.repowise.dev/badge/health/alexlib/openptv2.svg)](https://repowise.dev/repo/alexlib/openptv2)
+[![repowise: Ask this codebase](https://api.repowise.dev/badge/wiki/alexlib/openptv2.svg?label=ask)](https://repowise.dev/repo/alexlib/openptv2?src=badge_ask)
 
 ## Overview
 
