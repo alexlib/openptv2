@@ -825,6 +825,34 @@ def glass_basis(gx, gy, gz):
 
 
 @cython.ccall
+def _apply_identity_constraints(X, y, P, cal, flags, ident, n_obs):
+    """Fill the identity-constraint rows of the normal equations in place."""
+    for i in range(IDT):
+        X[n_obs + i, 6 + i] = 1
+
+    y[n_obs + 0] = ident[0] - cal.int_par.cc
+    y[n_obs + 1] = ident[1] - cal.int_par.xh
+    y[n_obs + 2] = ident[2] - cal.int_par.yh
+    y[n_obs + 3] = ident[3] - cal.added_par.k1
+    y[n_obs + 4] = ident[4] - cal.added_par.k2
+    y[n_obs + 5] = ident[5] - cal.added_par.k3
+    y[n_obs + 6] = ident[6] - cal.added_par.p1
+    y[n_obs + 7] = ident[7] - cal.added_par.p2
+    y[n_obs + 8] = ident[8] - cal.added_par.scx
+    y[n_obs + 9] = ident[9] - cal.added_par.she
+
+    P[n_obs + 0] = 1 if flags.ccflag else POS_INF
+    P[n_obs + 1] = 1 if flags.xhflag else POS_INF
+    P[n_obs + 2] = 1 if flags.yhflag else POS_INF
+    P[n_obs + 3] = 1 if flags.k1flag else POS_INF
+    P[n_obs + 4] = 1 if flags.k2flag else POS_INF
+    P[n_obs + 5] = 1 if flags.k3flag else POS_INF
+    P[n_obs + 6] = 1 if flags.p1flag else POS_INF
+    P[n_obs + 7] = 1 if flags.p2flag else POS_INF
+    P[n_obs + 8] = 1 if flags.scxflag else POS_INF
+    P[n_obs + 9] = 1 if flags.sheflag else POS_INF
+
+
 def orient(cal_in, cpar, nfix, fix, pix, flags, sigmabeta):
     """Bundle adjustment using Gauss-Markov model.
 
@@ -1050,30 +1078,7 @@ def orient(cal_in, cpar, nfix, fix, pix, flags, sigmabeta):
         n_obs = n
 
         # identity constraints
-        for i in range(IDT):
-            X[n_obs + i, 6 + i] = 1
-
-        y[n_obs + 0] = ident[0] - cal.int_par.cc
-        y[n_obs + 1] = ident[1] - cal.int_par.xh
-        y[n_obs + 2] = ident[2] - cal.int_par.yh
-        y[n_obs + 3] = ident[3] - cal.added_par.k1
-        y[n_obs + 4] = ident[4] - cal.added_par.k2
-        y[n_obs + 5] = ident[5] - cal.added_par.k3
-        y[n_obs + 6] = ident[6] - cal.added_par.p1
-        y[n_obs + 7] = ident[7] - cal.added_par.p2
-        y[n_obs + 8] = ident[8] - cal.added_par.scx
-        y[n_obs + 9] = ident[9] - cal.added_par.she
-
-        P[n_obs + 0] = 1 if flags.ccflag else POS_INF
-        P[n_obs + 1] = 1 if flags.xhflag else POS_INF
-        P[n_obs + 2] = 1 if flags.yhflag else POS_INF
-        P[n_obs + 3] = 1 if flags.k1flag else POS_INF
-        P[n_obs + 4] = 1 if flags.k2flag else POS_INF
-        P[n_obs + 5] = 1 if flags.k3flag else POS_INF
-        P[n_obs + 6] = 1 if flags.p1flag else POS_INF
-        P[n_obs + 7] = 1 if flags.p2flag else POS_INF
-        P[n_obs + 8] = 1 if flags.scxflag else POS_INF
-        P[n_obs + 9] = 1 if flags.sheflag else POS_INF
+        _apply_identity_constraints(X, y, P, cal, flags, ident, n_obs)
 
         # scale radial-distortion columns (identity rows included) so the
         # solved beta[9..11] are in normalized units
