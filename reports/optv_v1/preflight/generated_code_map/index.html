@@ -4081,7 +4081,7 @@
 <ul>
 <li><strong>AST scripts were not run</strong> -- no Q1-Q5 JSON outputs exist. Manual analysis substituted but is less systematic.</li>
 <li><strong>No playbook file found</strong> at expected location -- orientation produced from direct source analysis.</li>
-<li>*<em>lib/src/<em>.c audit</em></em> -- the underlying C library is a separate scope; bugs there affect optv but require C-level review.</li>
+<li><strong>lib/src/*.c audit</strong> -- the underlying C library is a separate scope; bugs there affect optv but require C-level review.</li>
 <li><strong>Refcount dataflow across .pyx module boundaries</strong> -- e.g., <code>MatchedCoords</code> takes <code>TargetArray</code> and <code>Calibration</code> by reference; lifetime correctness depends on Python GC, not verified end-to-end.</li>
 <li><strong>Cython 3.2 vs 3.3+ idiom differences</strong> -- not yet documented.</li>
 </ul>
