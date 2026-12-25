@@ -133,6 +133,29 @@ def estimate_level1_dist_weight(pos_a, pos_b, w_min=0.1, w_max=2.0, r0=0.3):
     return float(np.clip(weight, w_min, w_max))
 
 
+def _compute_epi_scores(run_info, step, w_epi):
+    """Compute epi_scores from store if available and w_epi > 0."""
+    epi_scores = getattr(run_info, "_epi_scores", None)
+    if w_epi > 0.0 and epi_scores is None and getattr(run_info, "store", None) is not None:
+        try:
+            store = run_info.store
+            frame2 = step + 1
+            rcm = store.read_rcm(frame2) if hasattr(store, "read_rcm") else None
+            pos2, cam_ids2 = store.read_correspondences(frame2)
+            np2 = len(pos2)
+            if rcm is not None and len(rcm) == np2:
+                epi_scores = np.exp(-np.asarray(rcm, dtype=float) / 5.0)
+            elif cam_ids2 is not None and len(cam_ids2) == np2:
+                n_seen = np.count_nonzero(np.asarray(cam_ids2) >= 0, axis=1)
+                n_cams = np.asarray(cam_ids2).shape[1] if np.asarray(cam_ids2).ndim == 2 else 1
+                epi_scores = (n_seen / float(n_cams)).astype(float)
+            else:
+                epi_scores = None
+        except Exception:
+            epi_scores = None
+    return epi_scores
+
+
 @cython.ccall
 def track3d_loop(run_info, step):
     """
@@ -168,25 +191,7 @@ def track3d_loop(run_info, step):
     dacc_val = float(getattr(tpar, "dacc", 0.0)) if gate_dacc else 0.0
     dangle_val = float(getattr(tpar, "dangle", 0.0)) if gate_dacc else 0.0
     w_epi = float(getattr(run_info, "_w_epi", 0.0))
-    # Compute epi_scores from store if available and w_epi > 0.
-    epi_scores = getattr(run_info, "_epi_scores", None)
-    if w_epi > 0.0 and epi_scores is None and getattr(run_info, "store", None) is not None:
-        try:
-            store = run_info.store
-            frame2 = step + 1
-            rcm = store.read_rcm(frame2) if hasattr(store, "read_rcm") else None
-            pos2, cam_ids2 = store.read_correspondences(frame2)
-            np2 = len(pos2)
-            if rcm is not None and len(rcm) == np2:
-                epi_scores = np.exp(-np.asarray(rcm, dtype=float) / 5.0)
-            elif cam_ids2 is not None and len(cam_ids2) == np2:
-                n_seen = np.count_nonzero(np.asarray(cam_ids2) >= 0, axis=1)
-                n_cams = np.asarray(cam_ids2).shape[1] if np.asarray(cam_ids2).ndim == 2 else 1
-                epi_scores = (n_seen / float(n_cams)).astype(float)
-            else:
-                epi_scores = None
-        except Exception:
-            epi_scores = None
+    epi_scores = _compute_epi_scores(run_info, step, w_epi)
     count1 = _track3d_loop_fast(
         orig_parts,
         fb.buf[0].path_x,
