@@ -677,8 +677,6 @@ def cross_camera_rcm(results: list[CamResult], cpar: Any) -> dict | None:
     seen by >= 2 cameras. None when < 2 cameras have a valid result or < 3
     common points. Per-camera reprojection RMS cannot see cross-camera
     inconsistency; this can."""
-    from openptv2.algorithms.orientation import COORD_UNUSED
-    from openptv2.algorithms.trafo import dist_to_flat, pixel_to_metric
     from openptv2.orientation import multi_cam_point_positions
 
     valid = [
@@ -702,29 +700,10 @@ def cross_camera_rcm(results: list[CamResult], cpar: Any) -> dict | None:
         return None
     n_common = sum(1 for pix in point_pixels.values() if len(pix) == n_cams)
 
-    targets = np.full((len(seen), n_cams, 2), COORD_UNUSED, dtype=np.float64)
-    for i, pix in enumerate(seen):
-        for cam, (px, py) in pix.items():
-            mx, my = pixel_to_metric(px, py, cpar)
-            cal = cal_by_cam[cam]
-            if cal is None:
-                continue
-            fx, fy = dist_to_flat(
-                mx,
-                my,
-                cal.int_par.xh,
-                cal.int_par.yh,
-                cal.added_par.k1,
-                cal.added_par.k2,
-                cal.added_par.k3,
-                cal.added_par.p1,
-                cal.added_par.p2,
-                cal.added_par.scx,
-                cal.added_par.she,
-            )
-            targets[i, cam] = (fx, fy)
-
+    # _flat_targets_from_obs indexes cals by camera; fall back to the first
+    # valid calibration for cameras without a valid result (as before).
     cals = [cal_by_cam.get(c) or next(iter(cal_by_cam.values())) for c in range(n_cams)]
+    targets = _flat_targets_from_obs(seen, cals, cpar)
     _pos, rcm = multi_cam_point_positions(targets, cpar, cals)
     rcm = np.asarray(rcm, dtype=np.float64)
     # A point whose ray-convergence distance is non-finite (e.g. a refracted
@@ -825,6 +804,32 @@ def joint_plate_bundle_adjust(
     n_cam_params = 6 * len(valid_cams)
     sqrt_w = np.sqrt(reg_weight)
 
+    def _solve_sparsity(active_groups, x0, n_dist, pts_off, n_params):
+        """Jacobian sparsity for a _solve call (distortion + point blocks)."""
+        dist_cols: dict[tuple[int, int], list[int]] = {}
+        _off = n_cam_params
+        for _gi, (_name, _getter, _setter, _n) in enumerate(active_groups):
+            for _ci in range(len(valid_cams)):
+                dist_cols[(_gi, _ci)] = list(range(_off, _off + _n))
+                _off += _n
+        _cam_cols = [
+            list(range(_ci * 6, _ci * 6 + 6))
+            + [c for _gi in range(len(active_groups)) for c in dist_cols[(_gi, _ci)]]
+            for _ci in range(len(valid_cams))
+        ]
+        _obs_cam = np.concatenate(
+            [np.full(len(cam_obs[cam][0]), ci, int) for ci, cam in enumerate(valid_cams)]
+        ) if valid_cams else np.zeros(0, int)
+        _obs_pt = (
+            np.concatenate([cam_obs[cam][0] for cam in valid_cams])
+            if valid_cams else np.zeros(0, int)
+        )
+        return observation_sparsity(
+            _obs_cam, _obs_pt, _cam_cols, pt_offset=pts_off, pt_width=3,
+            extra_rows=[[pts_off + 3 * _p + _ax] for _p in range(n_pts) for _ax in range(3)],
+            n_params=n_params,
+        )
+
     def _solve(active_groups, base_cals):
         """Solve exterior+points (+ active distortion groups) starting from a
         deepcopy of base_cals. Returns (trial_results, rcm_median, cost, success)
@@ -862,39 +867,7 @@ def joint_plate_bundle_adjust(
             res.append((sqrt_w * (pts - nominal_arr)).ravel())
             return np.nan_to_num(np.concatenate(res), nan=1e6, posinf=1e6, neginf=-1e6)
 
-        # Jacobian sparsity via the shared builder: each observation depends
-        # only on its own camera (exterior + active distortion groups) and
-        # its own point; each anchor residual only on its own point.
-        dist_cols: dict[tuple[int, int], list[int]] = {}
-        _off = n_cam_params
-        for _gi, (_name, _getter, _setter, _n) in enumerate(active_groups):
-            for _ci in range(len(valid_cams)):
-                dist_cols[(_gi, _ci)] = list(range(_off, _off + _n))
-                _off += _n
-        _cam_cols = [
-            list(range(_ci * 6, _ci * 6 + 6))
-            + [c for _gi in range(len(active_groups)) for c in dist_cols[(_gi, _ci)]]
-            for _ci in range(len(valid_cams))
-        ]
-        _obs_cam = np.concatenate(
-            [np.full(len(cam_obs[cam][0]), ci, int) for ci, cam in enumerate(valid_cams)]
-        ) if valid_cams else np.zeros(0, int)
-        _obs_pt = (
-            np.concatenate([cam_obs[cam][0] for cam in valid_cams])
-            if valid_cams
-            else np.zeros(0, int)
-        )
-        jac_sp = observation_sparsity(
-            _obs_cam,
-            _obs_pt,
-            _cam_cols,
-            pt_offset=pts_off,
-            pt_width=3,
-            extra_rows=[
-                [pts_off + 3 * _p + _ax] for _p in range(n_pts) for _ax in range(3)
-            ],
-            n_params=len(x0),
-        )
+        jac_sp = _solve_sparsity(active_groups, x0, n_dist, pts_off, len(x0))
 
         sol = run_bundle(
             _resid,
@@ -1067,6 +1040,47 @@ def _pick_eps0(rows):
     return pick["eps0"], pick["correct"], pick["wrong"]
 
 
+def _ground_truth_ids(base, cpar, cals, fix, gt_radius=3.0):
+    """Per-camera (detected targets, target-index -> calblock id or -1)."""
+    per_cam = []
+    for c in range(4):
+        proj = np.array([_reproject_px(cals[c], cpar.mm, p, cpar) for p in fix])
+        pix = _load_or_detect_cal_targets(base, c, cpar)
+        ids = np.full(len(pix), -1, dtype=int)
+        for k, t in enumerate(pix):
+            d = np.hypot(proj[:, 0] - t.x, proj[:, 1] - t.y)
+            j = int(d.argmin())
+            if d[j] <= gt_radius:
+                ids[k] = j + 1
+        per_cam.append((pix, ids))
+    return per_cam
+
+
+def _score_eps0_sweep(frm, corrected, base_vpar, cpar, cals, gt, sweep):
+    """Run the correspondence engine at each eps0; score correct vs wrong quads."""
+    from openptv2.algorithms.correspondences import correspondences
+    from openptv2.algorithms.parameters import VolumePar
+
+    rows = []
+    for eps0 in sweep:
+        vpar = VolumePar(eps0=float(eps0), **base_vpar)
+        con, mc = correspondences(frm, corrected, vpar, cpar, cals)
+        correct = wrong = 0
+        for nt in con:
+            p = nt.p
+            if all(p[c] >= 0 for c in range(4)):
+                oids = [gt[c][corrected[c][p[c]].pnr] for c in range(4)]
+                if all(o != -1 for o in oids) and len(set(oids)) == 1:
+                    correct += 1
+                else:
+                    wrong += 1
+        rows.append(
+            {"eps0": round(float(eps0), 4), "quads": int(mc[0]),
+             "correct": correct, "wrong": wrong}
+        )
+    return rows
+
+
 def suggest_eps0(base, cpar, cals, *, sweep=None, gt_radius=3.0):
     """Sweep the epipolar band (VolumePar.eps0) and recommend the value giving
     the most CORRECT quadruplets with no spurious ones.
@@ -1083,8 +1097,7 @@ def suggest_eps0(base, cpar, cals, *, sweep=None, gt_radius=3.0):
     Returns {"recommended", "max_correct", "current", "sweep": [{eps0, quads,
     correct, wrong}, ...]}.
     """
-    from openptv2.algorithms.correspondences import correct_frame, correspondences
-    from openptv2.algorithms.parameters import VolumePar
+    from openptv2.algorithms.correspondences import correct_frame
     from openptv2.algorithms.tracking_frame_buf import Frame
 
     if cpar.num_cams != 4:
@@ -1100,16 +1113,8 @@ def suggest_eps0(base, cpar, cals, *, sweep=None, gt_radius=3.0):
 
     # Frame declares targets/num_targets as object (Cython buffer); Any here.
     frm: Any = Frame(4, 1000)
-    gt = []  # per-camera: detected-target-index -> calblock id (1-based) or -1
-    for c in range(4):
-        proj = np.array([_reproject_px(cals[c], cpar.mm, p, cpar) for p in fix])
-        pix = _load_or_detect_cal_targets(base, c, cpar)
-        ids = np.full(len(pix), -1, dtype=int)
-        for k, t in enumerate(pix):
-            d = np.hypot(proj[:, 0] - t.x, proj[:, 1] - t.y)
-            j = int(d.argmin())
-            if d[j] <= gt_radius:
-                ids[k] = j + 1
+    gt = []
+    for c, (pix, ids) in enumerate(_ground_truth_ids(base, cpar, cals, fix, gt_radius)):
         frm.targets[c] = list(pix)
         frm.num_targets[c] = len(pix)
         gt.append(ids)
@@ -1121,27 +1126,7 @@ def suggest_eps0(base, cpar, cals, *, sweep=None, gt_radius=3.0):
     if sweep is None:
         sweep = list(np.geomspace(current * 0.2, current * 8.0, 15))
 
-    rows = []
-    for eps0 in sweep:
-        vpar = VolumePar(eps0=float(eps0), **base_vpar)
-        con, mc = correspondences(frm, corrected, vpar, cpar, cals)
-        correct = wrong = 0
-        for nt in con:
-            p = nt.p
-            if all(p[c] >= 0 for c in range(4)):
-                oids = [gt[c][corrected[c][p[c]].pnr] for c in range(4)]
-                if all(o != -1 for o in oids) and len(set(oids)) == 1:
-                    correct += 1
-                else:
-                    wrong += 1
-        rows.append(
-            {
-                "eps0": round(float(eps0), 4),
-                "quads": int(mc[0]),
-                "correct": correct,
-                "wrong": wrong,
-            }
-        )
+    rows = _score_eps0_sweep(frm, corrected, base_vpar, cpar, cals, gt, sweep)
 
     pick = _pick_eps0(rows)
     return {
@@ -1218,6 +1203,21 @@ def _tracer_ghost_probabilities(obs_list, seed_xyz, cals, cpar):
     return rcm, n_seen, np.asarray(p_ghost, dtype=np.float64)
 
 
+def _camera_reproj_stats(cam, real_idx, obs_list, seed, cals, cpar):
+    """(rms_px, median_px) reprojection residuals for one camera on real_idx."""
+    res_px = []
+    for i in real_idx:
+        if cam not in obs_list[i]:
+            continue
+        proj = _reproject_px(cals[cam], cpar.mm, seed[i], cpar)
+        res_px.append(float(np.hypot(obs_list[i][cam][0] - proj[0], obs_list[i][cam][1] - proj[1])))
+    arr = np.asarray(res_px, dtype=np.float64)
+    return (
+        float(np.sqrt(np.mean(arr * arr))) if len(arr) else 0.0,
+        float(np.median(arr)) if len(arr) else 0.0,
+    )
+
+
 def camera_ghost_diagnostics(obs_list, seed_xyz, cals, cpar, *, max_ghost_prob=0.20):
     """Per-camera ghost and reprojection diagnostics on tracer observations.
 
@@ -1247,18 +1247,9 @@ def camera_ghost_diagnostics(obs_list, seed_xyz, cals, cpar, *, max_ghost_prob=0
     rms_arr = np.zeros(n_cams, dtype=np.float64)
     med_arr = np.zeros(n_cams, dtype=np.float64)
     miss_share_arr = np.zeros(n_cams, dtype=np.float64)
+    real_idx = list(map(int, np.flatnonzero(real_4cam)))
     for cam in range(n_cams):
-        res_px = []
-        for i in map(int, np.flatnonzero(real_4cam)):
-            if cam not in obs_list[i]:
-                continue
-            proj = _reproject_px(cals[cam], cpar.mm, seed[i], cpar)
-            dx = obs_list[i][cam][0] - proj[0]
-            dy = obs_list[i][cam][1] - proj[1]
-            res_px.append(float(np.hypot(dx, dy)))
-        arr = np.asarray(res_px, dtype=np.float64)
-        rms = float(np.sqrt(np.mean(arr * arr))) if len(arr) else 0.0
-        med = float(np.median(arr)) if len(arr) else 0.0
+        rms, med = _camera_reproj_stats(cam, real_idx, obs_list, seed, cals, cpar)
         m_share = float(missing_3cam[cam]) / max(n_3cam, 1)
         rms_arr[cam] = rms
         med_arr[cam] = med
@@ -1304,6 +1295,44 @@ def camera_ghost_diagnostics(obs_list, seed_xyz, cals, cpar, *, max_ghost_prob=0
     }
 
 
+def _read_tracer_frame_targets(store, frame, n_cams):
+    """Per-camera (rows, pixel det array) for one frame; rows=None if absent."""
+    det, rows_per_cam = [], []
+    for cam in range(n_cams):
+        key = f"targets/cam_{cam}/frame_{frame:06d}"
+        if key in store.root:
+            r = np.asarray(store.root[key], dtype=np.float64)
+            rows_per_cam.append(r)
+            det.append(r[:, 1:3] if len(r) else np.empty((0, 2)))
+        else:
+            rows_per_cam.append(None)
+            det.append(np.empty((0, 2)))
+    return det, rows_per_cam
+
+
+def _frame_from_correspondences(store, frame, n_cams, rows_per_cam):
+    """Frame dict from correspondences, or None if empty / no source."""
+    pos, cam_ids = store.read_correspondences(frame)
+    pts = np.asarray(pos, dtype=np.float64)
+    if len(pts) == 0:
+        return None
+    stored_obs = []
+    for i in range(len(pts)):
+        pix = {}
+        for cam in range(n_cams):
+            r = rows_per_cam[cam]
+            cid = int(cam_ids[i, cam])
+            if r is not None and 0 <= cid < len(r):
+                pix[cam] = (float(r[cid, 1]), float(r[cid, 2]))
+        stored_obs.append(pix)
+    linked = None
+    if store.has_linkage(frame, "ptv_is"):
+        prev_ids, next_ids, _pos_lnk = store.read_linkage(frame, "ptv_is")
+        if len(prev_ids) == len(pts):
+            linked = (prev_ids >= 0) | (next_ids >= 0)
+    return pts, stored_obs, linked
+
+
 def _load_tracer_frame_data(base: Path, cpar: Any, frames: Any) -> Any:
     """Read tracked 3D points, correspondences, and per-camera 2D targets from
     the dataset's Zarr ``RunStore`` (`res/run.zarr` or `run.zarr`).
@@ -1333,44 +1362,18 @@ def _load_tracer_frame_data(base: Path, cpar: Any, frames: Any) -> Any:
 
     frame_data = []
     for frame in frame_nums:
-        det = []
-        rows_per_cam: list[Any] = []
-        for cam in range(n_cams):
-            key = f"targets/cam_{cam}/frame_{frame:06d}"
-            if key in store.root:
-                r = np.asarray(store.root[key], dtype=np.float64)
-                rows_per_cam.append(r)
-                det.append(r[:, 1:3] if len(r) else np.empty((0, 2)))
-            else:
-                rows_per_cam.append(None)
-                det.append(np.empty((0, 2)))
-
-        stored_obs = None
-        linked = None
+        det, rows_per_cam = _read_tracer_frame_targets(store, frame, n_cams)
         if store.has_correspondences(frame):
-            pos, cam_ids = store.read_correspondences(frame)
-            pts = np.asarray(pos, dtype=np.float64)
-            if len(pts) == 0:
+            loaded = _frame_from_correspondences(store, frame, n_cams, rows_per_cam)
+            if loaded is None:
                 continue
-            stored_obs = []
-            for i in range(len(pts)):
-                pix = {}
-                for cam in range(n_cams):
-                    r = rows_per_cam[cam]
-                    cid = int(cam_ids[i, cam])
-                    if r is not None and 0 <= cid < len(r):
-                        pix[cam] = (float(r[cid, 1]), float(r[cid, 2]))
-                stored_obs.append(pix)
-            if store.has_linkage(frame, "ptv_is"):
-                prev_ids, next_ids, _pos_lnk = store.read_linkage(frame, "ptv_is")
-                if len(prev_ids) == len(pts):
-                    linked = (prev_ids >= 0) | (next_ids >= 0)
+            pts, stored_obs, linked = loaded
         elif store.has_linkage(frame, "ptv_is"):
             prev_ids, next_ids, pos = store.read_linkage(frame, "ptv_is")
             pts = np.asarray(pos, dtype=np.float64)
             if len(pts) == 0:
                 continue
-            linked = (prev_ids >= 0) | (next_ids >= 0)
+            stored_obs, linked = None, (prev_ids >= 0) | (next_ids >= 0)
         else:
             continue
 
@@ -1390,6 +1393,30 @@ def _load_tracer_frame_data(base: Path, cpar: Any, frames: Any) -> Any:
     return frame_data, None
 
 
+def _flat_targets_from_frame_rows(cam_ids, rows, cals, cpar):
+    """Flat-metric (n, n_cams, 2) array for one stored frame's rows."""
+    from openptv2.algorithms.orientation import COORD_UNUSED
+    from openptv2.algorithms.trafo import correct_brown_affine_batch, pixel_to_metric_batch
+
+    n_cams = len(cals)
+    targets = np.full((len(cam_ids), n_cams, 2), COORD_UNUSED, dtype=np.float64)
+    for cam in range(n_cams):
+        if rows[cam] is None:
+            continue
+        sel = np.flatnonzero(cam_ids[:, cam] >= 0)
+        if not len(sel):
+            continue
+        cal, a = cals[cam], cals[cam].added_par
+        xy = np.ascontiguousarray(rows[cam][cam_ids[sel, cam]][:, 1:3], dtype=np.float64)
+        met = np.ascontiguousarray(pixel_to_metric_batch(xy, cpar), dtype=np.float64)
+        flat = np.asarray(correct_brown_affine_batch(
+            met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she  # type: ignore[arg-type, unused-ignore]
+        ))
+        targets[sel, cam, 0] = flat[:, 0] - cal.int_par.xh
+        targets[sel, cam, 1] = flat[:, 1] - cal.int_par.yh
+    return targets
+
+
 def retriangulate_store(
     store_or_base: Any,
     cals: list[Calibration],
@@ -1404,11 +1431,7 @@ def retriangulate_store(
     sharpens real-vs-ghost separation immediately for subsequent tracking runs
     without needing to re-run 2D target detection.
     """
-    from openptv2.algorithms.orientation import COORD_UNUSED, multi_cam_point_positions
-    from openptv2.algorithms.trafo import (
-        correct_brown_affine_batch,
-        pixel_to_metric_batch,
-    )
+    from openptv2.algorithms.orientation import multi_cam_point_positions
     from openptv2.point_quality import read_frame_arrays
     from openptv2.storage import RunStore, find_existing_store
 
@@ -1432,28 +1455,7 @@ def retriangulate_store(
         pos, cam_ids, rows = read_frame_arrays(store, f, n_cams)
         if len(pos) == 0:
             continue
-        targets = np.full((len(pos), n_cams, 2), COORD_UNUSED, dtype=np.float64)
-        for cam in range(n_cams):
-            if rows[cam] is None:
-                continue
-            sel = np.flatnonzero(cam_ids[:, cam] >= 0)
-            if not len(sel):
-                continue
-            cal = cals[cam]
-            a = cal.added_par
-            xy = np.ascontiguousarray(
-                rows[cam][cam_ids[sel, cam]][:, 1:3], dtype=np.float64
-            )
-            met = np.ascontiguousarray(
-                pixel_to_metric_batch(xy, cpar), dtype=np.float64
-            )
-            flat = np.asarray(
-                correct_brown_affine_batch(
-                    met, a.k1, a.k2, a.k3, a.p1, a.p2, a.scx, a.she  # type: ignore[arg-type, unused-ignore]
-                )
-            )
-            targets[sel, cam, 0] = flat[:, 0] - cal.int_par.xh
-            targets[sel, cam, 1] = flat[:, 1] - cal.int_par.yh
+        targets = _flat_targets_from_frame_rows(cam_ids, rows, cals, cpar)
         new_pos, rcm_after = multi_cam_point_positions(targets, cpar, cals)
         rcm_after = np.asarray(rcm_after, dtype=np.float64)
         rcm_after_list.append(rcm_after[np.isfinite(rcm_after)])
@@ -1521,38 +1523,46 @@ def tracer_self_calibrate(
 
     n_cams = cpar.num_cams
 
+    def _stored_obs_pix(cur_cals, p, stored_pix):
+        """Stored observations within the (loose) reprojected tolerance."""
+        pix = {}
+        for cam, (px, py) in stored_pix.items():
+            proj = _reproject_px(cur_cals[cam], cpar.mm, p, cpar)
+            if np.hypot(px - proj[0], py - proj[1]) <= max(tol_px * 2.0, 4.0):
+                pix[cam] = (px, py)
+        return pix
+
+    def _nearest_det_pix(cur_cals, p, det):
+        """Nearest detected target per camera within ``tol_px``."""
+        pix = {}
+        for cam in range(n_cams):
+            d = det[cam]
+            if len(d) == 0:
+                continue
+            proj = _reproject_px(cur_cals[cam], cpar.mm, p, cpar)
+            dist = np.hypot(d[:, 0] - proj[0], d[:, 1] - proj[1])
+            j = int(np.argmin(dist))
+            if dist[j] <= tol_px:
+                pix[cam] = (float(d[j, 0]), float(d[j, 1]))
+        return pix
+
     def _gather_candidates(cur_cals):
         """Build candidate (obs, seed, linked) lists under ``cur_cals``."""
         obs, seed, lnk = [], [], []
         for fd in frame_data:
-            pts = fd["pts"]
-            det = fd["det"]
-            stored_obs = fd["stored_obs"]
-            linked = fd["linked"]
-            for i, p in enumerate(pts):
-                pix = {}
-                if stored_obs is not None and len(stored_obs[i]) >= min_cams:
-                    for cam, (px, py) in stored_obs[i].items():
-                        proj = _reproject_px(cur_cals[cam], cpar.mm, p, cpar)
-                        if np.hypot(px - proj[0], py - proj[1]) <= max(
-                            tol_px * 2.0, 4.0
-                        ):
-                            pix[cam] = (px, py)
+            for i, p in enumerate(fd["pts"]):
+                stored_obs = fd["stored_obs"]
+                pix = (
+                    _stored_obs_pix(cur_cals, p, stored_obs[i])
+                    if stored_obs is not None and len(stored_obs[i]) >= min_cams
+                    else {}
+                )
                 if len(pix) < min_cams:
-                    pix = {}
-                    for cam in range(n_cams):
-                        d = det[cam]
-                        if len(d) == 0:
-                            continue
-                        proj = _reproject_px(cur_cals[cam], cpar.mm, p, cpar)
-                        dist = np.hypot(d[:, 0] - proj[0], d[:, 1] - proj[1])
-                        j = int(np.argmin(dist))
-                        if dist[j] <= tol_px:
-                            pix[cam] = (float(d[j, 0]), float(d[j, 1]))
+                    pix = _nearest_det_pix(cur_cals, p, fd["det"])
                 if len(pix) >= min_cams:
                     obs.append(pix)
                     seed.append(p)
-                    lnk.append(bool(linked[i]))
+                    lnk.append(bool(fd["linked"][i]))
         return (
             obs,
             np.asarray(seed, dtype=np.float64).reshape(-1, 3),
@@ -1629,19 +1639,8 @@ def tracer_self_calibrate(
         flush=True,
     )
 
-    def _fit(obs_list, seed_xyz, pt_weights, cur_cals, cam_badness):
-        """One coupled joint fit over free-camera exteriors and real 3D points."""
-        cur = [copy.deepcopy(c) for c in cur_cals]
-        seed = np.asarray(seed_xyz, dtype=np.float64).reshape(-1, 3)
-        n_pts = len(obs_list)
-
-        # Camera focus weights: emphasize cameras with higher badness so the shared
-        # 3D points and camera adjustments pull the worst cameras into alignment.
-        cam_focus = np.ones(n_cams, dtype=np.float64)
-        if focus_cameras and cam_badness is not None:
-            b = np.asarray(cam_badness, dtype=np.float64)
-            cam_focus = np.clip(b / max(float(np.mean(b)), 1e-6), 0.75, 1.5)
-
+    def _fit_observations(obs_list, pt_weights, cam_focus, cpar):
+        """Per-camera (row indices, metric coords, focus*point weights)."""
         cam_rows, cam_mets, cam_w = {}, {}, {}
         for cam in range(n_cams):
             rows, mets, ws = [], [], []
@@ -1655,6 +1654,22 @@ def tracer_self_calibrate(
             cam_rows[cam] = np.asarray(rows, dtype=int)
             cam_mets[cam] = np.asarray(mets, dtype=np.float64).reshape(-1, 2)
             cam_w[cam] = np.asarray(ws, dtype=np.float64)[:, None]
+        return cam_rows, cam_mets, cam_w
+
+    def _fit(obs_list, seed_xyz, pt_weights, cur_cals, cam_badness):
+        """One coupled joint fit over free-camera exteriors and real 3D points."""
+        cur = [copy.deepcopy(c) for c in cur_cals]
+        seed = np.asarray(seed_xyz, dtype=np.float64).reshape(-1, 3)
+        n_pts = len(obs_list)
+
+        # Camera focus weights: emphasize cameras with higher badness so the shared
+        # 3D points and camera adjustments pull the worst cameras into alignment.
+        cam_focus = np.ones(n_cams, dtype=np.float64)
+        if focus_cameras and cam_badness is not None:
+            b = np.asarray(cam_badness, dtype=np.float64)
+            cam_focus = np.clip(b / max(float(np.mean(b)), 1e-6), 0.75, 1.5)
+
+        cam_rows, cam_mets, cam_w = _fit_observations(obs_list, pt_weights, cam_focus, cpar)
 
         base_pos = {
             c: np.asarray(cur[c].get_pos(), dtype=np.float64) for c in free_cams
