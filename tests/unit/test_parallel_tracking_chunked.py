@@ -287,3 +287,26 @@ def test_chunked_tracking_with_postprocessing(cavity_test_env):
     assert nlinks > 0
     assert store.sealed
     assert len(store.traj_index()["trajid"]) > 0
+
+
+def test_stitch_maps_overlap_particles_to_retained_rows(tmp_path):
+    """Independent windows may add, omit or reorder particles at a seam."""
+    from openptv2.tracking_chunked import ChunkTrackingResult, stitch_chunked_linkages
+
+    def rows(prev, following, xs):
+        xyz = np.zeros((len(xs), 3))
+        xyz[:, 0] = xs
+        return np.array(prev), np.array(following), xyz, None
+
+    left = ChunkTrackingResult(0, 13, 14, 13, 13, 0, 0, {
+        13: rows([-1]*4, [0, 1, 2, 3], [1, 2, 3, 4]),
+        14: rows([0, 1, 2, 3], [-2]*4, [10, 20, 30, 40]),
+    })
+    right = ChunkTrackingResult(1, 13, 14, 14, 14, 0, 0, {
+        13: rows([-1]*3, [1, 0, 2], [1, 3, 4]),
+        14: rows([1, 0, 2, -1, -1], [-2]*5, [30, 10, 40, 40, 50]),
+    })
+    store = RunStore(tmp_path / "run.zarr", mode="w")
+    assert stitch_chunked_linkages([right, left], 13, 14, store=store) == (4, 2)
+    np.testing.assert_array_equal(store.read_linkage(13)[1], [1, -2, 0, -2])
+    np.testing.assert_array_equal(store.read_linkage(14)[0], [2, 0, -1, -1, -1])

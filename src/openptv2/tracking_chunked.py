@@ -16,6 +16,7 @@ from typing import Any, Literal, Optional, cast
 import numpy as np
 
 from openptv2.algorithms.calibration import Calibration
+from openptv2.algorithms.constants import NEXT_NONE, PREV_NONE
 from openptv2.algorithms.parameters import (
     ControlPar,
     SequencePar,
@@ -255,6 +256,40 @@ def _track_single_chunk(
             os.chdir(cwd_orig)
 
 
+def _boundary_links(left: ChunkTrackingResult, right: ChunkTrackingResult):
+    """Translate the left window's reciprocal links into the retained row order.
+
+    Tracking may add particles independently in each window. Only the right
+    window owns the destination frame. Never borrow its source row numbers
+    or guess a match for a missing or ambiguous position.
+    """
+    f = left.valid_last
+    following = np.full_like(left.linkages[f][1], NEXT_NONE)
+    previous = np.full_like(right.linkages[f + 1][0], PREV_NONE)
+    if f + 1 not in left.linkages:
+        return following, previous
+
+    def unique_rows(positions):
+        indices = {}
+        for index, row in enumerate(positions):
+            key = tuple(row)
+            indices[key] = index if key not in indices else None
+        return indices
+
+    old_prev, _, old_pos, _ = left.linkages[f + 1]
+    retained = unique_rows(right.linkages[f + 1][2])
+    old_next = left.linkages[f][1]
+    for key, old in unique_rows(old_pos).items():
+        new = retained.get(key)
+        if old is None or new is None:
+            continue
+        source = old_prev[old]
+        if 0 <= source < len(old_next) and old_next[source] == old:
+            following[source] = new
+            previous[new] = source
+    return following, previous
+
+
 def stitch_chunked_linkages(
     results: list[ChunkTrackingResult],
     first: int,
@@ -271,12 +306,19 @@ def stitch_chunked_linkages(
         (total_npart, total_nlinks)
     """
     results_sorted = sorted(results, key=lambda r: r.chunk_idx)
-    num_chunks = len(results_sorted)
+    seam_prev = {}
+    seam_next = {}
+    for left, right in zip(results_sorted, results_sorted[1:]):
+        f = left.valid_last
+        if f + 1 != right.valid_first:
+            raise ValueError("Tracking chunks must have adjacent valid intervals")
+        if f in left.linkages and f + 1 in right.linkages:
+            seam_next[f], seam_prev[f + 1] = _boundary_links(left, right)
 
     total_links = 0
     total_parts = 0
 
-    for idx, res in enumerate(results_sorted):
+    for res in results_sorted:
         v_first = res.valid_first
         v_last = res.valid_last
 
@@ -285,22 +327,8 @@ def stitch_chunked_linkages(
                 continue
 
             prev_ids, next_ids, pos_3d, prio_arr = res.linkages[f]
-            prev_stitched = prev_ids.copy()
-            next_stitched = next_ids.copy()
-
-            # At left boundary frame (v_first) for chunk idx > 0:
-            # prev link (f-1 -> f) comes from previous chunk (idx - 1)
-            if f == v_first and idx > 0:
-                prev_chunk = results_sorted[idx - 1]
-                if f in prev_chunk.linkages:
-                    prev_stitched = prev_chunk.linkages[f][0]
-
-            # At right boundary frame (v_last) for chunk idx < num_chunks - 1:
-            # next link (f -> f+1) comes from next chunk (idx + 1)
-            if f == v_last and idx < num_chunks - 1:
-                next_chunk = results_sorted[idx + 1]
-                if f in next_chunk.linkages:
-                    next_stitched = next_chunk.linkages[f][1]
+            prev_stitched = seam_prev.get(f, prev_ids)
+            next_stitched = seam_next.get(f, next_ids)
 
             # Accumulate npart and nlinks over forward steps (f < last) matching Tracker definition
             if f < last:
