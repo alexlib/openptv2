@@ -11,6 +11,9 @@ jobs:
   test:
     name: Test (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      id-token: write # lets the Repowise coverage upload prove it comes from this repository
     strategy:
       fail-fast: false
       matrix:
@@ -38,12 +41,46 @@ jobs:
         # Minimal correctness gate -- see docs/plans/2026-08-26-zarr-only-v0.5.6-plan.md
         # (Phase 3c). The full suite runs locally / nightly via
         # scripts/run_regression_tests.py, not on every push.
-        run: uv run pytest -m ci --tb=short -q
+        run: uv run pytest -m ci --tb=short -q --cov --cov-report=xml
         env:
           # Headless linux runners have no display; without this every
           # tests/gui import dies at collection ("No pyface.toolkits
           # plugin could be loaded for qt").
           QT_QPA_PLATFORM: offscreen
+
+      # Dependency CVE audit (non-blocking: pillow/tables currently have
+      # known CVEs with no fixed release; surface them instead of hiding).
+      - name: Audit dependencies (pip-audit)
+        continue-on-error: true
+        run: uvx pip-audit
+
+      # Upload the coverage.xml written above to Repowise (Linux only: the
+      # upload script is bash). Never fails the job.
+      - name: Upload coverage to Repowise
+        if: always() && runner.os == 'Linux'
+        continue-on-error: true
+        env:
+          REPORTS: "coverage.xml"
+          PATH_PREFIX: ""
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          shopt -s globstar nullglob
+          files=()
+          for pattern in $REPORTS; do for f in $pattern; do [ -f "$f" ] && files+=(-F "report=@$f"); done; done
+          if [ ${#files[@]} -eq 0 ]; then echo "::warning::Repowise: no coverage report found at: $REPORTS"; exit 0; fi
+          auth=()
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            token=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=repowise" | jq -r '.value // empty' || true)
+            [ -n "$token" ] && auth=(-H "Authorization: Bearer $token")
+          fi
+          curl -sS --fail-with-body --max-time 60 "${auth[@]}" "${files[@]}" \
+            -F "repository=$GITHUB_REPOSITORY" -F "head_sha=$HEAD_SHA" -F "pr_number=$PR_NUMBER" \
+            -F "event=$GITHUB_EVENT_NAME" -F "run_url=$RUN_URL" -F "workspace=$GITHUB_WORKSPACE" \
+            -F "path_prefix=$PATH_PREFIX" \
+            https://api.repowise.dev/ci/coverage \
+            || echo "::warning::Repowise: coverage upload failed; see the message above."
 
   lint:
     name: Lint (ruff)
