@@ -958,9 +958,8 @@ def _read_gray_uint8(imname: Path) -> np.ndarray:
 def _read_frame_from_native_zarr(pm, ptv_params, apply_negative, num_cams, frame):
     """Try reading one frame's per-camera images from res/images.zarr.
 
-    Returns the image list on success (the caller subtracts the background;
-    the ROI mask is not applied to these images) or None to fall back to the
-    on-disk file path.
+    Returns the image list on success (the caller subtracts the background
+    and applies the ROI mask) or None to fall back to the on-disk file path.
     """
     zarr_img_path = Path("res/images.zarr")
     if not zarr_img_path.exists():
@@ -1011,7 +1010,8 @@ def read_frame_images(pm, img_base_names, num_cams, frame) -> List[np.ndarray]:
       are never written to disk — detection and stereo matching consume
       them directly.
     In both modes the per-camera background mask (``masking`` section) is
-    subtracted per view afterwards.
+    subtracted per view afterwards, and the per-camera ROI mask
+    (``mask_{i_cam}.txt``) is applied afterwards.
     """
     ptv_params = pm.get_parameter("ptv") or {}
     masking_params = pm.get_parameter("masking") or {}
@@ -1022,7 +1022,10 @@ def read_frame_images(pm, img_base_names, num_cams, frame) -> List[np.ndarray]:
         pm, ptv_params, apply_negative, num_cams, frame
     )
     if zarr_images is not None:
-        return apply_backgrounds(zarr_images, masking_params, getattr(pm, "exp_path", None))
+        zarr_images = apply_backgrounds(
+            zarr_images, masking_params, getattr(pm, "exp_path", None)
+        )
+        return [apply_roi_mask(img, i_cam) for i_cam, img in enumerate(zarr_images)]
 
     if ptv_params.get("splitter", False):
         imname = _frame_image_name(img_base_names[0], frame)
