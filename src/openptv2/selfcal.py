@@ -234,6 +234,50 @@ class SelfCalResult:
     cpar: Any = None                               # ``cpar`` with the fitted multimedia (the input one when none was free)
 
 
+def _append_anchor_observations(
+    obs_px: np.ndarray,
+    x0: np.ndarray,
+    cals: list,
+    cpar: Any,
+    vpar: Any,
+    n_cams: int,
+    n_tr: int,
+    body: Any,
+    dumbbell: Any,
+) -> tuple[np.ndarray, np.ndarray, Any, Any, Any]:
+    """Append known-body / dumbbell anchor rows to ``obs_px``/``x0``.
+
+    Returns ``(obs_px, x0, body_idx, db_a, db_b)``; the ``*_idx``/``db_*``
+    are ``None`` when the corresponding anchor is absent.
+    """
+    body_idx = db_a = db_b = None
+    extra_obs, extra_x0 = [], []
+    if body is not None:
+        body_idx = n_tr + np.arange(len(body.xyz))
+        extra_obs.append(np.asarray(body.obs_px, float))
+        extra_x0.append(np.asarray(body.xyz, float))
+    if dumbbell is not None:
+        d_obs = np.asarray(dumbbell.obs_px, float)  # (K, 2, C, 2)
+        k = len(d_obs)
+        flat_obs = d_obs.reshape(2 * k, n_cams, 2)
+        xyz0 = dumbbell.xyz0
+        if xyz0 is None:
+            if vpar is None:
+                raise ValueError(
+                    "vpar is required to triangulate dumbbell starting positions"
+                )
+            xyz0 = triangulate_pixels(flat_obs, cals, cpar, vpar)
+        start = n_tr + (0 if body is None else len(body.xyz))
+        db_a = start + 2 * np.arange(k)
+        db_b = db_a + 1
+        extra_obs.append(flat_obs)
+        extra_x0.append(np.asarray(xyz0, float).reshape(2 * k, 3))
+    if extra_obs:
+        obs_px = np.concatenate([obs_px] + extra_obs)
+        x0 = np.concatenate([x0] + extra_x0)
+    return obs_px, x0, body_idx, db_a, db_b
+
+
 def joint_self_calibrate(
     obs_px: np.ndarray,
     x0: np.ndarray,
@@ -293,29 +337,9 @@ def joint_self_calibrate(
     x0 = np.asarray(x0, float)
     n_tr = len(obs_px)
     n_cams = obs_px.shape[1]
-    body_idx = db_a = db_b = None
-    extra_obs, extra_x0 = [], []
-    if body is not None:
-        body_idx = n_tr + np.arange(len(body.xyz))
-        extra_obs.append(np.asarray(body.obs_px, float))
-        extra_x0.append(np.asarray(body.xyz, float))
-    if dumbbell is not None:
-        d_obs = np.asarray(dumbbell.obs_px, float)                      # (K, 2, C, 2)
-        k = len(d_obs)
-        flat_obs = d_obs.reshape(2 * k, n_cams, 2)
-        xyz0 = dumbbell.xyz0
-        if xyz0 is None:
-            if vpar is None:
-                raise ValueError("vpar is required to triangulate dumbbell starting positions")
-            xyz0 = triangulate_pixels(flat_obs, cals, cpar, vpar)
-        start = n_tr + (0 if body is None else len(body.xyz))
-        db_a = start + 2 * np.arange(k)
-        db_b = db_a + 1
-        extra_obs.append(flat_obs)
-        extra_x0.append(np.asarray(xyz0, float).reshape(2 * k, 3))
-    if extra_obs:
-        obs_px = np.concatenate([obs_px] + extra_obs)
-        x0 = np.concatenate([x0] + extra_x0)
+    obs_px, x0, body_idx, db_a, db_b = _append_anchor_observations(
+        obs_px, x0, cals, cpar, vpar, n_cams, n_tr, body, dumbbell
+    )
     if residual_mode not in ("reprojection", "ray", "ray_then_reprojection"):
         raise ValueError(
             f"residual_mode must be 'reprojection', 'ray' or 'ray_then_reprojection', got {residual_mode!r}"
