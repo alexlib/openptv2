@@ -7,7 +7,7 @@ import numpy as np
 import yaml
 
 
-def path_evidence(run_dir, pixels):
+def view_reader(run_dir):
     cfg = yaml.safe_load((run_dir / "parameters_Run1.yaml").read_text())
     pattern = cfg["sequence"]["base_name"][0]
     order = cfg["ptv"].get("splitter_order") or [0, 1, 3, 2]
@@ -28,6 +28,12 @@ def path_evidence(run_dir, pixels):
             .transpose(0, 2, 1, 3)
             .reshape(4, h // 2, w // 2)
         )
+
+    return views, order
+
+
+def path_evidence(run_dir, pixels):
+    views, order = view_reader(run_dir)
 
     def cost(f, i, g, j):
         # Short gaps only. Interpolate the two measured centroids within

@@ -96,7 +96,8 @@ def visibility(root, truth):
         xy = truth["pixel_xy_per_cam"][sel].reshape(-1, 4, 2)
         for c, (x, y) in enumerate(((0, 0), (512, 0), (512, 512), (0, 512))):
             _, components = cv2.connectedComponents(mask[y : y + 512, x : x + 512])
-            q = np.rint(xy[:, c])
+            # Renderer stamps truth coordinates at (x - 0.5, y - 0.5).
+            q = np.rint(xy[:, c] - 0.5)
             valid = ((q >= 0) & (q < 512)).all(1)
             ids = truth["particle_id"][sel][valid]
             lab = components[tuple(q[valid].astype(int).T[::-1])]
