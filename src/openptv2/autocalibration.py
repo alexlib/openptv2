@@ -1396,7 +1396,10 @@ def _load_tracer_frame_data(base: Path, cpar: Any, frames: Any) -> Any:
 def _flat_targets_from_frame_rows(cam_ids, rows, cals, cpar):
     """Flat-metric (n, n_cams, 2) array for one stored frame's rows."""
     from openptv2.algorithms.orientation import COORD_UNUSED
-    from openptv2.algorithms.trafo import correct_brown_affine_batch, pixel_to_metric_batch
+    from openptv2.algorithms.trafo import (
+        correct_brown_affine_batch,
+        pixel_to_metric_batch,
+    )
 
     n_cams = len(cals)
     targets = np.full((len(cam_ids), n_cams, 2), COORD_UNUSED, dtype=np.float64)
