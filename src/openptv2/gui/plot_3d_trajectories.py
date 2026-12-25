@@ -36,6 +36,21 @@ def _extract_xyz_mm(traj) -> np.ndarray:
         return arr
 
 
+def _valid_trajectories(trajectories: Sequence) -> list:
+    """Trajectories with a positive id, in input order."""
+    valid_trajs = []
+    for traj in trajectories:
+        tid = getattr(traj, "trajid", lambda: 1)() if hasattr(traj, "trajid") else 1
+        if callable(tid):
+            try:
+                tid = tid()
+            except Exception:
+                tid = 1
+        if tid > 0:
+            valid_trajs.append(traj)
+    return valid_trajs
+
+
 def build_3d_trajectories_figure(
     trajectories: Sequence,
     bounds=None,
@@ -79,17 +94,8 @@ def build_3d_trajectories_figure(
     except AttributeError:
         cmap_obj = plt.cm.get_cmap(cmap)
 
-    valid_trajs = []
+    valid_trajs = _valid_trajectories(trajectories)
     all_pos = []
-    for traj in trajectories:
-        tid = getattr(traj, "trajid", lambda: 1)() if hasattr(traj, "trajid") else 1
-        if callable(tid):
-            try:
-                tid = tid()
-            except Exception:
-                tid = 1
-        if tid > 0:
-            valid_trajs.append(traj)
 
     # Collect (segment, vertical-velocity) pairs first so the diverging
     # norm can be fit symmetrically over the whole figure.
