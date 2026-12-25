@@ -1297,7 +1297,8 @@ def camera_ghost_diagnostics(obs_list, seed_xyz, cals, cpar, *, max_ghost_prob=0
 
 def _read_tracer_frame_targets(store, frame, n_cams):
     """Per-camera (rows, pixel det array) for one frame; rows=None if absent."""
-    det, rows_per_cam = [], []
+    det: list[np.ndarray] = []
+    rows_per_cam: list[np.ndarray | None] = []
     for cam in range(n_cams):
         key = f"targets/cam_{cam}/frame_{frame:06d}"
         if key in store.root:

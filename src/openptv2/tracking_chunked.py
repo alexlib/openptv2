@@ -256,7 +256,9 @@ def _track_single_chunk(
             os.chdir(cwd_orig)
 
 
-def _boundary_links(left: ChunkTrackingResult, right: ChunkTrackingResult):
+def _boundary_links(
+    left: ChunkTrackingResult, right: ChunkTrackingResult
+) -> tuple[np.ndarray, np.ndarray]:
     """Translate the left window's reciprocal links into the retained row order.
 
     Tracking may add particles independently in each window. Only the right
@@ -269,7 +271,7 @@ def _boundary_links(left: ChunkTrackingResult, right: ChunkTrackingResult):
     if f + 1 not in left.linkages:
         return following, previous
 
-    def unique_rows(positions):
+    def unique_rows(positions: np.ndarray) -> dict[tuple[Any, ...], int | None]:
         indices = {}
         for index, row in enumerate(positions):
             key = tuple(row)
