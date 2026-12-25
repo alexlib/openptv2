@@ -40,3 +40,7 @@ python -m scripts.overlap_recovery.predict "$root/syn1/test" joins.csv --first 1
 ```
 
 The prediction command reads only the run directory. It exports one-based frame numbers and zero-based observation rows to a new CSV. The example budget matches the strict reference on that block. It is not a universal setting. The feature currently assumes a four-quadrant 8-bit recording, adjacent reciprocal input links and the Synthetic-CompleteTest naming convention. The benchmark writes join fingerprints to stderr and block metrics to stdout. The committed results.jsonl contains the original block scores.
+
+## Further experiments
+
+[Blind continuation search and WP1/WP2 validation](Blind-search.md) covers competing gaps, empirical controls and reproduction.

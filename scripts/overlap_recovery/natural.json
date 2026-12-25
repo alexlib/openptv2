@@ -1,0 +1,502 @@
+[
+  {
+    "name": "synthetic",
+    "first": 101,
+    "pools": {
+      "motion": 1193,
+      "flow": 1194,
+      "light": 1193
+    },
+    "budgets": {
+      "strict04": {
+        "stock": {
+          "joins": 1026,
+          "same": 891,
+          "switch": 6,
+          "unknown": 129
+        },
+        "motion": {
+          "joins": 1026,
+          "same": 905,
+          "switch": 3,
+          "unknown": 118,
+          "shared_with_stock": 973
+        },
+        "flow": {
+          "joins": 1026,
+          "same": 905,
+          "switch": 2,
+          "unknown": 119,
+          "shared_with_stock": 973
+        },
+        "light": {
+          "joins": 1026,
+          "same": 901,
+          "switch": 1,
+          "unknown": 124,
+          "shared_with_stock": 970
+        }
+      },
+      "strict08": {
+        "stock": {
+          "joins": 1142,
+          "same": 961,
+          "switch": 36,
+          "unknown": 145
+        },
+        "motion": {
+          "joins": 1142,
+          "same": 970,
+          "switch": 25,
+          "unknown": 147,
+          "shared_with_stock": 1124
+        },
+        "flow": {
+          "joins": 1142,
+          "same": 970,
+          "switch": 25,
+          "unknown": 147,
+          "shared_with_stock": 1125
+        },
+        "light": {
+          "joins": 1142,
+          "same": 970,
+          "switch": 25,
+          "unknown": 147,
+          "shared_with_stock": 1125
+        }
+      },
+      "default08": {
+        "stock": {
+          "joins": 1145,
+          "same": 962,
+          "switch": 38,
+          "unknown": 145
+        },
+        "motion": {
+          "joins": 1145,
+          "same": 970,
+          "switch": 27,
+          "unknown": 148,
+          "shared_with_stock": 1129
+        },
+        "flow": {
+          "joins": 1145,
+          "same": 970,
+          "switch": 27,
+          "unknown": 148,
+          "shared_with_stock": 1128
+        },
+        "light": {
+          "joins": 1145,
+          "same": 970,
+          "switch": 26,
+          "unknown": 149,
+          "shared_with_stock": 1128
+        }
+      }
+    }
+  },
+  {
+    "name": "synthetic",
+    "first": 201,
+    "pools": {
+      "motion": 1119,
+      "flow": 1122,
+      "light": 1119
+    },
+    "budgets": {
+      "strict04": {
+        "stock": {
+          "joins": 945,
+          "same": 807,
+          "switch": 1,
+          "unknown": 137
+        },
+        "motion": {
+          "joins": 945,
+          "same": 822,
+          "switch": 0,
+          "unknown": 123,
+          "shared_with_stock": 887
+        },
+        "flow": {
+          "joins": 945,
+          "same": 819,
+          "switch": 0,
+          "unknown": 126,
+          "shared_with_stock": 885
+        },
+        "light": {
+          "joins": 945,
+          "same": 822,
+          "switch": 0,
+          "unknown": 123,
+          "shared_with_stock": 885
+        }
+      },
+      "strict08": {
+        "stock": {
+          "joins": 1073,
+          "same": 889,
+          "switch": 15,
+          "unknown": 169
+        },
+        "motion": {
+          "joins": 1073,
+          "same": 895,
+          "switch": 9,
+          "unknown": 169,
+          "shared_with_stock": 1058
+        },
+        "flow": {
+          "joins": 1073,
+          "same": 896,
+          "switch": 7,
+          "unknown": 170,
+          "shared_with_stock": 1059
+        },
+        "light": {
+          "joins": 1073,
+          "same": 896,
+          "switch": 8,
+          "unknown": 169,
+          "shared_with_stock": 1058
+        }
+      },
+      "default08": {
+        "stock": {
+          "joins": 1074,
+          "same": 889,
+          "switch": 15,
+          "unknown": 170
+        },
+        "motion": {
+          "joins": 1074,
+          "same": 896,
+          "switch": 9,
+          "unknown": 169,
+          "shared_with_stock": 1060
+        },
+        "flow": {
+          "joins": 1074,
+          "same": 896,
+          "switch": 8,
+          "unknown": 170,
+          "shared_with_stock": 1060
+        },
+        "light": {
+          "joins": 1074,
+          "same": 896,
+          "switch": 8,
+          "unknown": 170,
+          "shared_with_stock": 1060
+        }
+      }
+    }
+  },
+  {
+    "name": "synthetic",
+    "first": 301,
+    "pools": {
+      "motion": 1116,
+      "flow": 1118,
+      "light": 1116
+    },
+    "budgets": {
+      "strict04": {
+        "stock": {
+          "joins": 972,
+          "same": 835,
+          "switch": 4,
+          "unknown": 133
+        },
+        "motion": {
+          "joins": 972,
+          "same": 844,
+          "switch": 1,
+          "unknown": 127,
+          "shared_with_stock": 918
+        },
+        "flow": {
+          "joins": 972,
+          "same": 844,
+          "switch": 1,
+          "unknown": 127,
+          "shared_with_stock": 915
+        },
+        "light": {
+          "joins": 972,
+          "same": 842,
+          "switch": 1,
+          "unknown": 129,
+          "shared_with_stock": 915
+        }
+      },
+      "strict08": {
+        "stock": {
+          "joins": 1091,
+          "same": 909,
+          "switch": 22,
+          "unknown": 160
+        },
+        "motion": {
+          "joins": 1091,
+          "same": 916,
+          "switch": 13,
+          "unknown": 162,
+          "shared_with_stock": 1076
+        },
+        "flow": {
+          "joins": 1091,
+          "same": 917,
+          "switch": 13,
+          "unknown": 161,
+          "shared_with_stock": 1075
+        },
+        "light": {
+          "joins": 1091,
+          "same": 917,
+          "switch": 11,
+          "unknown": 163,
+          "shared_with_stock": 1074
+        }
+      },
+      "default08": {
+        "stock": {
+          "joins": 1093,
+          "same": 909,
+          "switch": 22,
+          "unknown": 162
+        },
+        "motion": {
+          "joins": 1093,
+          "same": 917,
+          "switch": 14,
+          "unknown": 162,
+          "shared_with_stock": 1079
+        },
+        "flow": {
+          "joins": 1093,
+          "same": 917,
+          "switch": 14,
+          "unknown": 162,
+          "shared_with_stock": 1078
+        },
+        "light": {
+          "joins": 1093,
+          "same": 917,
+          "switch": 12,
+          "unknown": 164,
+          "shared_with_stock": 1076
+        }
+      }
+    }
+  },
+  {
+    "name": "wp1",
+    "first": 101,
+    "pools": {
+      "motion": 2147,
+      "flow": 2147
+    },
+    "budgets": {
+      "strict04": {
+        "stock": {
+          "joins": 1415,
+          "covered": 1415,
+          "samples": 5705,
+          "possible": 7472,
+          "mean": 0.9379178445229681,
+          "median": 1.0,
+          "two_missing": 453
+        },
+        "motion": {
+          "joins": 1415,
+          "covered": 1415,
+          "samples": 5552,
+          "possible": 7256,
+          "mean": 0.94188074204947,
+          "median": 1.0,
+          "two_missing": 399,
+          "shared_with_stock": 1314
+        },
+        "flow": {
+          "joins": 1415,
+          "covered": 1415,
+          "samples": 5585,
+          "possible": 7292,
+          "mean": 0.9416080683156656,
+          "median": 1.0,
+          "two_missing": 408,
+          "shared_with_stock": 1317
+        }
+      },
+      "strict08": {
+        "stock": {
+          "joins": 1652,
+          "covered": 1652,
+          "samples": 6628,
+          "possible": 8688,
+          "mean": 0.9219779055690073,
+          "median": 1.0,
+          "two_missing": 520
+        },
+        "motion": {
+          "joins": 1652,
+          "covered": 1652,
+          "samples": 6585,
+          "possible": 8624,
+          "mean": 0.9281527441485069,
+          "median": 1.0,
+          "two_missing": 504,
+          "shared_with_stock": 1621
+        },
+        "flow": {
+          "joins": 1652,
+          "covered": 1652,
+          "samples": 6588,
+          "possible": 8624,
+          "mean": 0.9289245359160613,
+          "median": 1.0,
+          "two_missing": 504,
+          "shared_with_stock": 1620
+        }
+      },
+      "default08": {
+        "stock": {
+          "joins": 1655,
+          "covered": 1655,
+          "samples": 6644,
+          "possible": 8712,
+          "mean": 0.92102970795569,
+          "median": 1.0,
+          "two_missing": 523
+        },
+        "motion": {
+          "joins": 1655,
+          "covered": 1655,
+          "samples": 6600,
+          "possible": 8644,
+          "mean": 0.9270765357502516,
+          "median": 1.0,
+          "two_missing": 506,
+          "shared_with_stock": 1624
+        },
+        "flow": {
+          "joins": 1655,
+          "covered": 1655,
+          "samples": 6606,
+          "possible": 8648,
+          "mean": 0.9276863041289023,
+          "median": 1.0,
+          "two_missing": 507,
+          "shared_with_stock": 1624
+        }
+      }
+    }
+  },
+  {
+    "name": "wp2",
+    "first": 101,
+    "pools": {
+      "motion": 2052,
+      "flow": 2063
+    },
+    "budgets": {
+      "strict04": {
+        "stock": {
+          "joins": 1366,
+          "covered": 1366,
+          "samples": 5470,
+          "possible": 7148,
+          "mean": 0.9402046730112249,
+          "median": 1.0,
+          "two_missing": 421
+        },
+        "motion": {
+          "joins": 1366,
+          "covered": 1366,
+          "samples": 5343,
+          "possible": 6940,
+          "mean": 0.9419283796974134,
+          "median": 1.0,
+          "two_missing": 369,
+          "shared_with_stock": 1259
+        },
+        "flow": {
+          "joins": 1366,
+          "covered": 1366,
+          "samples": 5348,
+          "possible": 6944,
+          "mean": 0.9417920326988776,
+          "median": 1.0,
+          "two_missing": 370,
+          "shared_with_stock": 1257
+        }
+      },
+      "strict08": {
+        "stock": {
+          "joins": 1595,
+          "covered": 1595,
+          "samples": 6353,
+          "possible": 8324,
+          "mean": 0.9213542319749216,
+          "median": 1.0,
+          "two_missing": 486
+        },
+        "motion": {
+          "joins": 1595,
+          "covered": 1595,
+          "samples": 6298,
+          "possible": 8240,
+          "mean": 0.9305501567398119,
+          "median": 1.0,
+          "two_missing": 465,
+          "shared_with_stock": 1563
+        },
+        "flow": {
+          "joins": 1595,
+          "covered": 1595,
+          "samples": 6300,
+          "possible": 8248,
+          "mean": 0.9307155172413794,
+          "median": 1.0,
+          "two_missing": 467,
+          "shared_with_stock": 1563
+        }
+      },
+      "default08": {
+        "stock": {
+          "joins": 1598,
+          "covered": 1598,
+          "samples": 6367,
+          "possible": 8344,
+          "mean": 0.9208760951188986,
+          "median": 1.0,
+          "two_missing": 488
+        },
+        "motion": {
+          "joins": 1598,
+          "covered": 1598,
+          "samples": 6309,
+          "possible": 8256,
+          "mean": 0.9295551731330831,
+          "median": 1.0,
+          "two_missing": 466,
+          "shared_with_stock": 1566
+        },
+        "flow": {
+          "joins": 1598,
+          "covered": 1598,
+          "samples": 6308,
+          "possible": 8260,
+          "mean": 0.9296138402169378,
+          "median": 1.0,
+          "two_missing": 467,
+          "shared_with_stock": 1566
+        }
+      }
+    }
+  }
+]

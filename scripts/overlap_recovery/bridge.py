@@ -32,6 +32,8 @@ def propose(
     weight: float = 0.0,
     min_gap: int = 0,
     gate: float = 3.0,
+    *,
+    velocity_provider: Callable | None = None,
 ) -> list[tuple[float, int, int, int, int]]:
     """Return sorted (cost, frame, row, next_frame, next_row) additions only.
 
@@ -96,6 +98,16 @@ def propose(
         if not ends.size:
             return {}
         motion, counts = _endpoint_motion(points, times, inward, ends)
+        if velocity_provider is not None:
+            local_rows = ends - offsets[np.searchsorted(frames, times[ends])]
+            keys = list(zip(times[ends].tolist(), local_rows.tolist()))
+            alternative = np.asarray(
+                velocity_provider(xyz, edges, keys, backward=inward is prev)
+            )
+            if alternative.shape != motion.shape:
+                raise ValueError("expected one forward velocity per endpoint")
+            valid = np.isfinite(alternative).all(axis=1)
+            motion[valid] = alternative[valid]
         groups_by_frame = {}
         bounds = np.searchsorted(ends, np.r_[offsets, len(points)])
         for frame, offset, lo, hi in zip(frames, offsets, bounds[:-1], bounds[1:]):
