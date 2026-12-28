@@ -1,0 +1,435 @@
+{
+  "counts": [
+    "missing_endpoint",
+    "broken",
+    "correct"
+  ],
+  "radius_px": {
+    "2": [
+      {
+        "views": 0,
+        "links": 2951,
+        "band": [
+          2856,
+          0,
+          95
+        ],
+        "holistic": [
+          2674,
+          0,
+          277
+        ],
+        "extended": [
+          2604,
+          14,
+          333
+        ],
+        "OpenLPT": [
+          1048,
+          8,
+          1895
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 56,
+        "extended_only_vs_OpenLPT": 40,
+        "OpenLPT_only_vs_extended": 1602
+      },
+      {
+        "views": 1,
+        "links": 24717,
+        "band": [
+          24514,
+          0,
+          203
+        ],
+        "holistic": [
+          20765,
+          0,
+          3952
+        ],
+        "extended": [
+          17893,
+          487,
+          6337
+        ],
+        "OpenLPT": [
+          7631,
+          42,
+          17044
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 2385,
+        "extended_only_vs_OpenLPT": 28,
+        "OpenLPT_only_vs_extended": 10735
+      },
+      {
+        "views": 2,
+        "links": 111874,
+        "band": [
+          98512,
+          2,
+          13360
+        ],
+        "holistic": [
+          59746,
+          5,
+          52123
+        ],
+        "extended": [
+          30762,
+          4947,
+          76165
+        ],
+        "OpenLPT": [
+          10854,
+          269,
+          100751
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 24042,
+        "extended_only_vs_OpenLPT": 284,
+        "OpenLPT_only_vs_extended": 24870
+      },
+      {
+        "views": 3,
+        "links": 254986,
+        "band": [
+          58547,
+          145,
+          196294
+        ],
+        "holistic": [
+          26295,
+          180,
+          228511
+        ],
+        "extended": [
+          6916,
+          3758,
+          244312
+        ],
+        "OpenLPT": [
+          519,
+          430,
+          254037
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 15801,
+        "extended_only_vs_OpenLPT": 215,
+        "OpenLPT_only_vs_extended": 9940
+      },
+      {
+        "views": 4,
+        "links": 217972,
+        "band": [
+          8071,
+          68,
+          209833
+        ],
+        "holistic": [
+          3188,
+          73,
+          214711
+        ],
+        "extended": [
+          775,
+          460,
+          216737
+        ],
+        "OpenLPT": [
+          127,
+          106,
+          217739
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 2026,
+        "extended_only_vs_OpenLPT": 20,
+        "OpenLPT_only_vs_extended": 1022
+      }
+    ],
+    "3": [
+      {
+        "views": 0,
+        "links": 15450,
+        "band": [
+          14526,
+          0,
+          924
+        ],
+        "holistic": [
+          11680,
+          3,
+          3767
+        ],
+        "extended": [
+          9326,
+          316,
+          5808
+        ],
+        "OpenLPT": [
+          3254,
+          23,
+          12173
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 2041,
+        "extended_only_vs_OpenLPT": 50,
+        "OpenLPT_only_vs_extended": 6415
+      },
+      {
+        "views": 1,
+        "links": 85115,
+        "band": [
+          68095,
+          1,
+          17019
+        ],
+        "holistic": [
+          44103,
+          5,
+          41007
+        ],
+        "extended": [
+          27281,
+          2765,
+          55069
+        ],
+        "OpenLPT": [
+          9915,
+          153,
+          75047
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 14062,
+        "extended_only_vs_OpenLPT": 130,
+        "OpenLPT_only_vs_extended": 20108
+      },
+      {
+        "views": 2,
+        "links": 203519,
+        "band": [
+          97101,
+          53,
+          106365
+        ],
+        "holistic": [
+          50142,
+          66,
+          153311
+        ],
+        "extended": [
+          20585,
+          5556,
+          177378
+        ],
+        "OpenLPT": [
+          6593,
+          389,
+          196537
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 24067,
+        "extended_only_vs_OpenLPT": 252,
+        "OpenLPT_only_vs_extended": 19411
+      },
+      {
+        "views": 3,
+        "links": 221701,
+        "band": [
+          12201,
+          135,
+          209365
+        ],
+        "holistic": [
+          6470,
+          156,
+          215075
+        ],
+        "extended": [
+          1667,
+          997,
+          219037
+        ],
+        "OpenLPT": [
+          355,
+          262,
+          221084
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 3962,
+        "extended_only_vs_OpenLPT": 139,
+        "OpenLPT_only_vs_extended": 2186
+      },
+      {
+        "views": 4,
+        "links": 86715,
+        "band": [
+          577,
+          26,
+          86112
+        ],
+        "holistic": [
+          273,
+          28,
+          86414
+        ],
+        "extended": [
+          91,
+          32,
+          86592
+        ],
+        "OpenLPT": [
+          62,
+          28,
+          86625
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 178,
+        "extended_only_vs_OpenLPT": 16,
+        "OpenLPT_only_vs_extended": 49
+      }
+    ],
+    "4": [
+      {
+        "views": 0,
+        "links": 57778,
+        "band": [
+          42113,
+          4,
+          15661
+        ],
+        "holistic": [
+          28548,
+          14,
+          29216
+        ],
+        "extended": [
+          19092,
+          1379,
+          37307
+        ],
+        "OpenLPT": [
+          6633,
+          75,
+          51070
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 8091,
+        "extended_only_vs_OpenLPT": 93,
+        "OpenLPT_only_vs_extended": 13856
+      },
+      {
+        "views": 1,
+        "links": 176494,
+        "band": [
+          90959,
+          44,
+          85491
+        ],
+        "holistic": [
+          53028,
+          50,
+          123416
+        ],
+        "extended": [
+          28144,
+          4405,
+          143945
+        ],
+        "OpenLPT": [
+          9822,
+          331,
+          166341
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 20529,
+        "extended_only_vs_OpenLPT": 201,
+        "OpenLPT_only_vs_extended": 22597
+      },
+      {
+        "views": 2,
+        "links": 223918,
+        "band": [
+          55778,
+          99,
+          168041
+        ],
+        "holistic": [
+          28814,
+          114,
+          194990
+        ],
+        "extended": [
+          11147,
+          3472,
+          209299
+        ],
+        "OpenLPT": [
+          3507,
+          336,
+          220075
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 14309,
+        "extended_only_vs_OpenLPT": 202,
+        "OpenLPT_only_vs_extended": 10978
+      },
+      {
+        "views": 3,
+        "links": 127703,
+        "band": [
+          3559,
+          64,
+          124080
+        ],
+        "holistic": [
+          2216,
+          75,
+          125412
+        ],
+        "extended": [
+          542,
+          404,
+          126757
+        ],
+        "OpenLPT": [
+          186,
+          108,
+          127409
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 1345,
+        "extended_only_vs_OpenLPT": 83,
+        "OpenLPT_only_vs_extended": 735
+      },
+      {
+        "views": 4,
+        "links": 26607,
+        "band": [
+          91,
+          4,
+          26512
+        ],
+        "holistic": [
+          62,
+          5,
+          26540
+        ],
+        "extended": [
+          25,
+          6,
+          26576
+        ],
+        "OpenLPT": [
+          31,
+          5,
+          26571
+        ],
+        "holistic_only_vs_extended": 0,
+        "extended_only_vs_holistic": 36,
+        "extended_only_vs_OpenLPT": 8,
+        "OpenLPT_only_vs_extended": 3
+      }
+    ]
+  }
+}

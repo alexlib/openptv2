@@ -1,0 +1,50 @@
+{
+  "revision": "d45cbccf7430300937df911700beafdc0eddc829",
+  "threads": 6,
+  "reported_stb_seconds": 171.18,
+  "inputs": {
+    "config.txt": "42f59bb257eabee3fcd6545ab432c230c0bd0f1c09819cbf5f5fe6534f057f57",
+    "tracerConfig.txt": "fb7b01da9af0cb5493e4256df9f52be899d7544a71f6ae76c72a4a367ba02684",
+    "manifest.csv": "86b913b70a0d61c12d29be2261551ae13521a43a389d1a9679b02bdfd3655e35",
+    "camFile/cam1.txt": "3a67422d03a24380e334ba16abd2f9cc795edd0cfe7b6356feff351525e3a0e1",
+    "camFile/cam2.txt": "74b2251795ae6f5a3c44206973a5f6de319a979d7015a5e77ace03e0f5191324",
+    "camFile/cam3.txt": "ae6422578209c7e7e05cb59db81ff505d8d2ef3c2d1982c5c89d004b29f7f7ec",
+    "camFile/cam4.txt": "273ee5d78734db7a3f6726e963445ea854402487f607c19abda6edd1310ff185"
+  },
+  "outputs": {
+    "ExitTrack_99.csv": {
+      "rows": 103243,
+      "tracks": 2026,
+      "sha256": "00758890cf46c743d2b1c2b54c720a1552b80c33f0f08c58879c77aca9476775"
+    },
+    "LongTrackActive_99.csv": {
+      "rows": 1094368,
+      "tracks": 12147,
+      "sha256": "37049b983b7d7cd7ee1f80581c9c9aa11020c65c57c4c808737d7efa119cfdcb"
+    },
+    "LongTrackInactive_99.csv": {
+      "rows": 748,
+      "tracks": 26,
+      "sha256": "ea5371b3f977ee511be3c0db7097086951ff9ab35699122202b2cc1f690a8bc7"
+    },
+    "ShortTrackActive_99.csv": {
+      "rows": 190,
+      "tracks": 100,
+      "sha256": "9ae86ed3cca2173c326509c946f8882d53034b0a3bafeb2b2ee691cdba31a608"
+    }
+  },
+  "secondary_0_99": {
+    "points_per_frame": 11983.59,
+    "ghosts_pct": 0.22,
+    "found_particles_pct": 95.65,
+    "trajectories_5": 14170,
+    "clean_share_pct": 98.0,
+    "clean_points_per_frame": 11771.29,
+    "clean_length_median": 100.0,
+    "clean_points_in_50plus_pct": 95.22,
+    "pos_um": 1.65,
+    "vel_um": 0.54,
+    "acc_um": 0.18
+  },
+  "secondary_scorer_sha256": "08c2177bae519fd2d33f3f87e4e4178938d5a7b07f9412af6565ab0bba088d4d"
+}

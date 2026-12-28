@@ -1,0 +1,79 @@
+{
+  "baseline": "OpenLPT",
+  "candidate": "run_band_holistic",
+  "tolerance_mm": 0.03,
+  "eligible_triples": 600000,
+  "baseline_triples": 578210,
+  "candidate_triples": 474071,
+  "common_triples": 473918,
+  "baseline_only": 104292,
+  "candidate_only": 153,
+  "neither": 21637,
+  "position_mm": {
+    "baseline_error": {
+      "n": 473918,
+      "median": 0.0009373590883058142,
+      "p95": 0.0020100812077966466,
+      "p99": 0.003765929747669899,
+      "rmse": 0.0012842675848724907
+    },
+    "candidate_error": {
+      "n": 473918,
+      "median": 0.0016049174190790449,
+      "p95": 0.003989415458325363,
+      "p99": 0.006948331097246359,
+      "rmse": 0.0023745780137479286
+    },
+    "candidate_wins": 90114,
+    "ties": 0,
+    "median_paired_error_change": 0.0006396758984290378
+  },
+  "velocity_mm_per_frame": {
+    "baseline_error": {
+      "n": 473918,
+      "median": 0.0006598624044896846,
+      "p95": 0.001439417425952074,
+      "p99": 0.002558759292303225,
+      "rmse": 0.0008828515501491517
+    },
+    "candidate_error": {
+      "n": 473918,
+      "median": 0.0010567954180069829,
+      "p95": 0.002590495436613441,
+      "p99": 0.0048713337802370965,
+      "rmse": 0.0015682163535514658
+    },
+    "candidate_wins": 102035,
+    "ties": 0,
+    "median_paired_error_change": 0.0003755788966605823
+  },
+  "acceleration_mm_per_frame2": {
+    "baseline_error": {
+      "n": 473918,
+      "median": 0.0021797608577307915,
+      "p95": 0.00469382478637377,
+      "p99": 0.006921140090984824,
+      "rmse": 0.002809151303294245
+    },
+    "candidate_error": {
+      "n": 473918,
+      "median": 0.0032424660318283987,
+      "p95": 0.007629444397774316,
+      "p99": 0.014209873481569671,
+      "rmse": 0.0047451642317476155
+    },
+    "candidate_wins": 118988,
+    "ties": 0,
+    "median_paired_error_change": 0.0010137742699383259
+  },
+  "acceleration_tail": {
+    "eligible_p99": 0.008978342415433146,
+    "common_truth_p99": 0.007373517157662676,
+    "baseline_p99": 0.009791834872934368,
+    "candidate_p99": 0.015134122218990353,
+    "eligible_tail": 6000,
+    "baseline_tail_recall": 0.5391666666666667,
+    "candidate_tail_recall": 0.4645,
+    "common_tail": 2740
+  }
+}

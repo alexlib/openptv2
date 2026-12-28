@@ -1,0 +1,228 @@
+{
+  "OpenLPT": {
+    "seconds": 2.2126658339984715,
+    "scores": {
+      "0.03": {
+        "true_points": 625000,
+        "pred_points": 606999,
+        "matched_points": 605320,
+        "missed_points": 19680,
+        "unmatched_points": 1679,
+        "point_recall": 0.968512,
+        "point_precision": 0.9972339328400871,
+        "true_links": 612500,
+        "pred_links": 593752,
+        "correct_links": 592015,
+        "link_recall": 0.9665551020408163,
+        "link_precision": 0.9970745361699834,
+        "switches": 42,
+        "unknown_links": 1695,
+        "missing_endpoint_links": 19591,
+        "broken_links": 894,
+        "true_particles": 12500,
+        "recovered_particles": 12260,
+        "fragmentations": 1045,
+        "eligible_triples": 600000,
+        "correct_triples": 578759,
+        "triple_recall": 0.9645983333333333,
+        "position_error_mm": {
+          "n": 605320,
+          "median": 0.0009858938047142677,
+          "p95": 0.0023685581684691763,
+          "p99": 0.0057211126076180075,
+          "rmse": 0.0015975257149628008
+        },
+        "velocity_error_m_s": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_error_m_s2": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_tail": {
+          "true_p99_m_s2": null,
+          "retained_true_p99_m_s2": null,
+          "measured_p99_m_s2": null,
+          "eligible_tail": 0,
+          "retained_tail": 0,
+          "tail_recall": null,
+          "measured_to_retained_p99": null
+        }
+      },
+      "0.10": {
+        "true_points": 625000,
+        "pred_points": 606999,
+        "matched_points": 605506,
+        "missed_points": 19494,
+        "unmatched_points": 1493,
+        "point_recall": 0.9688096,
+        "point_precision": 0.9975403583860929,
+        "true_links": 612500,
+        "pred_links": 593752,
+        "correct_links": 592238,
+        "link_recall": 0.9669191836734694,
+        "link_precision": 0.997450113852248,
+        "switches": 40,
+        "unknown_links": 1474,
+        "missing_endpoint_links": 19356,
+        "broken_links": 906,
+        "true_particles": 12500,
+        "recovered_particles": 12260,
+        "fragmentations": 1008,
+        "eligible_triples": 600000,
+        "correct_triples": 579012,
+        "triple_recall": 0.96502,
+        "position_error_mm": {
+          "n": 605506,
+          "median": 0.0009860815072536143,
+          "p95": 0.002373937409550226,
+          "p99": 0.005807084974906982,
+          "rmse": 0.0017867230465180603
+        },
+        "velocity_error_m_s": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_error_m_s2": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_tail": {
+          "true_p99_m_s2": null,
+          "retained_true_p99_m_s2": null,
+          "measured_p99_m_s2": null,
+          "eligible_tail": 0,
+          "retained_tail": 0,
+          "tail_recall": null,
+          "measured_to_retained_p99": null
+        }
+      }
+    }
+  },
+  "holistic": {
+    "seconds": 2.6183057089801878,
+    "scores": {
+      "0.03": {
+        "true_points": 625000,
+        "pred_points": 571686,
+        "matched_points": 570496,
+        "missed_points": 54504,
+        "unmatched_points": 1190,
+        "point_recall": 0.9127936,
+        "point_precision": 0.9979184377437964,
+        "true_links": 612500,
+        "pred_links": 545857,
+        "correct_links": 543884,
+        "link_recall": 0.8879738775510204,
+        "link_precision": 0.9963855002317457,
+        "switches": 101,
+        "unknown_links": 1872,
+        "missing_endpoint_links": 58950,
+        "broken_links": 9666,
+        "true_particles": 12500,
+        "recovered_particles": 12137,
+        "fragmentations": 14475,
+        "eligible_triples": 600000,
+        "correct_triples": 517728,
+        "triple_recall": 0.86288,
+        "position_error_mm": {
+          "n": 570496,
+          "median": 0.001554775631098704,
+          "p95": 0.004230569024144452,
+          "p99": 0.008013699174478358,
+          "rmse": 0.0025184380219141953
+        },
+        "velocity_error_m_s": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_error_m_s2": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_tail": {
+          "true_p99_m_s2": null,
+          "retained_true_p99_m_s2": null,
+          "measured_p99_m_s2": null,
+          "eligible_tail": 0,
+          "retained_tail": 0,
+          "tail_recall": null,
+          "measured_to_retained_p99": null
+        }
+      },
+      "0.10": {
+        "true_points": 625000,
+        "pred_points": 571686,
+        "matched_points": 571562,
+        "missed_points": 53438,
+        "unmatched_points": 124,
+        "point_recall": 0.9144992,
+        "point_precision": 0.9997830977144796,
+        "true_links": 612500,
+        "pred_links": 545857,
+        "correct_links": 545548,
+        "link_recall": 0.890690612244898,
+        "link_precision": 0.9994339176744093,
+        "switches": 167,
+        "unknown_links": 142,
+        "missing_endpoint_links": 57178,
+        "broken_links": 9774,
+        "true_particles": 12500,
+        "recovered_particles": 12138,
+        "fragmentations": 13876,
+        "eligible_triples": 600000,
+        "correct_triples": 519893,
+        "triple_recall": 0.8664883333333333,
+        "position_error_mm": {
+          "n": 571562,
+          "median": 0.0015566722090751455,
+          "p95": 0.004289852839275784,
+          "p99": 0.008783798864949255,
+          "rmse": 0.0033713452982170257
+        },
+        "velocity_error_m_s": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_error_m_s2": {
+          "n": 0,
+          "median": null,
+          "p95": null,
+          "p99": null,
+          "rmse": null
+        },
+        "acceleration_tail": {
+          "true_p99_m_s2": null,
+          "retained_true_p99_m_s2": null,
+          "measured_p99_m_s2": null,
+          "eligible_tail": 0,
+          "retained_tail": 0,
+          "tail_recall": null,
+          "measured_to_retained_p99": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "frames": [
+    0,
+    24,
+    49
+  ],
+  "cameras": 4,
+  "shared_pixels": 289847,
+  "models": {
+    "max": {
+      "different_pixels": 0,
+      "shared_mae": 0.0,
+      "shared_rmse": 0.0
+    },
+    "sum": {
+      "different_pixels": 347253,
+      "shared_mae": 14.992502941206913,
+      "shared_rmse": 24.370243729998023
+    }
+  }
+}
