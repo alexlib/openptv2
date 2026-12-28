@@ -1,0 +1,425 @@
+{
+  "base/r0": {
+    "median_dy_mm": 0.1636653698147832,
+    "chains": 7,
+    "positions": 168,
+    "links": 161,
+    "long": 4,
+    "wall": 11.754632874857634,
+    "extension": {
+      "seconds": 0.19518687506206334,
+      "proposed": 12,
+      "accepted": 0,
+      "confirmed": 0,
+      "control_hits": 0
+    }
+  },
+  "base/r2": {
+    "median_dy_mm": 0.16289076407662328,
+    "chains": 7,
+    "positions": 169,
+    "links": 162,
+    "long": 4,
+    "wall": 17.491716041928157,
+    "extension": {
+      "seconds": 0.1519470838829875,
+      "proposed": 12,
+      "accepted": 0,
+      "confirmed": 0,
+      "control_hits": 0
+    }
+  },
+  "tuned/r0": {
+    "median_dy_mm": 0.18472090969490296,
+    "chains": 113,
+    "positions": 1470,
+    "links": 1357,
+    "long": 19,
+    "wall": 11.88087399979122,
+    "extension": {
+      "seconds": 1.447366625070572,
+      "proposed": 208,
+      "accepted": 2,
+      "confirmed": 1,
+      "control_hits": 0
+    }
+  },
+  "tuned/r2": {
+    "median_dy_mm": 0.1849408915283206,
+    "chains": 112,
+    "positions": 1470,
+    "links": 1358,
+    "long": 19,
+    "wall": 20.69505854183808,
+    "extension": {
+      "seconds": 1.2606115001253784,
+      "proposed": 206,
+      "accepted": 2,
+      "confirmed": 1,
+      "control_hits": 0
+    }
+  },
+  "wide6/r0": {
+    "median_dy_mm": 0.22893696646707884,
+    "chains": 430,
+    "positions": 9110,
+    "links": 8680,
+    "long": 128,
+    "wall": 11.20883791684173,
+    "extension": {
+      "seconds": 2.244001958053559,
+      "proposed": 708,
+      "accepted": 192,
+      "confirmed": 189,
+      "control_hits": 35
+    }
+  },
+  "wide6/r2": {
+    "median_dy_mm": 0.23210949507921264,
+    "chains": 446,
+    "positions": 9339,
+    "links": 8893,
+    "long": 136,
+    "wall": 21.122305083088577,
+    "extension": {
+      "seconds": 2.0308685419149697,
+      "proposed": 740,
+      "accepted": 199,
+      "confirmed": 197,
+      "control_hits": 33
+    }
+  },
+  "wide7/r0": {
+    "median_dy_mm": 0.13563854299941625,
+    "chains": 417,
+    "positions": 8695,
+    "links": 8278,
+    "long": 105,
+    "wall": 11.191240958869457,
+    "extension": {
+      "seconds": 2.720285707851872,
+      "proposed": 676,
+      "accepted": 148,
+      "confirmed": 148,
+      "control_hits": 32
+    }
+  },
+  "wide7/r2": {
+    "median_dy_mm": 0.13606865159967185,
+    "chains": 420,
+    "positions": 8733,
+    "links": 8313,
+    "long": 102,
+    "wall": 27.33697387506254,
+    "extension": {
+      "seconds": 2.0965828329790384,
+      "proposed": 681,
+      "accepted": 150,
+      "confirmed": 150,
+      "control_hits": 34
+    }
+  },
+  "stb7": {
+    "median_dy_mm": 0.11873050000000074,
+    "chains": 77,
+    "positions": 5623,
+    "links": 5546,
+    "long": 70,
+    "wall": 46.75086012505926,
+    "projection_error": [
+      [
+        0.008582162053812192,
+        0.021488074311369086,
+        0.058228423914695196
+      ],
+      [
+        0.01037661417715245,
+        0.027650570977386008,
+        0.05425649675315877
+      ],
+      [
+        0.008022758707006155,
+        0.023736458728127435,
+        0.047557721258559706
+      ],
+      [
+        0.003906441247263529,
+        0.012484696552341908,
+        0.024498549809978235
+      ]
+    ]
+  },
+  "high6": {
+    "median_dy_mm": 0.20719550000000186,
+    "chains": 286,
+    "positions": 16144,
+    "links": 15858,
+    "long": 227,
+    "wall": 75.90008020889945,
+    "projection_error": [
+      [
+        0.00032748164585712604,
+        0.0014956552754274847,
+        0.0020478819799753245
+      ],
+      [
+        0.0005529158192343638,
+        0.002033965771966966,
+        0.002832684827742379
+      ],
+      [
+        0.00039109050612700844,
+        0.0017416591812325457,
+        0.0025072964417911623
+      ],
+      [
+        0.0002580438362690847,
+        0.0011540323929029378,
+        0.001747126758776557
+      ]
+    ]
+  },
+  "high7": {
+    "median_dy_mm": 0.11427699999999774,
+    "chains": 242,
+    "positions": 15454,
+    "links": 15212,
+    "long": 211,
+    "wall": 106.92342820903286,
+    "projection_error": [
+      [
+        0.00032748164585712604,
+        0.0014956552754274847,
+        0.0020478819799753245
+      ],
+      [
+        0.0005529158192343638,
+        0.002033965771966966,
+        0.002832684827742379
+      ],
+      [
+        0.00039109050612700844,
+        0.0017416591812325457,
+        0.0025072964417911623
+      ],
+      [
+        0.0002580438362690847,
+        0.0011540323929029378,
+        0.001747126758776557
+      ]
+    ]
+  },
+  "hp1/r0": {
+    "median_dy_mm": 0.1829960371434396,
+    "chains": 149,
+    "positions": 1877,
+    "links": 1728,
+    "long": 18,
+    "wall": 35.15112804202363,
+    "extension": {
+      "seconds": 1.8737360411323607,
+      "proposed": 279,
+      "accepted": 1,
+      "confirmed": 1,
+      "control_hits": 0
+    }
+  },
+  "hp1/r2": {
+    "median_dy_mm": 0.1831075568709224,
+    "chains": 145,
+    "positions": 1892,
+    "links": 1747,
+    "long": 18,
+    "wall": 43.90720829204656,
+    "extension": {
+      "seconds": 1.6544497089926153,
+      "proposed": 271,
+      "accepted": 1,
+      "confirmed": 1,
+      "control_hits": 0
+    }
+  },
+  "hp6/r0": {
+    "median_dy_mm": 0.1951454169862501,
+    "chains": 1213,
+    "positions": 25460,
+    "links": 24247,
+    "long": 393,
+    "wall": 38.92889862484299,
+    "extension": {
+      "seconds": 1.8787495421711355,
+      "proposed": 1998,
+      "accepted": 327,
+      "confirmed": 319,
+      "control_hits": 50
+    }
+  },
+  "hp6/r2": {
+    "median_dy_mm": 0.19835550052956297,
+    "chains": 1240,
+    "positions": 26364,
+    "links": 25124,
+    "long": 397,
+    "wall": 67.7233387909364,
+    "extension": {
+      "seconds": 1.6843520000111312,
+      "proposed": 2032,
+      "accepted": 333,
+      "confirmed": 326,
+      "control_hits": 47
+    }
+  },
+  "hp7/r0": {
+    "median_dy_mm": 0.09057290018915687,
+    "chains": 1315,
+    "positions": 25739,
+    "links": 24424,
+    "long": 349,
+    "wall": 39.083393916953355,
+    "extension": {
+      "seconds": 1.866244584089145,
+      "proposed": 2221,
+      "accepted": 306,
+      "confirmed": 296,
+      "control_hits": 65
+    }
+  },
+  "hp7/r2": {
+    "median_dy_mm": 0.09028129750318392,
+    "chains": 1311,
+    "positions": 26071,
+    "links": 24760,
+    "long": 356,
+    "wall": 67.4386094158981,
+    "extension": {
+      "seconds": 1.823445999994874,
+      "proposed": 2208,
+      "accepted": 307,
+      "confirmed": 295,
+      "control_hits": 67
+    }
+  },
+  "full_Sqeuence9": {
+    "first": 466,
+    "last": 1418,
+    "frames": 953,
+    "records": 4572055,
+    "invalid": 34,
+    "median_counts": [
+      [
+        1140.0,
+        199.0,
+        0.0
+      ],
+      [
+        1165.0,
+        241.0,
+        0.0
+      ],
+      [
+        1139.0,
+        149.0,
+        0.0
+      ],
+      [
+        1374.0,
+        308.0,
+        0.0
+      ]
+    ],
+    "sample": [
+      466,
+      1418
+    ],
+    "points": 95630,
+    "edges": 70334,
+    "seconds": 98.26623691711575,
+    "median_dy_mm": 0.2357501475168765,
+    "chains": 3542,
+    "positions": 64846,
+    "links": 61304,
+    "long": 996
+  },
+  "full_Sequence10": {
+    "first": 562,
+    "last": 2991,
+    "frames": 2430,
+    "records": 11502976,
+    "invalid": 86,
+    "median_counts": [
+      [
+        1115.0,
+        186.0,
+        0.0
+      ],
+      [
+        1146.0,
+        230.0,
+        0.0
+      ],
+      [
+        1125.0,
+        156.0,
+        0.0
+      ],
+      [
+        1350.0,
+        309.0,
+        0.0
+      ]
+    ],
+    "sample": [
+      562,
+      2991
+    ],
+    "points": 239430,
+    "edges": 182027,
+    "seconds": 195.44708120822906,
+    "median_dy_mm": 0.11790182275457184,
+    "chains": 7105,
+    "positions": 170256,
+    "links": 163151,
+    "long": 2454
+  },
+  "full_Sequence8": {
+    "first": 6385,
+    "last": 10127,
+    "frames": 3743,
+    "records": 18852396,
+    "invalid": 157,
+    "median_counts": [
+      [
+        1198.0,
+        212.0,
+        0.0
+      ],
+      [
+        1234.0,
+        262.0,
+        0.0
+      ],
+      [
+        1199.0,
+        167.0,
+        0.0
+      ],
+      [
+        1410.0,
+        315.0,
+        0.0
+      ]
+    ],
+    "sample": [
+      6385,
+      10127
+    ],
+    "points": 435360,
+    "edges": 323868,
+    "seconds": 248.76555691706017,
+    "median_dy_mm": 0.15021588485336324,
+    "chains": 14101,
+    "positions": 303707,
+    "links": 289606,
+    "long": 4424
+  }
+}
