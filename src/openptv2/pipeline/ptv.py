@@ -640,8 +640,11 @@ def py_start_proc_c(
 def detection_image(img: np.ndarray, cpar: Any, highpass_size: int, masking: Any = None) -> np.ndarray:
     """The image detection runs on: the high-pass of ``img``, or ``img`` itself when a background was subtracted
     (``masking.median_background`` or ``masking.mask_flag``; measured: a high-pass after the background only lost
-    particles, docs/plans/archive/2026-12-11-background-creator.md)."""
+    particles, docs/plans/archive/2026-12-11-background-creator.md) or when ``ptv.hp_flag`` is off (legacy
+    behaviour: detection on the raw image)."""
     if background_active(masking):
+        return img
+    if hasattr(cpar, "get_hp_flag") and not cpar.get_hp_flag():
         return img
     return simple_highpass(img, cpar, highpass_size)
 
@@ -651,9 +654,17 @@ def py_pre_processing_c(
     list_of_images: List[np.ndarray],
     ptv_params: dict,
 ) -> List[np.ndarray]:
-    """Apply pre-processing to a list of images."""
+    """Apply pre-processing to a list of images.
+
+    High-pass only when ``ptv.hp_flag`` is set, matching ``detection_image``:
+    with it off the legacy behaviour is detection on the raw image. Callers
+    (GUI ``highpass_action``, single-frame parity tests) feed the result
+    straight into ``py_detection_proc_c``, which does no preprocessing itself.
+    """
     # num_cams = len(list_of_images)
     cpar = _populate_cpar(ptv_params, num_cams)
+    if not cpar.get_hp_flag():
+        return [img.copy() for img in list_of_images]
     processed_images = []
     for i, img in enumerate(list_of_images):
         img_lp = img.copy()

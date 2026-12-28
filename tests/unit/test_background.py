@@ -204,6 +204,24 @@ def test_a_missing_median_background_says_how_to_build_it(tmp_path):
         bgm.subtract_camera_background(np.zeros((4, 4), np.uint8), {"median_background": True}, 0, tmp_path)
 
 
+def _ptv_params_for_preprocess(hp_flag):
+    return {
+        "imx": 40, "imy": 40, "hp_flag": hp_flag, "pix_x": 0.012, "pix_y": 0.012,
+        "allcam_flag": 0, "tiff_flag": 0, "chfield": 0,
+        "mmp_n1": 1.0, "mmp_n2": 1.33, "mmp_d": 1.0, "mmp_n3": 1.0,
+        "img_cal": ["cal/cam0.tif"], "highpass_size": 5,
+    }
+
+
+def test_py_pre_processing_c_respects_hp_flag():
+    img = np.zeros((40, 40), np.uint8)
+    img[10:30, 10:30] = 100  # a bright square: the high-pass keeps only its rim
+    (raw,) = ptv.py_pre_processing_c(1, [img], _ptv_params_for_preprocess(0))
+    assert np.array_equal(raw, img) and raw is not img
+    (hp,) = ptv.py_pre_processing_c(1, [img], _ptv_params_for_preprocess(1))
+    assert hp[20, 20] < 100
+
+
 def test_no_high_pass_after_a_background():
     from openptv2.parameters import ControlParams
 
@@ -211,6 +229,7 @@ def test_no_high_pass_after_a_background():
     img[10:30, 10:30] = 100  # a bright square: the high-pass keeps only its rim
     cpar = ControlParams(1)
     cpar.set_image_size((40, 40))
+    cpar.set_hp_flag(1)  # bare ControlParams defaults hp_flag to 0
     hp = ptv.detection_image(img, cpar, 5, {})
     assert hp[20, 20] < 100
     for masking in ({"median_background": True}, {"mask_flag": True, "mask_base_name": "x%d.tif"}):
