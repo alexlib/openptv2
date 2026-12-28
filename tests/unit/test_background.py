@@ -222,6 +222,21 @@ def test_py_pre_processing_c_respects_hp_flag():
     assert hp[20, 20] < 100
 
 
+def test_detection_image_respects_hp_flag_off():
+    # A bare ControlParams defaults hp_flag to 0 (ControlPar.__init__); that is
+    # the "off" case, not an unset flag. Every production caller sets it via
+    # _populate_cpar from the YAML (default True), so only hp_flag: false
+    # experiments hit this -- and they must get the raw image, not a high-pass.
+    from openptv2.parameters import ControlParams
+
+    img = np.zeros((40, 40), np.uint8)
+    img[10:30, 10:30] = 100
+    cpar = ControlParams(1)
+    cpar.set_image_size((40, 40))
+    assert cpar.get_hp_flag() == 0
+    assert ptv.detection_image(img, cpar, 5, {}) is img
+
+
 def test_no_high_pass_after_a_background():
     from openptv2.parameters import ControlParams
 
