@@ -80,3 +80,5 @@ python -m pytest -q tests/unit/test_reassign.py tests/unit/test_motion*.py tests
 ```
 
 Each file in the swaps directory stores rows, old and replacement coordinates, old and replacement detection IDs and neighboring endpoint indices. The patch helper checks the expected source before applying or undoing changes. The selected suite passed 84 tests.
+
+The five-frame image test is in [Temporal-image-results.md](Temporal-image-results.md).

@@ -30,7 +30,8 @@ def costs(J, v, q):
     return fit, penalty, world
 
 
-def batch(t, store, cs, cp, synth, hide=False, release_pairs=False):
+def batch(t, store, cs, cp, synth, hide=False, release_pairs=False, bounds=None):
+    lo, hi, bottom, top = bounds if bounds is not None else (-10, 75, -25, 30)
     base, ids = store.read_correspondences(t)
     if release_pairs:
         keep = (ids >= 0).sum(1) > 2
@@ -76,7 +77,10 @@ def batch(t, store, cs, cp, synth, hide=False, release_pairs=False):
         valid = (
             np.abs(x[:, 2]) <= 24.61
             if synth
-            else (x[:, 2] >= -25) & (x[:, 2] <= 30) & (x[:, 0] >= -10) & (x[:, 0] <= 75)
+            else (x[:, 2] >= bottom)
+            & (x[:, 2] <= top)
+            & (x[:, 0] >= lo)
+            & (x[:, 0] <= hi)
         )
         if not valid.any():
             continue
