@@ -66,3 +66,5 @@ python -m pytest -q tests/unit/test_motion*.py tests/unit/test_jet*.py tests/uni
 ```
 
 [Summary files](scripts/holistic/motion_results/) use g for geometry, m for pair motion, f for additional velocity projection, r and s for the reduced cap with geometry and pair motion respectively. The four-camera jet reference is a proxy. The withheld-view analysis includes all source anchors, including those with no pair candidates. These experiments do not measure end-to-end identity accuracy or timing.
+
+The follow-up recovery experiment is in [Recovery-results.md](Recovery-results.md).

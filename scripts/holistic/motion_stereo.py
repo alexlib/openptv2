@@ -15,7 +15,7 @@ from .comparison import CASE, truth
 from .metrics import _match
 
 
-def motion(frames, radius):
+def motion(frames, radius, *, paths=None):
     """Pick an image path per detection with no dependence on 3D points."""
     a, b, u, c, d = frames
     # Every plausible pair from the two inner frames. Put a ceiling on outer penalties.
@@ -38,6 +38,17 @@ def motion(frames, radius):
         (abs(v[:, 0]), v[:, 0] * v[:, 1], (v * v).sum(1), mid[h, 1], mid[h, 0], cost, k)
     )
     rows, first = np.unique(k[ix], return_index=True)
+    if paths is not None:
+        if paths < 1:
+            raise ValueError("paths must be positive")
+        rank = np.arange(len(ix)) - np.repeat(first, np.diff(np.r_[first, len(ix)]))
+        take = rank < paths
+        vel = np.zeros((len(u), paths, 2))
+        quality = np.full((len(u), paths), np.inf)
+        key = k[ix[take]], rank[take]
+        vel[key] = v[ix[take]]
+        quality[key] = np.sqrt(cost[ix[take]])
+        return vel, quality
     best = ix[first]
     vel = np.zeros_like(u, dtype=float)
     quality = np.full(len(u), np.inf)
