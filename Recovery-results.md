@@ -62,3 +62,5 @@ python -m pytest -q tests/unit/test_motion*.py tests/unit/test_jet*.py tests/uni
 ```
 
 [Summary tables](scripts/holistic/recovery_results/) include thresholds, frame counts, masked reference results and the joint audit. In union.csv filter frame ≥ 52 and method multi. The full column is the primary added correct count. Local outputs in ../motion_trials/recover/points contain raw and blended additions, zero-based center detection IDs with −1 for absent views, the size of the leading midpoint group and endpoint indices for that group. The original stores remain unchanged.
+
+Follow-up experiments are in [Reassignment-results.md](Reassignment-results.md).

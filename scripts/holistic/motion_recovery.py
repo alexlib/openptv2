@@ -30,8 +30,11 @@ def costs(J, v, q):
     return fit, penalty, world
 
 
-def batch(t, store, cs, cp, synth, hide=False):
+def batch(t, store, cs, cp, synth, hide=False, release_pairs=False):
     base, ids = store.read_correspondences(t)
+    if release_pairs:
+        keep = (ids >= 0).sum(1) > 2
+        base, ids = base[keep], ids[keep]
     if hide:
         keep = ~(ids >= 0).all(1)
         base, ids = base[keep], ids[keep]
