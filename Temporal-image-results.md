@@ -64,3 +64,5 @@ python -m pytest -q tests/unit/test_temporal_pixels.py tests/unit/test_reassign.
 ```
 
 The selected suite passed 87 tests. The summary CSV lists paired evaluations, with the number of passing shifted controls in ring. Candidate rows lacking usable motion are excluded from temporal scores. The figure script regenerates the tracked PNG.
+
+The physical camera test and batch results are in [Pose-iteration.md](Pose-iteration.md).
