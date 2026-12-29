@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Motion before stereo assignment
 
+Follow-up experiments and reproduction instructions are in [Motion-stereo-results.md](Motion-stereo-results.md).
+
 **Research question.** Can time-symmetric multiview motion observations recover more correct 3D particle trajectories at matched precision than sequential reconstruction, without calibrating an optical transfer function (OTF)?
 
 **Decision to make.** Does short image history add enough information to justify its cost and risks before 3D correspondence is fixed? Test that incremental claim first. A separate end-to-end comparison is needed to establish an advantage over OpenLPT.
