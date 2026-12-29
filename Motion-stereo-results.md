@@ -98,3 +98,5 @@ python -m pytest -q tests/unit/test_motion_stereo.py tests/unit/test_jet*.py tes
 ```
 
 The [saved summaries](scripts/holistic/motion_results/) include scores, per-frame and per-pair checks, jet counts and position percentiles. Position matrix rows are the 50th, 90th and 99th percentiles in mm. Columns follow the four methods in section 4. Block 1 uses 0.03 mm and block 0 uses 0.10 mm. Large intermediates are local to `../motion_trials`. The selected unit and regression suite passed 73 tests.
+
+Further tests are in [Multiview-results.md](Multiview-results.md).
