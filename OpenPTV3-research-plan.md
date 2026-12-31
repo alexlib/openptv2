@@ -2,11 +2,11 @@
 
 **Current objective.** Improve throughput and trajectory quality over the current OpenPTV2 pipeline. Measure each change against the last verified OpenPTV3 implementation as well. Use OpenLPT as a separate quality and runtime reference. The earlier 80/20 idea is an aspiration, not an acceptance threshold.
 
-**Architecture.** Localize in one raster pass on the camera side. Release pixels after the local window. Pass bounded target records to the CPU for calibration, correspondence, reversible motion inference and tracking. Avoid a calibrated OTF and delayed access to images.
+**Architecture.** This phase is software only. Localize in one pass, release pixels after the local window and keep compact records for correspondence, motion inference and tracking. Preserve the existing OpenPTV2 calibration and storage interfaces. Avoid calibrated OTF fitting and delayed image access.
 
-[First paired streaming benchmark](Streaming-results.md) · [Joint trajectory estimator](Joint-localization.md)
+[First detection benchmark](Streaming-results.md) · [Target-only stereo and tracking](Target-stereo.md) · [Joint trajectory estimator](Joint-localization.md)
 
-**Next decision.** Can strong peaks seed correspondences while weak peaks are retrieved only near predictions? Benchmark against both existing OpenPTV2 modes and the full target stream. Record candidate counts, latency percentiles, queue depth, overflow, CPU time, correct links at matched precision and experimental held-out view agreement. Use equal compute budgets and preserve original stores.
+**Next decision.** Can a cheap temporal test identify which weak observations deserve to seed tracks? Compare restricted promotion with strong-only, weak confirmation and all-peak searches. Measure runtime, independent view support, correct synthetic links, track fragmentation and sensitivity to speed. Keep OpenLPT as a separate reference.
 
 ## Earlier research program
 
