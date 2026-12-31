@@ -1,4 +1,14 @@
-# OpenPTV3 research program | Motion before stereo assignment
+# OpenPTV3 research program | Real-time target localization
+
+**Current objective.** Improve throughput and trajectory quality over the current OpenPTV2 pipeline. Measure each change against the last verified OpenPTV3 implementation as well. Use OpenLPT as a separate quality and runtime reference. The earlier 80/20 idea is an aspiration, not an acceptance threshold.
+
+**Architecture.** Localize in one raster pass on the camera side. Release pixels after the local window. Pass bounded target records to the CPU for calibration, correspondence, reversible motion inference and tracking. Avoid a calibrated OTF and delayed access to images.
+
+[First paired streaming benchmark](Streaming-results.md) · [Joint trajectory estimator](Joint-localization.md)
+
+**Next decision.** Can strong peaks seed correspondences while weak peaks are retrieved only near predictions? Benchmark against both existing OpenPTV2 modes and the full target stream. Record candidate counts, latency percentiles, queue depth, overflow, CPU time, correct links at matched precision and experimental held-out view agreement. Use equal compute budgets and preserve original stores.
+
+## Earlier research program
 
 Follow-up experiments and reproduction instructions are in [Motion-stereo-results.md](Motion-stereo-results.md).
 
