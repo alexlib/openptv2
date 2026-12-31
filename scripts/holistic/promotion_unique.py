@@ -40,7 +40,7 @@ def run(root, seq):
     extra = total - set(dict(links(base, frames(groups(old / f"{seq}_confirm.zarr")))))
     masks = {
         m: set(dict(links(base, frames(groups(root / f"{seq}_{m}.zarr")))))
-        for m in ["motion", "bright"]
+        for m in ["motion", "bright", "stable", "top"]
     }
     flags = {k: np.zeros(5, int) for k in extra}
     held = [frames(groups(root / f"blind{seq}_{cam}.zarr")) for cam in range(4)]
@@ -67,6 +67,8 @@ def run(root, seq):
     rows = []
     for method, selected in [
         ("extra", extra),
+        ("stable", extra & masks["stable"]),
+        ("top", extra & masks["top"]),
         ("motion", extra & masks["motion"]),
         ("bright", extra & masks["bright"]),
     ]:

@@ -34,3 +34,18 @@ def test_symmetric_edges():
 def test_reject_noncoherent():
     assert not len(promote(peaks(1), peaks(5), peaks(20)))
     assert not len(promote(peaks(1), peaks(30), peaks(59)))
+
+
+def test_temporal_rank_budget_and_reversal():
+    a = peaks(*range(601))
+    a["peak"] = 70
+    b = a.copy()
+    c = a.copy()
+    b["peak"][0] = 89
+    a["peak"][0] = c["peak"][0] = 55
+    f = select(a, b, c, "stable", radius=0.5)
+    rev = select(c, b, a, "stable", radius=0.5)
+    np.testing.assert_array_equal(f, rev)
+    assert np.count_nonzero(f["flags"]) == 600
+    assert select(a, b, c, "top")["flags"][0] == 4
+    assert select(None, b, c, "stable")["flags"].sum() == 0
