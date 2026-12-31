@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 1 complete · 31 December 2026.** The target-only detector, stereo and tracking prototype has been benchmarked on test_STB and two jet recordings. See [the paired results](Target-stereo.md). This is an experimental branch. There is no new production GUI mode or real-time claim. Stage 2 tests temporal promotion and ghost rejection.
+
 **Current objective.** Improve throughput and trajectory quality over the current OpenPTV2 pipeline. Measure each change against the last verified OpenPTV3 implementation as well. Use OpenLPT as a separate quality and runtime reference. The earlier 80/20 idea is an aspiration, not an acceptance threshold.
 
 **Architecture.** This phase is software only. Localize in one pass, release pixels after the local window and keep compact records for correspondence, motion inference and tracking. Preserve the existing OpenPTV2 calibration and storage interfaces. Avoid calibrated OTF fitting and delayed image access.
