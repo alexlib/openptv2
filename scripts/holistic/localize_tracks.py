@@ -17,7 +17,7 @@ from .localize_stb import robust
 from .volume_field import reconstruct
 
 
-def run(root, frames):
+def linked(root, frames):
     path = CASE / "res/run_band.zarr"
     store = RunStore(path, mode="r")
     links = BlockSet(zarr.open_group(str(path), mode="r")["linkage/ptv_is"])
@@ -33,6 +33,11 @@ def run(root, frames):
     a = {k: np.concatenate([r[k] for r in data]) for k in data[0]}
     order = np.lexsort((a["t"], a["track"]))
     a = {k: v[order] for k, v in a.items()}
+    return a, cs, cp
+
+
+def run(root, frames):
+    a, cs, cp = linked(root, frames)
     t, tr = a["t"], a["track"]
     assert not ((tr[1:] == tr[:-1]) & (t[1:] == t[:-1]) & (tr[1:] >= 0)).any()
     j = np.flatnonzero((tr[:-6] >= 0) & (tr[:-6] == tr[6:]) & (t[6:] - t[:-6] == 6)) + 3

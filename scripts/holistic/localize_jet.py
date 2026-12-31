@@ -18,7 +18,7 @@ from .localize_stb import robust
 from .volume_field import polynomial, reconstruct
 
 
-def run(root, seq):
+def observations(root, seq):
     src = root.parent / "jet_cal" / ("conventional" if seq == 6 else "sequence7")
     cp, _, cs, _ = load_parameters(src / "parameters_Run1.yaml")
     s = RunStore(src / "res/run.zarr", mode="r")
@@ -48,6 +48,11 @@ def run(root, seq):
     order = np.lexsort((ts, tracks))
     ts = ts[order]
     tracks = tracks[order]
+    return ts, tracks, parts, order, cs, cp
+
+
+def run(root, seq):
+    ts, tracks, parts, order, cs, cp = observations(root, seq)
     train = ts <= 48
     test = (ts >= 53) & ~np.isin(tracks, tracks[train])
     mid = (

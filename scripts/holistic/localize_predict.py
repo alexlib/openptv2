@@ -17,7 +17,7 @@ from .localize import locate
 from .volume_field import UV, XYZ, D, polynomial, reconstruct
 
 
-def extract(root, seq):
+def extract(root, seq, raw=False):
     src = root.parent / "jet_cal" / ("conventional" if seq == 6 else "sequence7")
     cp, _, cs, _ = load_parameters(src / "parameters_Run1.yaml")
     s = RunStore(src / "res/run.zarr", mode="r")
@@ -57,6 +57,8 @@ def extract(root, seq):
                     if name not in data:
                         data[name] = np.full((len(g), 4, 2), np.nan)
                     data[name][b.index, i] = pt
+    if raw:
+        return g, data, cs, cp
     models = {}
     for name, uv in data.items():
         x = reconstruct(uv[:, :3], [cs[c] for c in kept], cp)
