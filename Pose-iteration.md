@@ -60,3 +60,5 @@ python -m pytest -q tests/unit/test_pose_iteration.py tests/unit/test_temporal_p
 ```
 
 The selected suite passed 90 tests. Existing prepared GUI runs are in ../pose_trials/seq1 and ../pose_trials/seq2, with baseline1 and baseline2 beside them. Open each from its own experiment directory using openptv2-gui parameters_Run1.yaml. Each has its own calibration and res/run.zarr. Source TIFFs are symlinks. Candidate observations are stored only in ../pose_trials/centroids.csv and the committed copy.
+
+Cross-track and cross-recording tests are in [Volume-transfer.md](Volume-transfer.md).
