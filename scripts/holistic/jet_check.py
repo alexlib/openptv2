@@ -43,10 +43,10 @@ def read(path, blob=False, n=100):
     return np.vstack(data)
 
 
-def lpt(path):
+def lpt(path, last=99):
     data = []
     offset = 0
-    for f in sorted((path / "out/ConvergeTrack").glob("*_99.csv")):
+    for f in sorted((path / "out/ConvergeTrack").glob(f"*_{last}.csv")):
         df = pd.read_csv(f, usecols=range(5))
         if len(df) == 0:
             continue

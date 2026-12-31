@@ -13,7 +13,7 @@ import numpy as np
 from .projection import fit
 
 
-def setup(source, dest, binary, last=100, threshold=70):
+def setup(source, dest, binary, last=100, threshold=70, *, first=1, fps=75):
     project = fit(source, None, None)
     dest.mkdir(parents=True)
     (dest / "out").mkdir()
@@ -46,12 +46,12 @@ def setup(source, dest, binary, last=100, threshold=70):
         (dest / f"list{i}.txt").write_text(
             "".join(
                 str(source / f"img/cam{i}/{t:08d}.tif") + "\n"
-                for t in range(1, last + 1)
+                for t in range(first, last + 1)
             )
         )
     lines = [
-        f"0,{last - 1}",
-        "75",
+        f"0,{last - first}",
+        str(fps),
         "6",
         "4",
         *[f"cam{i}.txt,255" for i in range(4)],

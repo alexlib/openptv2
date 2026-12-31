@@ -55,7 +55,7 @@ def run(root, seq, frames):
         orig = [base.read_targets(c, t) for c in range(4)]
         full = [targets(a) for a in rec]
         seed_x = seed_ids = None
-        strong_ms = 0.
+        strong_ms = 0.0
         for mode in modes:
             start = perf_counter()
             if mode == "baseline":
