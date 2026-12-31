@@ -82,3 +82,16 @@ def test_invalid(lib):
         d.finish()
     with pytest.raises(ValueError):
         d.push(np.zeros((21, 12), np.uint8))
+
+
+def test_tiers(lib):
+    img = np.full((24, 24), 40, np.uint8)
+    img[7, 7] = 89
+    img[15, 15] = 90
+    for wide in (False, True):
+        det = Raster(lib, 24, 24, 55, 15, wide=wide)
+        det.push(img)
+        data, n = det.finish()
+        assert not n
+        np.testing.assert_array_equal(data["flags"] & 4, [0, 4])
+        np.testing.assert_allclose(points(data, True), [[7.5, 7.5], [15.5, 15.5]])

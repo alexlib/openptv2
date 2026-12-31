@@ -20,7 +20,9 @@ TARGET = np.dtype(
 
 
 class Raster:
-    def __init__(self, library, width, height, minimum, contrast, capacity=32768):
+    def __init__(
+        self, library, width, height, minimum, contrast, capacity=32768, *, wide=False
+    ):
         if not (
             7 <= width <= 65535
             and 7 <= height <= 65535
@@ -32,9 +34,10 @@ class Raster:
         lib = ct.CDLL(str(Path(library).resolve()))
         self.scan = lib.peaks
         self.scan.argtypes = (
-            [ct.c_void_p] * 2 + [ct.c_int] * 5 + [ct.c_void_p, ct.c_size_t, ct.c_void_p]
+            [ct.c_void_p] * 2 + [ct.c_int] * 6 + [ct.c_void_p, ct.c_size_t, ct.c_void_p]
         )
         self.scan.restype = ct.c_size_t
+        self.wide = int(wide)
         self.w = width
         self.h = height
         self.minimum = minimum
@@ -63,6 +66,7 @@ class Raster:
             len(strip),
             self.minimum,
             self.contrast,
+            self.wide,
             self.records.ctypes.data + 16 * start,
             len(self.records) - start,
             self.lut.ctypes.data,
