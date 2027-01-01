@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 14 complete · 1 January 2027.** [Directional motion](Directional-motion.md) improved development yield but increased switches on additional frames. Keep the original gate. Next, test competing identities using both ends of a gap.
+
 **Stage 13 complete · 1 January 2027.** [Masked motion](Masked-motion.md) confirms acceleration-dependent selection. Both relaxed variants increased switches on natural gaps. Retain the Stage 12 gate and test triangulation uncertainty next.
 
 **Stages 11–12 pilot complete · 1 January 2027.** [Missing links and symmetric endpoint extension](Link-recovery.md) recovered 33,868 correct links in four rounds. Acceleration gain declined in later rounds. Next, separate selection effects from measurement bias on matched masked triples. Experimental only.

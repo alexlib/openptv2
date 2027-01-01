@@ -58,9 +58,13 @@ if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     gt = truth()
     mode = sys.argv[2] if len(sys.argv) > 2 else "normal"
-    settings = {"normal": {}, "rescue": dict(rescue_px=0.35), "wide": dict(tol=0.10)}[
-        mode
-    ]
+    settings = {
+        **{m: dict(direction=m) for m in ("covariance", "guard", "next2", "next3")},
+        "normal": {},
+        "rescue": dict(rescue_px=0.35),
+        "wide": dict(tol=0.10),
+        "iso65": dict(tol=0.065),
+    }[mode]
     d = pd.concat(
         [
             v

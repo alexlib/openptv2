@@ -18,8 +18,10 @@ from .stream_replay import segments
 BLOCKS = {**WINDOWS, 59: "delay8_stb", 26: "ray9_stb", 0: "ray9test_stb"}
 
 
-def stage10(root, seq, first, folder, omit=-1):
-    x, links, uv, used, cs, cp, r, allcs, data = prepare(root, seq, first, folder, omit)
+def stage10(root, seq, first, folder, omit=-1, length=None):
+    x, links, uv, used, cs, cp, r, allcs, data = prepare(
+        root, seq, first, folder, omit, length
+    )
     gaps, _ = recover(x, links, uv, used, cs, cp, r)
     gaps = retry(gaps, x, links, uv, used, cs, cp, r, 0.4 if seq else 0.05)
     pos, graph = append_gaps(x, links, gaps)

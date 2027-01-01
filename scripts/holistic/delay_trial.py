@@ -22,7 +22,7 @@ from .stream_replay import segments
 from .stream_stereo import exclusive
 
 
-def prepare(root, seq, first, folder, omit):
+def prepare(root, seq, first, folder, omit, length=None):
     cfg = (
         CASE / "parameters_band.yaml"
         if not seq
@@ -43,7 +43,7 @@ def prepare(root, seq, first, folder, omit):
             mode="r",
         )
     )
-    frames = range(first, first + (45 if seq else 13))
+    frames = range(first, first + (length or (45 if seq else 13)))
     cameras = [c for c in range(4) if c != omit]
     cal = [cs[c] for c in cameras]
     data = [targets(full, t) for t in frames]

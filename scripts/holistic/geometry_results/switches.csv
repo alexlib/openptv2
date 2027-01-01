@@ -1,0 +1,10 @@
+first,mode,kept,raw,lost,promoted,rematched,new
+52,normal,9,9,0,0,0,0
+52,covariance,9,9,0,0,0,0
+52,iso65,9,9,0,0,0,0
+72,normal,9,10,0,0,0,0
+72,covariance,12,12,0,1,0,2
+72,iso65,12,12,0,1,0,2
+91,normal,20,20,0,0,0,0
+91,covariance,21,21,0,0,0,1
+91,iso65,22,22,0,0,0,2

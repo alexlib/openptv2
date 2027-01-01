@@ -15,7 +15,7 @@ from .tracklet_extension import extend
 GATES = {"tight": 0.025, "normal": 0.05, "wide": 0.10}
 
 
-def mask(x, links, uv, own, cs, cp, r, tol, rescue_px=None):
+def mask(x, links, uv, own, cs, cp, r, tol, rescue_px=None, direction=None):
     seeds = [e for e in links if e[0] < 2]
     y, out, _, _ = extend(
         x[:3] + [v[:0] for v in x[3:]],
@@ -28,6 +28,7 @@ def mask(x, links, uv, own, cs, cp, r, tol, rescue_px=None):
         rounds=4,
         tol=tol,
         rescue_px=rescue_px,
+        direction=direction,
     )
     return y, out
 
@@ -100,7 +101,7 @@ def compare(first, direction, p, orig, ref, tests):
                 yield row
 
 
-def run(root, frames, first, folder):
+def run(root, frames, first, folder, geometry=False):
     x, links, uv, own, cs, cp, r, *_ = stage10(root, 0, first, folder)
     for d in [1, -1]:
         l = links if d == 1 else [(12 - u, j, 12 - t, i) for t, i, u, j in links]
@@ -113,11 +114,21 @@ def run(root, frames, first, folder):
         ref = np.array(
             [oracle(df, data, cs, cp) for df, data in zip(dfs, b, strict=True)]
         )
-        tests = {
-            name: paths(*mask(a, l, b, c, cs, cp, r, tol), p)
-            for name, tol in GATES.items()
-        }
-        tests["rescue"] = paths(*mask(a, l, b, c, cs, cp, r, 0.05, 0.35), p)
+        if geometry:
+            tests = {
+                name: paths(*mask(a, l, b, c, cs, cp, r, tol, direction=mode), p)
+                for name, tol, mode in [
+                    ("normal", 0.05, None),
+                    ("iso65", 0.065, None),
+                    ("covariance", 0.05, "covariance"),
+                ]
+            }
+        else:
+            tests = {
+                name: paths(*mask(a, l, b, c, cs, cp, r, tol), p)
+                for name, tol in GATES.items()
+            }
+            tests["rescue"] = paths(*mask(a, l, b, c, cs, cp, r, 0.05, 0.35), p)
         yield from compare(first, d, p, orig, ref, tests)
 
 
@@ -129,6 +140,6 @@ if __name__ == "__main__":
     }
     rows = []
     for first, folder in BLOCKS.items():
-        rows.extend(run(root, frames, first, folder))
+        rows.extend(run(root, frames, first, folder, "geometry" in sys.argv[2:]))
         pd.DataFrame(rows).to_csv(root / "masked.csv", index=False)
         print(first, flush=True)

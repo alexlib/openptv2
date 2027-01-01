@@ -3,6 +3,7 @@
 import numpy as np
 from scipy.spatial import cKDTree
 
+from .directional import confirm, directional_gate
 from .motion_stereo import project
 from .skip_track import intersect
 
@@ -33,6 +34,7 @@ def extend(
     gate=1.0,
     tol=0.05,
     rescue_px=None,
+    direction=None,
 ):
     """Only append new points. Each input link joins adjacent frames."""
     pos = list(x)
@@ -87,6 +89,30 @@ def extend(
             fit = intersect(ids[rows], uv[u], cs, cp)
             error = np.linalg.norm(fit - pred[rows], axis=1)
             keep = error < radius * tol
+            if direction:
+                check = np.flatnonzero(~keep & (error < 2 * radius * tol))
+                if len(check) and direction in ("next2", "next3"):
+                    rr = rows[check]
+                    keep[check] = confirm(
+                        fit[check],
+                        current[rr],
+                        s[rr],
+                        u,
+                        uv,
+                        cs,
+                        cp,
+                        int(direction[-1]),
+                    )
+                elif len(check):
+                    keep[check] = directional_gate(
+                        fit[check],
+                        pred[rows[check]],
+                        ids[rows[check]],
+                        cs,
+                        cp,
+                        radius * tol,
+                        direction,
+                    )
             if rescue_px is not None:
                 # Only relax predictions with independent geometric support.
                 check = np.flatnonzero(
