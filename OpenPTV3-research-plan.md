@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stages 11–12 pilot complete · 1 January 2027.** [Missing links and symmetric endpoint extension](Link-recovery.md) recovered 33,868 correct links in four rounds. Acceleration gain declined in later rounds. Next, separate selection effects from measurement bias on matched masked triples. Experimental only.
+
 **Stage 10 pilot complete.** [Predictive correspondence](Predictive-correspondence.md) recovered more gaps while preserving the existing switch count. Reopening accepted centers raised switches. Next, test changes to endpoint pairings and reuse the initial search indexes.
 
 **Stage 9 pilot complete.** [Camera trajectory fitting and program review](Ray-trajectory.md) compares 15 variants on fixed recovered gaps. Next, leave a disputed time out of fitting, predict its camera observations and compare assignment alternatives at a common switch budget. Preserve the Stage 8 raw positions.
