@@ -18,11 +18,11 @@ from .stream_replay import capture
 from .stream_stereo import exclusive, stereo, targets
 
 
-def audit(root, seq, cam):
+def rebuild(root, seq, cam, first=53):
     src = root.parent / "jet_cal" / ("conventional" if seq == 6 else "sequence7")
     cp, vp, cs, p = load_parameters(src / "parameters_Run1.yaml")
     path = root / f"blind{seq}_{cam}.zarr"
-    ts = list(range(53, 99))
+    ts = list(range(first, first + 46))
     if path.exists():
         raise FileExistsError(path)
     out = RunStore(path, mode="w")
@@ -37,6 +37,11 @@ def audit(root, seq, cam):
             out.write_targets(c, t, targets(a))
         out.write_correspondences(t, x[keep], ids[keep])
     track_store(out, ts, dict(p["track"], bidirectional=True), cs, cp)
+    return path, held, cs, cp
+
+
+def audit(root, seq, cam):
+    path, held, cs, cp = rebuild(root, seq, cam)
     blind = frames(groups(path))
     comparison = {
         m: frames(groups(folder / f"{seq}_{m}.zarr"))

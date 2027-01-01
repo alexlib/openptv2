@@ -48,7 +48,7 @@ def run(root):
         rng = np.random.default_rng(932)
         noise_rng = np.random.default_rng(655)
         stream = [trial(g, rng, clutter, noise_rng) for g in groups]
-        for mode in ["strong", "motion", "bright", "all", "stable", "top"]:
+        for mode in ["strong", "motion", "bright", "all", "stable", "top", "band"]:
             xyz = []
             n = []
             for win in windows(stream):

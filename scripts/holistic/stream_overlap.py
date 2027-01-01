@@ -13,11 +13,11 @@ from .jet_check import chains, lpt
 from .metrics import _match
 
 
-def groups(path):
+def groups(path, first=53):
     blocks = BlockSet(zarr.open_group(str(path), mode="r")["linkage/ptv_is"])
     parts = []
     prev = None
-    for t in range(53, 99):
+    for t in range(first, first + 46):
         b = blocks.read(t)
         ids = np.arange(len(b["pos"])) + t * 1000000
         if parts:
@@ -30,11 +30,11 @@ def groups(path):
     return chains(np.vstack(parts))
 
 
-def frames(gs):
+def frames(gs, first=53):
     data = np.vstack(
         [np.column_stack([np.full(len(g), i), g[:, 1:]]) for i, g in enumerate(gs)]
     )
-    return [data[data[:, 1] == t] for t in range(53, 99)]
+    return [data[data[:, 1] == t] for t in range(first, first + 46)]
 
 
 def overlap(gs, ref, tol, shift=0):

@@ -49,3 +49,17 @@ def test_temporal_rank_budget_and_reversal():
     assert np.count_nonzero(f["flags"]) == 600
     assert select(a, b, c, "top")["flags"][0] == 4
     assert select(None, b, c, "stable")["flags"].sum() == 0
+
+
+def test_band_selection_reverses_and_fills_budget():
+    b = peaks(*range(900))
+    b["peak"] = 70
+    a = peaks(680)
+    c = peaks(684)
+    f = select(a, b, c, "band")
+    np.testing.assert_array_equal(f, select(c, b, a, "band"))
+    flags = f["flags"] & 4
+    assert flags[682] and np.count_nonzero(flags) == 600
+    assert np.all(flags[:450]) and not flags[750:].any()
+    for n in (0, 30, 500, 620):
+        assert np.count_nonzero(select(a, b[:n], c, "band")["flags"]) == min(n, 600)

@@ -47,6 +47,16 @@ def select(a, b, c, mode, **kwargs):
     out = b.copy()
     if mode == "all":
         out["flags"] |= 4
+    elif mode == "band" and a is not None and c is not None:
+        weak = np.flatnonzero((b["flags"] & 4) == 0)
+        ordered = weak[np.argsort(-b["peak"][weak].astype(int), kind="stable")]
+        band = ordered[450:750]
+        coherent = band[promote(a, b[band], c, rank=True, **kwargs)]
+        take = np.concatenate([ordered[:450], coherent[:150]])
+        out["flags"][take] |= 4
+        # Fill any remaining slots by brightness to keep comparisons paired.
+        missing = ordered[(out["flags"][ordered] & 4) == 0]
+        out["flags"][missing[: 600 - len(take)]] |= 4
     elif mode in ("stable", "top") and a is not None and c is not None:
         if mode == "stable":
             take = promote(a, b, c, rank=True, **kwargs)
@@ -62,7 +72,7 @@ def select(a, b, c, mode, **kwargs):
                 np.argsort(-b["peak"][weak].astype(int), kind="stable")[: len(take)]
             ]
         out["flags"][take] |= 4
-    elif mode not in ("strong", "motion", "bright", "stable", "top"):
+    elif mode not in ("strong", "motion", "bright", "stable", "top", "band"):
         raise ValueError(mode)
     return out
 

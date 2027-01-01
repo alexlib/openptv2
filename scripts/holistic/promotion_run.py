@@ -16,9 +16,9 @@ from .stream_replay import capture, segments
 from .stream_stereo import confirm, stereo, targets
 
 
-def run(root, seq, mode):
+def run(root, seq, mode, first=53):
     src = root.parent / "jet_cal" / ("conventional" if seq == 6 else "sequence7")
-    frames = list(range(53, 99))
+    frames = list(range(first, first + 46))
     path = root / f"{seq}_{mode}.zarr"
     if path.exists():
         raise FileExistsError(path)
