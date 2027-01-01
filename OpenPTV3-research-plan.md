@@ -1,6 +1,6 @@
 # OpenPTV3 research program | Real-time target localization
 
-**Stage 2 experiments complete · 31 December 2026.** [Temporal promotion and camera-exclusion audit](Temporal-promotion.md) tested the Stage 1 prototype on two jet recordings and controlled target clutter. Keep the fast confirmation baseline. The 600-peak temporal ranking is experimental. No production GUI mode or real-time guarantee.
+**Stage 3 experiments complete · 1 January 2027.** [Selective motion and faint-camera verification](Selective-motion.md) follows [the Stage 2 audit](Temporal-promotion.md). Selective scoring preserved supported jet yield and halved decision time. Retain full motion scoring for heavy clutter. Experimental results only, with no change to GUI defaults.
 
 **Current objective.** Improve throughput and trajectory quality over the current OpenPTV2 pipeline. Measure each change against the last verified OpenPTV3 implementation as well. Use OpenLPT as a separate quality and runtime reference. The earlier 80/20 idea is an aspiration, not an acceptance threshold.
 
@@ -8,7 +8,7 @@
 
 [First detection benchmark](Streaming-results.md) · [Target-only stereo and tracking](Target-stereo.md) · [Joint trajectory estimator](Joint-localization.md)
 
-**Stage 3 question.** Can motion be evaluated only near the brightness cutoff to increase independently supported links per second? Compare with brightness-only selection on a fresh interval and test persistent clutter and identity switches.
+**Stage 4 question.** Can a small temporal sample identify when bright seeds need additional checks? Test adaptive scoring under coherent clutter, and verify unresolved three-camera links by predicting through omitted frames.
 
 ## Earlier research program
 
