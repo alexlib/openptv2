@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 20 pilot complete.** [Symmetric track initiation](Mirror-birth.md) added 1,138 correct links across nine synthetic windows and 931 five-point tracks on four full jet windows. Brightness changed no decisions on established pairs. Next, test paired displacements without an existing 3D anchor and audit camera 2 support.
+
 **Stage 19 pilot complete.** [Appearance history](Appearance-history.md) found strong combined-signal evidence on real projected crossings and constructed partner swaps. Gap validation did not improve. Test natural competing assignments before changing tracking.
 
 **Stage 18 pilot complete.** [Shared observations](Shared-observations.md) confirmed frequent close projections, but using occupied peaks as rays degraded accuracy. Keep active claims protected. Next, test owner uncertainty and compact shape evidence.
