@@ -22,7 +22,7 @@ from .stream_stereo import exclusive
 from .tracklet_extension import extend
 
 
-def run(root, gt, seq, first, folder, omit, n=None):
+def prepare_gaps(root, seq, first, folder, omit, n=None, *, gap_ends=None):
     x, links, uv, own, cs, cp, r, allcs, data = stage10(
         root, seq, first, folder, omit, length=n
     )
@@ -42,7 +42,16 @@ def run(root, gt, seq, first, folder, omit, n=None):
         return t, i - sum(h == t and j < i for h, j in removed)
 
     left = {(remap(a), remap(b)) for a, b in edges - done - kept}
+    if gap_ends is not None:
+        gap_ends.update(left)
     busy, batch = probes(v, g, left)
+    return v, g, o, uv, cs, cp, r, allcs, data, busy, batch
+
+
+def run(root, gt, seq, first, folder, omit, n=None):
+    v, g, o, uv, cs, cp, r, allcs, data, busy, batch = prepare_gaps(
+        root, seq, first, folder, omit, n
+    )
     if not seq:
         labs = []
         world = []
