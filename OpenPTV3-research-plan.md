@@ -1,6 +1,6 @@
 # OpenPTV3 research program | Real-time target localization
 
-**Stage 3 experiments complete · 1 January 2027.** [Selective motion and faint-camera verification](Selective-motion.md) follows [the Stage 2 audit](Temporal-promotion.md). Selective scoring preserved supported jet yield and halved decision time. Retain full motion scoring for heavy clutter. Experimental results only, with no change to GUI defaults.
+**Stage 4 experiments complete · 1 January 2027.** [Skipped-frame audit and alternating stereo](Skip-stereo.md) follows [selective motion scoring](Selective-motion.md). Matched tracker tests show a speed gain and a small loss of yield. The real-data ghost fraction remains unknown. Experimental branch only.
 
 **Current objective.** Improve throughput and trajectory quality over the current OpenPTV2 pipeline. Measure each change against the last verified OpenPTV3 implementation as well. Use OpenLPT as a separate quality and runtime reference. The earlier 80/20 idea is an aspiration, not an acceptance threshold.
 
@@ -8,7 +8,7 @@
 
 [First detection benchmark](Streaming-results.md) · [Target-only stereo and tracking](Target-stereo.md) · [Joint trajectory estimator](Joint-localization.md)
 
-**Stage 4 question.** Can a small temporal sample identify when bright seeds need additional checks? Test adaptive scoring under coherent clutter, and verify unresolved three-camera links by predicting through omitted frames.
+**Stage 5 question.** Can temporary seed acceptance followed by intervening-frame verification replace hard quality gates, with local stereo fallback around failed bridges? Measure switches, unsupported links, fragmentation and runtime.
 
 ## Earlier research program
 
