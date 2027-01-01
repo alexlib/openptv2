@@ -13,11 +13,11 @@ from .jet_check import chains, lpt
 from .metrics import _match
 
 
-def groups(path, first=53):
+def groups(path, first=53, count=46):
     blocks = BlockSet(zarr.open_group(str(path), mode="r")["linkage/ptv_is"])
     parts = []
     prev = None
-    for t in range(first, first + 46):
+    for t in range(first, first + count):
         b = blocks.read(t)
         ids = np.arange(len(b["pos"])) + t * 1000000
         if parts:

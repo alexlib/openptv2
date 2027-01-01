@@ -16,7 +16,7 @@ from .stream_peaks import points
 from .stream_stereo import exclusive
 
 
-def audit(root, seq, old):
+def audit(root, seq, old, return_evidence=False):
     first = 53 if old else 1
     folder = root.parent / "stereo46" if old else root
     src = root.parent / "jet_cal" / ("conventional" if seq == 6 else "sequence7")
@@ -73,6 +73,8 @@ def audit(root, seq, old):
                     tid = lookup[key]
                     flags[key] += prior[tid] & now[tid]
             prior = now
+    if return_evidence:
+        return flags
     rows = []
     for name, mask in masks.items():
         for pool, sel in [("total", mask), ("extra", mask - common)]:
