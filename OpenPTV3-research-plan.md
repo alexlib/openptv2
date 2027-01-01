@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 17 pilot complete.** [Reversible ownership](Reversible-ownership.md) recovered 483 additional correct links with no lost synthetic matches. Jet holdouts favored reassignment in aggregate. Next, quantify losses of individually supported old positions before promotion.
+
 **Stage 16 pilot complete.** [Sparse identity and crossing tests](Sparse-identity.md) separate identity continuity from measured positions. Next, test reversible reassignment of isolated-point claims and protect active trajectories.
 
 **Stage 15 pilot complete.** [Identity across missing observations](Identity-gaps.md) recovered 2,177 additional correct links across nine synthetic blocks at unchanged switch counts. Next, distinguish missing measurements from missing identity and test dense crossings.

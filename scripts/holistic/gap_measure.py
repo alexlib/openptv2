@@ -7,7 +7,7 @@ from .motion_stereo import project
 from .skip_track import intersect
 
 
-def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05, audit=None):
+def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05, audit=None, ownership=None):
     busy = [np.zeros(len(v), bool) for v in x]
     for t, i, u, j in links:
         busy[t][i] = busy[u][j] = True
@@ -81,9 +81,10 @@ def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05, audit=None):
         for h, v in zip(rows[keep], fit[keep], strict=True):
             if audit is not None:
                 audit[keys[h], t] = ("fit", nearby[h], available[h])
-            paths[keys[h]][t] = v
+            paths[keys[h]][t] = (v, ids[h])
             stats["fit"] += 1
     extra = [[] for _ in x]
+    claims = [[] for _ in x]
     out = list(links)
     complete = set()
     for (a, b), path in paths.items():
@@ -91,11 +92,16 @@ def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05, audit=None):
             continue
         complete.add((a, b))
         for t in sorted(path):
-            if isinstance(path[t], np.ndarray):
-                v = path[t]
+            if isinstance(path[t], tuple):
+                v, targets = path[t]
+                claims[t].append(targets)
                 path[t] = len(x[t]) + len(extra[t])
                 extra[t].append(v)
             if t > a[0]:
                 out.append((t - 1, path[t - 1], t, path[t]))
     y = [np.vstack([v, *e]) if e else v for v, e in zip(x, extra, strict=True)]
+    if ownership is not None:
+        ownership.extend(
+            np.vstack([v, *e]) if e else v for v, e in zip(own, claims, strict=True)
+        )
     return y, out, complete, stats
