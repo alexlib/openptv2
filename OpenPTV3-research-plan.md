@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 22 audit complete.** [Omitted-camera visibility](Visibility-audit.md) found repeated weak peaks for 3,458 of 6,475 interior zero-hit tracks. Test confirmation with compact weak targets and a separate validation camera before changing tracking.
+
 **Stage 21 pilot complete.** [Joint position and velocity search](Anchorless-motion.md) raised development recall to 94.021% at 99.800% precision. Jet omissions left 41.2% of added tracks without a hit. Next, measure expected visibility on matched established tracks and test coherent decoys before promotion.
 
 **Stage 20 pilot complete.** [Symmetric track initiation](Mirror-birth.md) added 1,138 correct links across nine synthetic windows and 931 five-point tracks on four full jet windows. Brightness changed no decisions on established pairs. Next, test paired displacements without an existing 3D anchor and audit camera 2 support.
