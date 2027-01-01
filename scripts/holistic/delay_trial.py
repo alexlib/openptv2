@@ -22,7 +22,7 @@ from .stream_replay import segments
 from .stream_stereo import exclusive
 
 
-def case(root, seq, first, folder, gt, omit=-1, span=4):
+def prepare(root, seq, first, folder, omit):
     cfg = (
         CASE / "parameters_band.yaml"
         if not seq
@@ -34,7 +34,15 @@ def case(root, seq, first, folder, gt, omit=-1, span=4):
     cp, _, cs, _ = load_parameters(cfg)
     src = root.parent / folder
     full = RunStore(src / (f"{seq}_all.zarr" if seq else "stream.zarr"), mode="r")
-    s = full if omit < 0 else RunStore(src / f"blind{seq}_{omit}.zarr", mode="r")
+    s = (
+        full
+        if omit < 0
+        else RunStore(
+            (root.parent / "promotion46" if first == 53 else src)
+            / f"blind{seq}_{omit}.zarr",
+            mode="r",
+        )
+    )
     frames = range(first, first + (45 if seq else 13))
     cameras = [c for c in range(4) if c != omit]
     cal = [cs[c] for c in cameras]
@@ -49,6 +57,11 @@ def case(root, seq, first, folder, gt, omit=-1, span=4):
     links, seen = track(x, uv, cal, cp, r, allocate, 0.5, True, symmetric=True)
     for t, ids in seen.items():
         used[t] = ids
+    return x, links, uv, used, cal, cp, r, cs, data
+
+
+def case(root, seq, first, folder, gt, omit=-1, span=4):
+    x, links, uv, used, cal, cp, r, cs, data = prepare(root, seq, first, folder, omit)
     start = perf_counter()
     accepted, n = recover(x, links, uv, used, cal, cp, r, span=span)
     elapsed = perf_counter() - start
@@ -79,41 +92,41 @@ def case(root, seq, first, folder, gt, omit=-1, span=4):
         if not seq:
             row.update(score(gt, pos, out, first))
         if omit >= 0 and minimum and span == 4:
-            support = np.zeros((len(selected), 3), int)
-            control = support.copy()
-            reserved = support.copy()
-            shifted = support.copy()
-            for t in range(1, len(x) - 1):
-                ix = [
-                    (k, t - a - 1)
-                    for k, ((a, _, _), _, _) in enumerate(selected)
-                    if a < t < a + 4
-                ]
-                if not ix:
-                    continue
-                px = project_pixels(
-                    np.array([selected[k][1][j] for k, j in ix]), cs[omit], cp
-                )
-                for shift, arr in [(0, support), (8, control)]:
-                    for i in exclusive(px + [shift, 0], data[t][omit], 1.5)[:, 0]:
-                        arr[ix[i]] = 1
-                free = np.ones(len(data[t][omit]), bool)
-                taken = exclusive(
-                    project_pixels(x[t], cs[omit], cp), data[t][omit], 1.5
-                )
-                free[taken[:, 1]] = False
-                for shift, arr in [(0, reserved), (8, shifted)]:
-                    for i in exclusive(px + [shift, 0], data[t][omit][free], 1.5)[:, 0]:
-                        arr[ix[i]] = 1
-            row.update(
-                reserved=sum(reserved.sum(1) >= 2),
-                reserved_control=sum(shifted.sum(1) >= 2),
-                two_hits=sum(support.sum(1) >= 2),
-                control=sum(control.sum(1) >= 2),
-                three_hits=sum(support.sum(1) == 3),
-            )
+            row.update(heldout(selected, x, cs, cp, omit, data))
         print(row, flush=True)
         yield row
+
+
+def heldout(selected, x, cs, cp, omit, data):
+    support = np.zeros((len(selected), 3), int)
+    control = support.copy()
+    reserved = support.copy()
+    shifted = support.copy()
+    for t in range(1, len(x) - 1):
+        ix = [
+            (k, t - a - 1)
+            for k, ((a, _, _), _, _) in enumerate(selected)
+            if a < t < a + 4
+        ]
+        if not ix:
+            continue
+        px = project_pixels(np.array([selected[k][1][j] for k, j in ix]), cs[omit], cp)
+        for shift, arr in [(0, support), (8, control)]:
+            for i in exclusive(px + [shift, 0], data[t][omit], 1.5)[:, 0]:
+                arr[ix[i]] = 1
+        free = np.ones(len(data[t][omit]), bool)
+        taken = exclusive(project_pixels(x[t], cs[omit], cp), data[t][omit], 1.5)
+        free[taken[:, 1]] = False
+        for shift, arr in [(0, reserved), (8, shifted)]:
+            for i in exclusive(px + [shift, 0], data[t][omit][free], 1.5)[:, 0]:
+                arr[ix[i]] = 1
+    return dict(
+        reserved=sum(reserved.sum(1) >= 2),
+        reserved_control=sum(shifted.sum(1) >= 2),
+        two_hits=sum(support.sum(1) >= 2),
+        control=sum(control.sum(1) >= 2),
+        three_hits=sum(support.sum(1) == 3),
+    )
 
 
 if __name__ == "__main__":
