@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 8 pilot complete · 1 January 2027.** [Delayed two-view recovery](Delayed-recovery.md) increased correct link yield in four synthetic windows. Test uncertainty and acceleration fidelity before adoption.
+
 **Stage 7 diagnostic complete · 1 January 2027.** [Flanking motion and two-particle capacity](Flank-evidence.md). Keep the tracker unchanged. Test delayed identity decisions across temporary loss of separate detections.
 
 **Stage 6 pilot complete · 1 January 2027.** [Time symmetry and identity audit](Time-symmetry.md). Exact reversal across six windows. Next, test independent motion estimates on either side of shared identity errors.
