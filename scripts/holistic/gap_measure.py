@@ -7,7 +7,7 @@ from .motion_stereo import project
 from .skip_track import intersect
 
 
-def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05):
+def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05, audit=None):
     busy = [np.zeros(len(v), bool) for v in x]
     for t, i, u, j in links:
         busy[t][i] = busy[u][j] = True
@@ -37,17 +37,38 @@ def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05):
                 stats["isolated"] += 1
         px = project(p, cs, cp)
         ids = np.full(px.shape[:2], -1, int)
+        if audit is not None:
+            nearby = np.zeros(len(p), int)
+            available = np.zeros(len(p), int)
         for c, data in enumerate(uv[t]):
             free = np.ones(len(data), bool)
             col = own[t][:, c]
             free[col[col >= 0]] = False
             ix = np.flatnonzero(free)
             dist, j = cKDTree(data[ix]).query(px[:, c], distance_upper_bound=1.0)
+            if audit is not None:
+                nearby += cKDTree(data).query(px[:, c])[0] < 1.0
+                available += np.isfinite(dist)
             ok = np.isfinite(dist) & ~near
             count = np.bincount(j[ok], minlength=len(ix) + 1)
             ok &= count[j] == 1
             ids[ok, c] = ix[j[ok]]
         rows = np.flatnonzero((ids >= 0).sum(1) >= 2)
+        if audit is not None:
+            for h, key in enumerate(keys):
+                if t in paths[key]:
+                    reason = "isolated"
+                elif near[h]:
+                    reason = "near_3d"
+                elif nearby[h] < 2:
+                    reason = "sparse"
+                elif available[h] < 2:
+                    reason = "claimed"
+                elif (ids[h] >= 0).sum() < 2:
+                    reason = "competition"
+                else:
+                    reason = "fit_rejected"
+                audit[key, t] = (reason, nearby[h], available[h])
         stats["free2"] += len(rows)
         if not len(rows):
             continue
@@ -58,6 +79,8 @@ def measured(x, links, uv, own, cs, cp, r, edges, tol=0.05):
         if len(rows) > 1:
             keep &= cKDTree(fit).query(fit, k=2)[0][:, 1] > r * 0.05
         for h, v in zip(rows[keep], fit[keep], strict=True):
+            if audit is not None:
+                audit[keys[h], t] = ("fit", nearby[h], available[h])
             paths[keys[h]][t] = v
             stats["fit"] += 1
     extra = [[] for _ in x]

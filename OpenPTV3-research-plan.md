@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 16 pilot complete.** [Sparse identity and crossing tests](Sparse-identity.md) separate identity continuity from measured positions. Next, test reversible reassignment of isolated-point claims and protect active trajectories.
+
 **Stage 15 pilot complete.** [Identity across missing observations](Identity-gaps.md) recovered 2,177 additional correct links across nine synthetic blocks at unchanged switch counts. Next, distinguish missing measurements from missing identity and test dense crossings.
 
 **Stage 14 complete · 1 January 2027.** [Directional motion](Directional-motion.md) improved development yield but increased switches on additional frames. Keep the original gate. Next, test competing identities using both ends of a gap.
