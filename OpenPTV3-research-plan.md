@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 6 pilot complete · 1 January 2027.** [Time symmetry and identity audit](Time-symmetry.md). Exact reversal across six windows. Next, test independent motion estimates on either side of shared identity errors.
+
 **Stage 5 pilot complete · 1 January 2027.** [Ghost sources, joint assignment and acceleration bias](Ghost-competition.md). Next, resolve the union of forward and reverse anchor proposals and test exact reversal. Defaults unchanged.
 
 **Stage 4 experiments complete · 1 January 2027.** [Skipped-frame audit and alternating stereo](Skip-stereo.md) follows [selective motion scoring](Selective-motion.md). Matched tracker tests show a speed gain and a small loss of yield. The real-data ghost fraction remains unknown. Experimental branch only.

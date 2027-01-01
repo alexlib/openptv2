@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 
-def solve(ids, d):
+def solve(ids, d, anchors=None):
     """Exact set packing within a bounded component. Each row may abstain."""
     options = []
     for row, dist in zip(ids, d, strict=True):
@@ -16,6 +16,10 @@ def solve(ids, d):
             for cols in combinations(valid, n):
                 keys = {(c, row[c]) for c in cols}
                 reward = n - 1.5 - 0.5 * np.sum((dist[list(cols)] / 1.5) ** 2)
+                if anchors is not None:
+                    keys.update(
+                        (-1 - side, j) for side, j in enumerate(anchors[len(options)])
+                    )
                 opts.append((keys, reward))
         options.append(opts + [(set(), 0.0)])
     best = -1.0
@@ -29,7 +33,8 @@ def solve(ids, d):
                 result.fill(-1)
                 for i, keys in enumerate(choice):
                     for c, j in keys:
-                        result[i, c] = j
+                        if c >= 0:
+                            result[i, c] = j
             return
         for keys, value in options[k]:
             if used.isdisjoint(keys):
@@ -39,8 +44,31 @@ def solve(ids, d):
     return result
 
 
-def allocate(pred, uv, joint=True, check=None):
+def large_group(ids, dist, anchors):
+    """Input is ordered by projected position, including for exact cost ties."""
+    result = ids.copy()
+    for c in range(ids.shape[1]):
+        used = set()
+        for i in np.argsort(dist[:, c], kind="stable"):
+            j = ids[i, c]
+            if j in used:
+                result[i, c] = -1
+            used.add(j)
+    reward = np.where(result >= 0, 1 - 0.5 * (dist / 1.5) ** 2, 0).sum(axis=1)
+    used = set()
+    for i in np.argsort(-reward, kind="stable"):
+        keys = set(enumerate(anchors[i]))
+        if (result[i] >= 0).sum() < 3 or not used.isdisjoint(keys):
+            result[i] = -1
+        else:
+            used.update(keys)
+    return result
+
+
+def allocate(pred, uv, joint=True, check=None, *, anchors=None):
     """Drop impossible claims, then resolve shared claims across cameras."""
+    if anchors is not None and (not joint or check is not None):
+        raise ValueError("Anchor conflicts require joint allocation without rollback")
     ids = np.full(pred.shape[:2], -1, int)
     dist = np.empty(ids.shape)
     for c, data in enumerate(uv):
@@ -65,6 +93,16 @@ def allocate(pred, uv, joint=True, check=None):
                     edges.setdefault(k, set()).add(i)
             else:
                 winners[j] = i
+    if anchors is not None:
+        viable = np.flatnonzero(ids.max(axis=1) >= 0)
+        for col in anchors.T:
+            counts = np.bincount(col[viable])
+            first = {}
+            for i in viable[counts[col[viable]] > 1]:
+                k = first.setdefault(col[i], i)
+                if k != i:
+                    edges.setdefault(i, set()).add(k)
+                    edges.setdefault(k, set()).add(i)
     original = out.copy()
     groups = []
     while edges:
@@ -74,7 +112,16 @@ def allocate(pred, uv, joint=True, check=None):
             i = todo.pop()
             group.add(i)
             todo.update(edges.pop(i) - group)
-        if len(group) <= 5:
+        if anchors is not None:
+            # Never resolve an indistinguishable tie by input order.
+            keys = {i: tuple(pred[i].ravel()) for i in group}
+            if len(set(keys.values())) != len(group):
+                out[list(group)] = -1
+                continue
+            r = sorted(group, key=keys.get)
+            solver = solve if len(r) <= 5 else large_group
+            out[r] = solver(ids[r], dist[r], anchors[r])
+        elif len(group) <= 5:
             r = sorted(group, key=lambda i: tuple(pred[i].ravel()))
             out[r] = solve(ids[r], dist[r])
             groups.append(r)

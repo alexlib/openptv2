@@ -1,6 +1,7 @@
 """Stereo on anchor frames, exclusive local ray intersections between them."""
 
 import sys
+from functools import partial
 from pathlib import Path
 from time import perf_counter
 
@@ -59,17 +60,37 @@ def refine(xyz, mid, ids, uv, cs, cp, weight, selective):
     return xyz + weight * (mid - xyz)
 
 
-def track(x, uv, cs, cp, radius, assign=votes, midpoint_weight=0.0, selective=False):
+def track(
+    x,
+    uv,
+    cs,
+    cp,
+    radius,
+    assign=votes,
+    midpoint_weight=0.0,
+    selective=False,
+    *,
+    symmetric=False,
+):
     if not 0 <= midpoint_weight <= 1:
         raise ValueError("Midpoint weight must be between zero and one")
     if len(x) % 2 != 1 or len(x) != len(uv):
         raise ValueError(
             "Require matching odd-length windows with both endpoints reconstructed"
         )
+    if symmetric:
+        from .ghost_compete import allocate
+
+        if assign is not allocate:
+            raise ValueError("Symmetric tracking requires joint allocation")
     tracker = TwoPhaseTracker(
-        TwoPhaseTrackerConfig(v_max=radius, max_gap=1, bidirectional=True)
+        TwoPhaseTrackerConfig(v_max=radius, max_gap=1, bidirectional=not symmetric)
     )
     raw = tracker.track_frames(x[::2])
+    if symmetric:
+        last = len(x) // 2
+        other = tracker.track_frames(x[::2][::-1])
+        raw = sorted(set(raw).union((last - u, j, last - t, i) for t, i, u, j in other))
     links = []
     pairs = [[] for _ in x]
     for t, i, u, j in raw:
@@ -83,7 +104,10 @@ def track(x, uv, cs, cp, radius, assign=votes, midpoint_weight=0.0, selective=Fa
             continue
         a, b = np.asarray(pairs[t]).T
         mid = (x[t - 1][a] + x[t + 1][b]) / 2
-        x[t], seen[t], keep = fill(mid, uv[t], cs, cp, assign)
+        decision = (
+            partial(assign, anchors=np.column_stack((a, b))) if symmetric else assign
+        )
+        x[t], seen[t], keep = fill(mid, uv[t], cs, cp, decision)
         if midpoint_weight:
             x[t] = refine(
                 x[t], mid[keep], seen[t], uv[t], cs, cp, midpoint_weight, selective
