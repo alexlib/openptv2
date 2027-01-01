@@ -70,3 +70,52 @@ def test_ledger_precedence():
         "anchor_missing",
         "center_missing",
     ]
+
+
+@pytest.mark.parametrize(
+    "views,residual,expected", [(2, 0, False), (3, 0, True), (3, 0.5, False)]
+)
+def test_wider_gate_requires_consistent_third_view(
+    monkeypatch, views, residual, expected
+):
+    x, links, uv, ids = scene(monkeypatch)
+    monkeypatch.setattr(
+        ext, "project", lambda x, *_: np.repeat(x[:, None, :2], views, axis=1)
+    )
+    ids = [np.zeros((len(a), views), int) for a in x]
+    for t, data in enumerate(uv):
+        if views == 3:
+            data.append(data[0].copy())
+        if t in (0, 4):
+            for v in data:
+                v[0, 1] = 0.03
+            data[-1][0, 1] += residual
+    for d in (1, -1):
+        edges = links if d == 1 else [(5 - u, j, 5 - t, i) for t, i, u, j in links]
+        _, _, _, added = ext.extend(
+            x[::d], edges, uv[::d], ids[::d], None, None, 0.4, rounds=1, rescue_px=0.35
+        )
+        assert len(added) == 2 * expected
+
+
+def test_mask_removes_future_positions(monkeypatch):
+    from scripts.holistic import masked_motion
+
+    x = [np.ones((1, 3)) for _ in range(7)]
+    links = [(t, 0, t + 1, 0) for t in range(6)]
+
+    def inspect(pos, seeds, uv, owners, *args, **kwargs):
+        assert seeds == links[:2]
+        assert all(not len(a) for a in pos[3:] + owners[3:])
+        return pos, seeds, None, None
+
+    monkeypatch.setattr(masked_motion, "extend", inspect)
+    masked_motion.mask(x, links, None, x, None, None, 0.4, 0.05)
+
+
+def test_identity_switch_cannot_reenter():
+    from scripts.holistic.masked_motion import paths
+
+    p = np.tile(np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]), (3, 1, 1))
+    out = paths(p, [(0, 0, 1, 1), (1, 1, 2, 0)], p)
+    assert np.isnan(out[1:]).all()

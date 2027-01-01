@@ -30,11 +30,11 @@ def evidence(x, y, added, data, cam, cp):
     return dict(hits=hits, control=control)
 
 
-def trial(root, gt, seq, first, folder, omit):
+def trial(root, gt, seq, first, folder, omit, variants=None):
     x, links, uv, owners, cs, cp, r, allcs, data = stage10(
         root, seq, first, folder, omit
     )
-    for name, settings in [
+    for name, settings in variants or [
         ("base", dict(rounds=0)),
         ("three", dict(views=3)),
         ("space", dict(motion=False)),
@@ -75,6 +75,18 @@ def trial(root, gt, seq, first, folder, omit):
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     gt = truth()
+    variants = None
+    if "gates" in sys.argv[2:]:
+        variants = [("base", dict(rounds=0))] + [
+            (name, dict(rounds=4, tol=value))
+            for name, value in [("tight", 0.025), ("normal", 0.05), ("wide", 0.10)]
+        ]
+    if "rescue" in sys.argv[2:]:
+        variants = [
+            ("base", dict(rounds=0)),
+            ("normal", dict(rounds=4)),
+            ("rescue", dict(rounds=4, rescue_px=0.35)),
+        ]
     rows = []
     for args in [(0, t, f, -1) for t, f in BLOCKS.items()] + [
         (s, t, f, c)
@@ -82,5 +94,15 @@ if __name__ == "__main__":
         for t, f in [(1, "band46"), (53, "stereo46")]
         for s in (6, 7)
     ]:
-        rows.extend(trial(root, gt, *args))
-        pd.DataFrame(rows).to_csv(root / "trial.csv", index=False)
+        rows.extend(trial(root, gt, *args, variants=variants))
+        pd.DataFrame(rows).to_csv(
+            root
+            / (
+                "rescue.csv"
+                if "rescue" in sys.argv[2:]
+                else "gates.csv"
+                if variants
+                else "trial.csv"
+            ),
+            index=False,
+        )

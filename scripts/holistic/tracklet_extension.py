@@ -32,6 +32,7 @@ def extend(
     motion=True,
     gate=1.0,
     tol=0.05,
+    rescue_px=None,
 ):
     """Only append new points. Each input link joins adjacent frames."""
     pos = list(x)
@@ -84,7 +85,26 @@ def extend(
             if not len(rows):
                 continue
             fit = intersect(ids[rows], uv[u], cs, cp)
-            keep = np.linalg.norm(fit - pred[rows], axis=1) < radius * tol
+            error = np.linalg.norm(fit - pred[rows], axis=1)
+            keep = error < radius * tol
+            if rescue_px is not None:
+                # Only relax predictions with independent geometric support.
+                check = np.flatnonzero(
+                    ~keep & (error < 2 * radius * tol) & ((ids[rows] >= 0).sum(1) >= 3)
+                )
+                if len(check):
+                    reprojected = project(fit[check], cs, cp)
+                    agree = np.ones(len(check), bool)
+                    for c, data in enumerate(uv[u]):
+                        idx = ids[rows[check], c]
+                        seen = idx >= 0
+                        agree[seen] &= (
+                            np.linalg.norm(
+                                reprojected[seen, c] - data[idx[seen]], axis=1
+                            )
+                            < rescue_px
+                        )
+                    keep[check] = agree
             keep &= np.linalg.norm(fit - current[rows], axis=1) < radius / 2
             # Protect existing reconstructions. Reject near-coincident new points.
             if len(pos[u]):

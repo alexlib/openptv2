@@ -13,9 +13,9 @@ from .stream_replay import segments
 from .tracklet_extension import extend
 
 
-def audit(root, gt, first, folder):
+def audit(root, gt, first, folder, **settings):
     x, links, uv, owners, cs, cp, r, *_ = stage10(root, 0, first, folder)
-    y, out, own, added = extend(x, links, uv, owners, cs, cp, r, rounds=4)
+    y, out, own, added = extend(x, links, uv, owners, cs, cp, r, rounds=4, **settings)
     actual = []
     labels = []
     for t, v in enumerate(y):
@@ -57,8 +57,16 @@ def audit(root, gt, first, folder):
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     gt = truth()
+    mode = sys.argv[2] if len(sys.argv) > 2 else "normal"
+    settings = {"normal": {}, "rescue": dict(rescue_px=0.35), "wide": dict(tol=0.10)}[
+        mode
+    ]
     d = pd.concat(
-        [v for first, folder in BLOCKS.items() for v in audit(root, gt, first, folder)]
+        [
+            v
+            for first, folder in BLOCKS.items()
+            for v in audit(root, gt, first, folder, **settings)
+        ]
     )
     rows = []
     for k, g in d.groupby("group"):
@@ -75,4 +83,6 @@ if __name__ == "__main__":
             )
         )
     print(pd.DataFrame(rows))
-    pd.DataFrame(rows).to_csv(root / "noise.csv", index=False)
+    pd.DataFrame(rows).to_csv(
+        root / ("noise.csv" if mode == "normal" else f"noise_{mode}.csv"), index=False
+    )
