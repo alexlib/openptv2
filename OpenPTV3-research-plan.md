@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 18 pilot complete.** [Shared observations](Shared-observations.md) confirmed frequent close projections, but using occupied peaks as rays degraded accuracy. Keep active claims protected. Next, test owner uncertainty and compact shape evidence.
+
 **Stage 17 pilot complete.** [Reversible ownership](Reversible-ownership.md) recovered 483 additional correct links with no lost synthetic matches. Jet holdouts favored reassignment in aggregate. Next, quantify losses of individually supported old positions before promotion.
 
 **Stage 16 pilot complete.** [Sparse identity and crossing tests](Sparse-identity.md) separate identity continuity from measured positions. Next, test reversible reassignment of isolated-point claims and protect active trajectories.
