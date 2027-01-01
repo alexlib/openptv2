@@ -1,0 +1,5 @@
+mode,subset,n,unmatched,far,mixed,ghost,triple,missing_parent,three_parents,longest,run3,run5
+baseline,all,135488,3991,2734,1522,1208,1179,1208,595,0,0,0
+baseline,tracked,108079,619,30,217,22,22,22,0,2,0,0
+stream,all,147570,369,223,450,171,169,171,68,0,0,0
+stream,tracked,123676,90,2,176,2,2,2,0,1,0,0

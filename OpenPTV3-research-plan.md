@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 5 pilot complete · 1 January 2027.** [Ghost sources, joint assignment and acceleration bias](Ghost-competition.md). Next, resolve the union of forward and reverse anchor proposals and test exact reversal. Defaults unchanged.
+
 **Stage 4 experiments complete · 1 January 2027.** [Skipped-frame audit and alternating stereo](Skip-stereo.md) follows [selective motion scoring](Selective-motion.md). Matched tracker tests show a speed gain and a small loss of yield. The real-data ghost fraction remains unknown. Experimental branch only.
 
 **Current objective.** Improve throughput and trajectory quality over the current OpenPTV2 pipeline. Measure each change against the last verified OpenPTV3 implementation as well. Use OpenLPT as a separate quality and runtime reference. The earlier 80/20 idea is an aspiration, not an acceptance threshold.
@@ -8,7 +10,7 @@
 
 [First detection benchmark](Streaming-results.md) · [Target-only stereo and tracking](Target-stereo.md) · [Joint trajectory estimator](Joint-localization.md)
 
-**Stage 5 question.** Can temporary seed acceptance followed by intervening-frame verification replace hard quality gates, with local stereo fallback around failed bridges? Measure switches, unsupported links, fragmentation and runtime.
+**Open fallback question.** Can temporary seed acceptance followed by intervening-frame verification replace hard quality gates, with local stereo fallback around failed bridges? Measure switches, unsupported links, fragmentation and runtime.
 
 ## Earlier research program
 

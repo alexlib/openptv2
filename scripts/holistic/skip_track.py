@@ -23,13 +23,17 @@ from .stream_replay import capture, segments
 from .stream_stereo import stereo, targets
 
 
-def fill(pred, uv, cs, cp):
-    ids = votes(project(pred, cs, cp), uv)
+def fill(pred, uv, cs, cp, assign=votes):
+    ids = assign(project(pred, cs, cp), uv)
     rows = np.flatnonzero((ids >= 0).sum(1) >= 3)
     ids = ids[rows]
-    h = np.zeros((len(rows), 3, 3))
-    rhs = np.zeros((len(rows), 3, 1))
-    for c in range(4):
+    return intersect(ids, uv, cs, cp), ids, rows
+
+
+def intersect(ids, uv, cs, cp):
+    h = np.zeros((len(ids), 3, 3))
+    rhs = np.zeros((len(ids), 3, 1))
+    for c in range(len(cs)):
         m = ids[:, c] >= 0
         if not m.any():
             continue
@@ -38,10 +42,26 @@ def fill(pred, uv, cs, cp):
         h[m] += p
         rhs[m] += p @ o[:, :, None]
     xyz = np.linalg.solve(h, rhs)[:, :, 0]
-    return xyz, ids, rows
+    return xyz
 
 
-def track(x, uv, cs, cp, radius):
+def refine(xyz, mid, ids, uv, cs, cp, weight, selective):
+    """Keep the measured coordinate when all views agree within half a pixel."""
+    if not weight:
+        return xyz
+    if selective:
+        px = project(xyz, cs, cp)
+        mask = np.zeros(len(ids), bool)
+        for c, data in enumerate(uv):
+            m = ids[:, c] >= 0
+            mask[m] |= np.linalg.norm(px[m, c] - data[ids[m, c]], axis=1) > 0.5
+        weight = weight * mask[:, None]
+    return xyz + weight * (mid - xyz)
+
+
+def track(x, uv, cs, cp, radius, assign=votes, midpoint_weight=0.0, selective=False):
+    if not 0 <= midpoint_weight <= 1:
+        raise ValueError("Midpoint weight must be between zero and one")
     if len(x) % 2 != 1 or len(x) != len(uv):
         raise ValueError(
             "Require matching odd-length windows with both endpoints reconstructed"
@@ -62,7 +82,12 @@ def track(x, uv, cs, cp, radius):
         if not pairs[t]:
             continue
         a, b = np.asarray(pairs[t]).T
-        x[t], seen[t], keep = fill((x[t - 1][a] + x[t + 1][b]) / 2, uv[t], cs, cp)
+        mid = (x[t - 1][a] + x[t + 1][b]) / 2
+        x[t], seen[t], keep = fill(mid, uv[t], cs, cp, assign)
+        if midpoint_weight:
+            x[t] = refine(
+                x[t], mid[keep], seen[t], uv[t], cs, cp, midpoint_weight, selective
+            )
         for r, k in enumerate(keep):
             links.extend([(t - 1, int(a[k]), t, r), (t, r, t + 1, int(b[k]))])
     return links, seen
