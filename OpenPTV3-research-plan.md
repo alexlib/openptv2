@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 9 pilot complete.** [Camera trajectory fitting and program review](Ray-trajectory.md) compares 15 variants on fixed recovered gaps. Next, leave a disputed time out of fitting, predict its camera observations and compare assignment alternatives at a common switch budget. Preserve the Stage 8 raw positions.
+
 **Stage 8 pilot complete · 1 January 2027.** [Delayed two-view recovery](Delayed-recovery.md) increased correct link yield in four synthetic windows. Test uncertainty and acceleration fidelity before adoption.
 
 **Stage 7 diagnostic complete · 1 January 2027.** [Flanking motion and two-particle capacity](Flank-evidence.md). Keep the tracker unchanged. Test delayed identity decisions across temporary loss of separate detections.
