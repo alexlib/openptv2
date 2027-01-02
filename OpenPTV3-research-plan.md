@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 25 timing pilot complete.** [Indexed conflict recovery](Fast-recovery.md) preserved all 29 proposal masks and link sets. Concurrent direct runs took 5.10 and 5.68 seconds per 45 jet frames. Compare at matched density and test the large population of additional tracks before promotion.
+
 **Stage 24 pilot complete.** [Conflict recovery](Conflict-recovery.md) raised development recall to 94.182% with every prior link protected. Weak evidence increased held-out jet support. Next, restrict scoring to conflicts and validate on fresh windows.
 
 **Stage 23 audit complete.** [Rotating camera roles](Camera-roles.md) gave 88.0% independent support for jet confirmations needing weak peaks. The conservative two-camera absence check preserved 94.021% development recall. Test correlated visibility failures and timing before enabling it.

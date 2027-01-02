@@ -22,6 +22,10 @@ def stage10(root, seq, first, folder, omit=-1, length=None):
     x, links, uv, used, cs, cp, r, allcs, data = prepare(
         root, seq, first, folder, omit, length
     )
+    return retry_prepared(seq, x, links, uv, used, cs, cp, r, allcs, data)
+
+
+def retry_prepared(seq, x, links, uv, used, cs, cp, r, allcs, data):
     gaps, _ = recover(x, links, uv, used, cs, cp, r)
     gaps = retry(gaps, x, links, uv, used, cs, cp, r, 0.4 if seq else 0.05)
     pos, graph = append_gaps(x, links, gaps)

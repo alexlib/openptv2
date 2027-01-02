@@ -28,6 +28,10 @@ def baseline(root, seq, first, folder, omit, n=None):
     x, links, uv, own, cs, cp, r, allcs, data = stage10(
         root, seq, first, folder, omit, length=n
     )
+    return extend_prepared(x, links, uv, own, cs, cp, r, allcs, data)
+
+
+def extend_prepared(x, links, uv, own, cs, cp, r, allcs, data):
     y, out, ids, _ = extend(x, links, uv, own, cs, cp, r, rounds=4)
     _, edges, _ = list(gaps(y, out, r))[-1]
     audit = {}

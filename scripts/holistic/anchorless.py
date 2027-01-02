@@ -182,7 +182,7 @@ def add(x, g, chains):
     ], links
 
 
-def screen(proposals, uv, cs, cp, zmin, zmax, limit=0.45):
+def screen(proposals, uv, cs, cp, zmin, zmax, limit=0.45, *, pixels=None):
     """Require every measured ray to agree with its per-frame reconstruction."""
     if not proposals:
         return []
@@ -197,4 +197,6 @@ def screen(proposals, uv, cs, cp, zmin, zmax, limit=0.45):
             m = idx >= 0
             error = px[rows[m], k[m], c] - targets[idx[m]]
             ok[rows[m]] &= np.linalg.norm(error, axis=1) < limit
+    if pixels is not None:
+        pixels.append(px[ok])
     return [proposals[i] for i in np.flatnonzero(ok)]
