@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 24 pilot complete.** [Conflict recovery](Conflict-recovery.md) raised development recall to 94.182% with every prior link protected. Weak evidence increased held-out jet support. Next, restrict scoring to conflicts and validate on fresh windows.
+
 **Stage 23 audit complete.** [Rotating camera roles](Camera-roles.md) gave 88.0% independent support for jet confirmations needing weak peaks. The conservative two-camera absence check preserved 94.021% development recall. Test correlated visibility failures and timing before enabling it.
 
 **Stage 22 audit complete.** [Omitted-camera visibility](Visibility-audit.md) found repeated weak peaks for 3,458 of 6,475 interior zero-hit tracks. Test confirmation with compact weak targets and a separate validation camera before changing tracking.
