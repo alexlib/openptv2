@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 27 pilot complete.** [Reciprocal gap repair](Gap-bridges.md) joined 530 natural jet gaps at floor 90. Preserve interpolation flags and test crossings and acceleration before integration.
+
 **Stage 26 pilot complete.** [Jet threshold audit](Jet-threshold.md) found that faint peaks improve continuity on shared links. Test selective bridging with held-out interior images and labeled identity switches before promotion.
 
 **Stage 25 timing pilot complete.** [Indexed conflict recovery](Fast-recovery.md) preserved all 29 proposal masks and link sets. Concurrent direct runs took 5.10 and 5.68 seconds per 45 jet frames. Compare at matched density and test the large population of additional tracks before promotion.

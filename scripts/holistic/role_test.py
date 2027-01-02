@@ -18,7 +18,7 @@ from .stream_peaks import Raster, points
 from .stream_stereo import exclusive
 
 
-def detect(root, seq, first, n):
+def detect(root, seq, first, n, *, jet_floor=55):
     src = (
         root.parent / "jet_cal" / ("conventional" if seq == 6 else "sequence7")
         if seq
@@ -45,7 +45,7 @@ def detect(root, seq, first, n):
             rec, lost = detector.finish()
             if lost:
                 raise RuntimeError("peak buffer exhausted")
-            floor, delta = (55, 15) if seq else (50, 20)
+            floor, delta = (jet_floor, 15) if seq else (50, 20)
             strong = (rec["peak"] >= floor) & (
                 rec["peak"].astype(int) - rec["bg"] >= delta
             )
