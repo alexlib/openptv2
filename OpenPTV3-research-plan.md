@@ -2,6 +2,8 @@
 
 [Research checkpoints](OpenPTV3-milestones.md)
 
+**Stage 29 pilot complete.** [Bridge guard](Bridge-guard.md) tests ten-observation fits and independent peak ablations. Retain explicit interpolation flags.
+
 **Stage 28 pilot complete.** [Local camera offsets](Camera-offsets.md) improve tight search predictions across three hidden intervals. Next check ambiguity on natural gaps.
 
 **Stage 27 pilot complete.** [Reciprocal gap repair](Gap-bridges.md) joined 530 natural jet gaps at floor 90. Preserve interpolation flags and test crossings and acceleration before integration.

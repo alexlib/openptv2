@@ -7,3 +7,4 @@ These commits mark experiments worth preserving on feature/openptv3-motion-stere
 | 571b23fa | Indexed conflict recovery and the direct timing baseline |
 | 68365562 | Threshold sensitivity and independent boundary predictions |
 | 27e7b3ba | Reciprocal segment repair and interpolation flags |
+| baf315b6 | Track-local image offsets tested on three hidden intervals |
