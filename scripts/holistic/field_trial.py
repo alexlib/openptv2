@@ -8,7 +8,7 @@ import pandas as pd
 
 from .bridge27 import chains, detect, propose
 from .bridge_local import prepare
-from .curve_trial import offsets, predict
+from .curve_trial import flank_errors, median_offset, predict
 from .motion_stereo import project
 from .search_field import apply, fit
 from .stream_stereo import exclusive
@@ -40,7 +40,8 @@ def collect(root, s):
         left = np.array([gs[i][-5:, 2:] for i, j in pairs])
         right = np.array([gs[j][:5, 2:] for i, j in pairs])
         _, _, targets = records(root, s, a - 4, b - a + 9)
-        local = offsets(left, right, cs, cp, targets[:5] + targets[-5:])
+        err = flank_errors(left, right, cs, cp, targets[:5] + targets[-5:])
+        local = median_offset(err)
         x = predict(left, right, b - a, 2, 5)
         px = project(x.reshape(-1, 3), cs, cp).reshape(len(x), b - a - 1, 4, 2)
         np.savez(
@@ -48,6 +49,7 @@ def collect(root, s):
             x=x,
             px=px,
             local=local,
+            err=err,
             **{
                 f"p{t}_{c}": v
                 for t, frame in enumerate(targets[5:-5])

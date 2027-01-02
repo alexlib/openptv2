@@ -32,7 +32,7 @@ def predict(left, right, d, degree=2, width=4):
     return (terms[:, :, :width] + terms[:, :, ::-1][:, :, :width]).sum(2)
 
 
-def offsets(left, right, cs, cp, targets):
+def flank_errors(left, right, cs, cp, targets):
     """Median 2D projection residual on the observed flanks, per camera."""
     out = np.full((len(left), 10, 4, 2), np.nan)
     for t, x in enumerate(np.concatenate((left, right), axis=1).transpose(1, 0, 2)):
@@ -40,6 +40,14 @@ def offsets(left, right, cs, cp, targets):
         for c, data in enumerate(targets[t]):
             i, j = exclusive(px[:, c], data, 1.5).T
             out[i, t, c] = data[j] - px[i, c]
+    return out
+
+
+def offsets(left, right, cs, cp, targets):
+    return median_offset(flank_errors(left, right, cs, cp, targets))
+
+
+def median_offset(out):
     ok = np.isfinite(out[:, :, :, 0]).sum(1) >= 4
     out = np.where(ok[:, None, :, None], out, 0.0)
     return np.nanmedian(out, axis=1)

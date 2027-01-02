@@ -12,7 +12,7 @@ from openptv2.recorrespond import load_parameters
 from openptv2.storage import RunStore
 
 from .bridge27 import propose
-from .curve_trial import offsets, predict
+from .curve_trial import flank_errors, median_offset, predict
 from .field_trial import score
 from .ghost_compete import allocate
 from .motion_stereo import project
@@ -44,7 +44,7 @@ def flank(store, start, cp, cs, vp):
     return gs, uv
 
 
-def collect(root):
+def collect(root, *, confirm=False):
     cp, vp, cs, _ = load_parameters(
         root.parent / "jet_cal/conventional/parameters_Run1.yaml"
     )
@@ -52,7 +52,10 @@ def collect(root):
         folder = root.parent / "jet_dec28" / f"full_{name}"
         n = json.loads((folder / "audit.json").read_text())["frames"]
         store = RunStore(folder / "run.zarr", mode="r")
-        for mid in np.linspace(16, n - 15, 5, dtype=int):
+        centers = np.linspace(16, n - 15, 5, dtype=int)
+        if confirm:
+            centers = (centers[:-1] + centers[1:]) // 2
+        for mid in centers:
             left, u = flank(store, mid - 15, cp, cs, vp)
             right, v = flank(store, mid + 3, cp, cs, vp)
             gs = left + right
@@ -66,7 +69,8 @@ def collect(root):
                 continue
             l = np.array([gs[i][-5:, 2:] for i, j in pairs])
             r = np.array([gs[j][:5, 2:] for i, j in pairs])
-            local = offsets(l, r, cs, cp, u[-5:] + v[:5])
+            err = flank_errors(l, r, cs, cp, u[-5:] + v[:5])
+            local = median_offset(err)
             x = predict(l, r, 6, 2, 5)
             px = project(x.reshape(-1, 3), cs, cp).reshape(len(l), 5, 4, 2)
             test = [sample(store, t)[1] for t in range(mid - 2, mid + 3)]
@@ -75,6 +79,7 @@ def collect(root):
                 x=x,
                 px=px,
                 local=local,
+                err=err,
                 **{
                     f"p{t}_{c}": a
                     for t, frame in enumerate(test)
@@ -118,5 +123,5 @@ def evaluate(root):
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     if "collect" in sys.argv:
-        collect(root)
+        collect(root, confirm="confirm" in sys.argv)
     evaluate(root)

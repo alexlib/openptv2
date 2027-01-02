@@ -2,6 +2,8 @@
 
 [Research checkpoints](OpenPTV3-milestones.md)
 
+**Stage 32 forecast verified.** [One-sided forecasts](Jet-forecast.md) improve search centers in both time directions. Test priority search plus wide fallback against identity labels before integrating.
+
 **Stage 31 transfer test complete.** [Additional recordings](Field-transfer.md) favor track-local offsets over cross-sequence calibration changes.
 
 **Stage 30 opt-in pilot complete.** [Direct repair](Direct-repair.md) increased measured-link continuity in both jet sequences. Next test independently acquired high-density data and unresolved doublets before promotion.

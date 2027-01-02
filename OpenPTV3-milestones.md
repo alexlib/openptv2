@@ -10,3 +10,4 @@ These commits mark experiments worth preserving on feature/openptv3-motion-stere
 | baf315b6 | Track-local image offsets tested on three hidden intervals |
 | f14b7766 | Fit residual, independent strong-target replay and natural-gap controls |
 | a3aa794e | Recommended experimental baseline. Optional direct repair at peak 90 and radius 0.75 px |
+| 229133ed | Cross-recording test on additional compact camera datasets |
