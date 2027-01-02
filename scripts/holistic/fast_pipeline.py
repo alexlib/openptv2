@@ -55,7 +55,7 @@ def frames(src, root, first, n, parallel):
             yield current
 
 
-def run(root, s, first, n, omit=-1, parallel=False, *, floor=55):
+def run(root, s, first, n, omit=-1, parallel=False, *, floor=55, bridge_radius=None):
     src = root.parent / "jet_cal" / ("conventional" if s == 6 else "sequence7")
     start = perf_counter()
     cp, vp, allcs, _ = load_parameters(src / "parameters_Run1.yaml")
@@ -161,6 +161,12 @@ def run(root, s, first, n, omit=-1, parallel=False, *, floor=55):
                 hits += len(exclusive(px, u[free], 1.5))
                 shift += len(exclusive(px + [8, 0], u[free], 1.5))
         row.update(hits=hits, shift=shift)
+    if bridge_radius is not None:
+        from .direct_bridge import save_repair
+
+        path = dest.with_suffix(".parallel.npy") if parallel else dest
+        row.update(save_repair(path, out, cp, cs, uv, weak, first, bridge_radius))
+        row["total_seconds"] = perf_counter() - start
     print(row, flush=True)
     return row
 

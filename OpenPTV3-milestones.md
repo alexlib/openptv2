@@ -8,3 +8,4 @@ These commits mark experiments worth preserving on feature/openptv3-motion-stere
 | 68365562 | Threshold sensitivity and independent boundary predictions |
 | 27e7b3ba | Reciprocal segment repair and interpolation flags |
 | baf315b6 | Track-local image offsets tested on three hidden intervals |
+| f14b7766 | Fit residual, independent strong-target replay and natural-gap controls |

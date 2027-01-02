@@ -2,6 +2,8 @@
 
 [Research checkpoints](OpenPTV3-milestones.md)
 
+**Stage 30 opt-in pilot complete.** [Direct repair](Direct-repair.md) increased measured-link continuity in both jet sequences. Next test independently acquired high-density data and unresolved doublets before promotion.
+
 **Stage 29 pilot complete.** [Bridge guard](Bridge-guard.md) tests ten-observation fits and independent peak ablations. Retain explicit interpolation flags.
 
 **Stage 28 pilot complete.** [Local camera offsets](Camera-offsets.md) improve tight search predictions across three hidden intervals. Next check ambiguity on natural gaps.
