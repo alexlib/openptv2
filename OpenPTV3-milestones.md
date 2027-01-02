@@ -1,0 +1,9 @@
+# OpenPTV3 research checkpoints
+
+These commits mark experiments worth preserving on feature/openptv3-motion-stereo. None is a release or PR.
+
+| Commit | Reason to revisit |
+|---|---|
+| 571b23fa | Indexed conflict recovery and the direct timing baseline |
+| 68365562 | Threshold sensitivity and independent boundary predictions |
+| 27e7b3ba | Reciprocal segment repair and interpolation flags |
