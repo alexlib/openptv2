@@ -55,7 +55,7 @@ def frames(src, root, first, n, parallel):
             yield current
 
 
-def run(root, s, first, n, omit=-1, parallel=False):
+def run(root, s, first, n, omit=-1, parallel=False, *, floor=55):
     src = root.parent / "jet_cal" / ("conventional" if s == 6 else "sequence7")
     start = perf_counter()
     cp, vp, allcs, _ = load_parameters(src / "parameters_Run1.yaml")
@@ -68,7 +68,7 @@ def run(root, s, first, n, omit=-1, parallel=False):
         rec = []
         weak.append([])
         for c, data in enumerate(records):
-            strong = (data["peak"] >= 55) & (
+            strong = (data["peak"] >= floor) & (
                 data["peak"].astype(int) - data["bg"] >= 15
             )
             if c == omit:
@@ -124,6 +124,8 @@ def run(root, s, first, n, omit=-1, parallel=False):
         [(i, t + first, *w[t][j]) for i, ch in enumerate(tracks) for t, j in ch]
     )
     dest = root / f"tracks_{s}_{first}_{omit}.npy"
+    if floor != 55:
+        dest = root / f"tracks_{s}_{first}_{omit}_{floor}.npy"
     np.save(dest.with_suffix(".parallel.npy") if parallel else dest, out)
     elapsed = perf_counter() - start
     if parallel:
