@@ -1,5 +1,7 @@
 # OpenPTV3 research program | Real-time target localization
 
+**Stage 23 audit complete.** [Rotating camera roles](Camera-roles.md) gave 88.0% independent support for jet confirmations needing weak peaks. The conservative two-camera absence check preserved 94.021% development recall. Test correlated visibility failures and timing before enabling it.
+
 **Stage 22 audit complete.** [Omitted-camera visibility](Visibility-audit.md) found repeated weak peaks for 3,458 of 6,475 interior zero-hit tracks. Test confirmation with compact weak targets and a separate validation camera before changing tracking.
 
 **Stage 21 pilot complete.** [Joint position and velocity search](Anchorless-motion.md) raised development recall to 94.021% at 99.800% precision. Jet omissions left 41.2% of added tracks without a hit. Next, measure expected visibility on matched established tracks and test coherent decoys before promotion.
